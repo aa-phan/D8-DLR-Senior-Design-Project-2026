@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 1
+current_phase: 01
 current_phase_name: Foundation and fail-safe
-status: ready-to-execute
-stopped_at: Phase 1 planned (9 plans, checker passed)
-last_updated: "2026-11-26T07:48:01.327Z"
+status: executing
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-11-26T08:14:56.452Z"
 last_activity: 2026-11-26
-last_activity_desc: Phase 1 planned (9 plans in 5 waves, checker passed); ready for /gsd-execute-phase 1
-state_head: 0360c66f874c06c7ba393f61c755004da100f370
+last_activity_desc: Phase 01 execution started
+state_head: efe802ae091e6cf401dec769502f03789dfd8938
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -28,14 +28,14 @@ See: .planning/PROJECT.md and this workstream's
 **Core value:** A grid operator who does not know the system can tell, in five seconds, which
 city lines are rated above or below normal, which are on their normal rating, and which have late
 data, and a late or untrusted dynamic rating never looks current.
-**Current focus:** Phase 1 (Foundation and fail-safe) planned; execution next. Owner: Software sub-team.
+**Current focus:** Phase 01 — Foundation and fail-safe
 
 ## Current Position
 
-Phase: 1 of 3 (Foundation and fail-safe), ready to execute
-Plan: 0 of 9 complete (5 waves)
-Status: Planned and verified 2026-11-26; next is /gsd-execute-phase 1 --ws software-dashboard
-Last activity: 2026-11-26 - Phase 1 planned: context, UI-SPEC, research, validation strategy,
+Phase: 01 (Foundation and fail-safe) — EXECUTING
+Plan: 2 of 9
+Status: Ready to execute
+Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
 
 Progress: [░░░░░░░░░░] 0%
@@ -60,6 +60,10 @@ Progress: [░░░░░░░░░░] 0%
   its own Django app; the shared data layer and browser script stay here (owner).
 - 2026-11-25: ISO 9241 is made explicit: Phase 1 writes a traceability list from the standard's
   principles to requirement IDs (PRD SW-F11); Phase 3 runs the usability review (PRD SW-F12).
+- [Phase 01]: timed_out is true only for the read that itself performed a timed-out request; reads inside the back-off report never_had_data with timed_out false — First render shows Loading, the script's follow-up fetch shows Data unavailable (RESEARCH Open Question 1)
+- [Phase 01]: Any exception from the upstream fetch is a failed read: back-off recorded, lock released, pages never raise — SW-NF1 fail-safe outranks surfacing a programming error as a 500
+- [Phase 01]: SUPABASE_KEY removed; only SUPABASE_PUBLISHABLE_KEY is read and a missing key stops start-up — Findings D4, SW-NF6; owner should check the host environment before deploying
+- [Phase 01]: Data layer freshness and back-off use the monotonic clock with cache entries stored without expiry — LocMemCache expiry uses the wall clock, so a server clock step must not change caching or ages
 
 ### Blockers/Concerns
 
@@ -69,6 +73,12 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-26T06:15:33.906Z
-**Stopped at:** Phase 1 UI-SPEC approved
-**Resume file:** .planning/workstreams/software-dashboard/phases/01-foundation-and-fail-safe/01-UI-SPEC.md
+**Last session:** 2026-11-26T08:14:56.440Z
+**Stopped at:** Completed 01-01-PLAN.md
+**Resume file:** None
+
+## Performance Metrics
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 8 min | 3 tasks | 16 files |
