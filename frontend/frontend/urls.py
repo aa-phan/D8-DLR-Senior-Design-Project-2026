@@ -15,10 +15,12 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.urls import path
+from dlrcore.views import ratings_json
 from homepage import views
 
 urlpatterns = [
     path("", views.home_page, name="home"),
     path("history/", views.history, name="history"),
-    path("forecast/", views.forecast, name="forecast")
+    path("forecast/", views.forecast, name="forecast"),
+    path("api/ratings/", ratings_json, name="ratings_json"),
 ]

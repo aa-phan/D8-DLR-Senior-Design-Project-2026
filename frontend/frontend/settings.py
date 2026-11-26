@@ -12,13 +12,29 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()
 
+# True under `manage.py test`. Tests never see a real key or a real database address.
+TESTING = "test" in sys.argv
+
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 # The repo-root .env names the dashboard's read-only key SUPABASE_PUBLISHABLE_KEY.
 SUPABASE_KEY = os.getenv("SUPABASE_KEY") or os.getenv("SUPABASE_PUBLISHABLE_KEY")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+
+if TESTING:
+    # Whatever the developer's .env holds, no test can send or print a real key.
+    SUPABASE_URL = "https://supabase.invalid"
+    SUPABASE_PUBLISHABLE_KEY = "TEST-KEY-NOT-REAL"
+
+# Database client and cache budget (seconds). A tuple timeout is (connect, read).
+SUPABASE_TIMEOUT = (3.05, 5.0)
+DLR_CACHE_TTL_S = 120
+DLR_BACKOFF_S = 60
+DLR_REFRESH_S = 120
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -45,6 +61,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'dlrcore',
     'homepage',
 ]
 
@@ -129,3 +146,13 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Cache
+# One named in-process cache. Entries are stored without expiry; dlrcore.datalayer
+# decides freshness from the monotonic clock, not from cache timeouts.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'dlr-dashboard',
+    }
+}
