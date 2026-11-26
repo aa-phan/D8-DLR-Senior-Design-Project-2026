@@ -54,6 +54,7 @@
 /supabase/.branches/
 __pycache__/
 *.pyc
+*.sqlite3
 .claude
 # Power Systems' case and city-to-branch mapping carry grid element identifiers and never
 # enter this public repository (pss-e-integration Phase 2). Keep the real files in
