@@ -2,11 +2,27 @@
   "contract": "1.0.0",
   "flavor": "core",
   "milestone": null,
-  "phases": [],
+  "phases": [
+    {
+      "number": "1",
+      "name": "Foundation and fail-safe",
+      "status": "in_progress"
+    },
+    {
+      "number": "2",
+      "name": "Overview page",
+      "status": "pending"
+    },
+    {
+      "number": "3",
+      "name": "Integration and usability review",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Requirements written by Data Science; the Software team plans the phases"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 1)",
+    "reason": "Phase 1 of 3 — needs a plan"
   },
-  "updated_at": "2026-11-11T00:00:00.000Z"
+  "updated_at": "2026-11-26T07:48:01.350Z"
 }

@@ -40,22 +40,22 @@ created: "2026-11-26"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| set by planner | | | DATA-01 | key disclosure, credential in URL | `apikey` header only; no `Authorization`; key not in URL; missing key stops start-up | unit, wire-level, subprocess | `manage.py test dlrcore.tests.test_supabase dlrcore.tests.test_settings` | ❌ W0 | ⬜ pending |
-| set by planner | | | DATA-02 | N/A | exact 10-column select; one all-cities request; 120 s TTL; 120 s poll | unit, browser | `manage.py test dlrcore.tests.test_datalayer` | ❌ W0 | ⬜ pending |
-| set by planner | | | DATA-05 | request amplification | single-flight; 60 s back-off; no `assert_fresh`; hidden tab fetches nothing | unit, browser, grep | `manage.py test dlrcore.tests.test_datalayer` | ❌ W0 | ⬜ pending |
-| set by planner | | | DATA-06 | N/A | no cross-city combination | AST smoke test plus code review | `manage.py test dlrcore.tests.test_no_cross_city` | ❌ W0 | ⬜ pending |
-| set by planner | | | DATA-07 | N/A | script has no rating arithmetic and no `Date` | grep test plus code review | `manage.py test dlrcore.tests.test_script_static` | ❌ W0 | ⬜ pending |
-| set by planner | | | DATA-08 | N/A | unknown extra column changes nothing | unit | `manage.py test dlrcore.tests.test_states` | ❌ W0 | ⬜ pending |
-| set by planner | | | STA-02 | stale shown as current | 91-minute row and no-row are Data late with normal amps only | unit | `manage.py test dlrcore.tests.test_states` | ❌ W0 | ⬜ pending |
-| set by planner | | | STA-03 | hidden fallback | fallback row not stale shows Normal rating in use with reasons; neutral role | unit, view | `manage.py test dlrcore.tests.test_states homepage.tests` | ❌ W0 | ⬜ pending |
-| set by planner | | | FRESH-02 | stale shown as current | offline flip to Data late; +2 h `Date` shift changes nothing; cached rows age | browser, unit | `manage.py test dlrcore.tests.test_live_browser --tag browser` | ❌ W0 | ⬜ pending |
-| set by planner | | | UI-04 | N/A | in-place update moves no box, scroll or focus; no reload | browser | `manage.py test dlrcore.tests.test_live_browser --tag browser` | ❌ W0 | ⬜ pending |
-| set by planner | | | UI-13 | N/A | Loading with `aria-busy` and no digits | view | `manage.py test homepage.tests` | ❌ W0 | ⬜ pending |
-| set by planner | | | UI-14 | N/A | database, server and never-had-data banners; one at a time | view, browser | `manage.py test homepage.tests dlrcore.tests.test_live_browser --tag browser` | ❌ W0 | ⬜ pending |
-| set by planner | | | UI-15 | N/A | missing city is Data late with "No rating received yet" | view | `manage.py test homepage.tests` | ❌ W0 | ⬜ pending |
-| set by planner | | | SW-F11 | N/A | traceability list complete and consistent with REQUIREMENTS.md | doc consistency test plus owner review | `manage.py test dlrcore.tests.test_traceability` | ❌ W0 | ⬜ pending |
-| set by planner | | | SW-NF1 | hidden fallback, stale shown as current | every page returns 200 on database error, timeout, HTTP error, bad JSON, empty answer | view | `manage.py test homepage.tests` | ❌ W0 | ⬜ pending |
-| set by planner | | | SW-NF6 | key disclosure, secret committed | no `django-insecure` literal; `DEBUG` false by default; key never in any response; `db.sqlite3` and `.pyc` untracked | unit plus repository check | `manage.py test dlrcore.tests.test_settings dlrcore.tests.test_no_secret_in_output` | ❌ W0 | ⬜ pending |
+| 01-01-T1, 01-01-T2 | 01-01 | 1 | DATA-01 | key disclosure, credential in URL | `apikey` header only; no `Authorization`; key not in URL; missing key stops start-up | unit, wire-level, subprocess | `manage.py test dlrcore.tests.test_supabase dlrcore.tests.test_settings` | ❌ W0 | ⬜ pending |
+| 01-01-T1, 01-01-T3, 01-07-T2 | 01-01, 01-07 | 1, 4 | DATA-02 | N/A | exact 10-column select; one all-cities request; 120 s TTL; 120 s poll | unit, browser | `manage.py test dlrcore.tests.test_datalayer` | ❌ W0 | ⬜ pending |
+| 01-01-T3, 01-07-T2, 01-07-T3 | 01-01, 01-07 | 1, 4 | DATA-05 | request amplification | single-flight; 60 s back-off; no `assert_fresh`; hidden tab fetches nothing | unit, browser, grep | `manage.py test dlrcore.tests.test_datalayer` | ❌ W0 | ⬜ pending |
+| 01-04-T2, 01-04-T3 | 01-04 | 2 | DATA-06 | N/A | no cross-city combination | AST smoke test plus code review | `manage.py test dlrcore.tests.test_no_cross_city` | ❌ W0 | ⬜ pending |
+| 01-04-T3, 01-07-T2 | 01-04, 01-07 | 2, 4 | DATA-07 | N/A | script has no rating arithmetic and no `Date` | grep test plus code review | `manage.py test dlrcore.tests.test_script_static` | ❌ W0 | ⬜ pending |
+| 01-04-T2, 01-04-T3, 01-05-T2 | 01-04, 01-05 | 2, 3 | DATA-08 | N/A | unknown extra column changes nothing | unit | `manage.py test dlrcore.tests.test_states` | ❌ W0 | ⬜ pending |
+| 01-04-T2, 01-05-T2 | 01-04, 01-05 | 2, 3 | STA-02 | stale shown as current | 91-minute row and no-row are Data late with normal amps only | unit | `manage.py test dlrcore.tests.test_states` | ❌ W0 | ⬜ pending |
+| 01-04-T1, 01-04-T2, 01-05-T2, 01-06-T3 | 01-04, 01-05, 01-06 | 2, 3, 4 | STA-03 | hidden fallback | fallback row not stale shows Normal rating in use with reasons; neutral role | unit, view | `manage.py test dlrcore.tests.test_states homepage.tests` | ❌ W0 | ⬜ pending |
+| 01-04-T2, 01-07-T1, 01-07-T3 | 01-04, 01-07 | 2, 4 | FRESH-02 | stale shown as current | offline flip to Data late; +2 h `Date` shift changes nothing; cached rows age | browser, unit | `manage.py test dlrcore.tests.test_live_browser --tag browser` | ❌ W0 | ⬜ pending |
+| 01-05-T2, 01-05-T3, 01-07-T2 | 01-05, 01-07 | 3, 4 | UI-04 | N/A | in-place update moves no box, scroll or focus; no reload | browser | `manage.py test dlrcore.tests.test_live_browser --tag browser` | ❌ W0 | ⬜ pending |
+| 01-05-T2, 01-07-T2 | 01-05, 01-07 | 3, 4 | UI-13 | N/A | Loading with `aria-busy` and no digits | view | `manage.py test homepage.tests` | ❌ W0 | ⬜ pending |
+| 01-05-T2, 01-07-T2 | 01-05, 01-07 | 3, 4 | UI-14 | N/A | database, server and never-had-data banners; one at a time | view, browser | `manage.py test homepage.tests dlrcore.tests.test_live_browser --tag browser` | ❌ W0 | ⬜ pending |
+| 01-04-T2, 01-05-T2 | 01-04, 01-05 | 2, 3 | UI-15 | N/A | missing city is Data late with "No rating received yet" | view | `manage.py test homepage.tests` | ❌ W0 | ⬜ pending |
+| 01-03-T1, 01-08-T3 | 01-03, 01-08 | 2, 5 | SW-F11 | N/A | traceability list complete and consistent with REQUIREMENTS.md | doc consistency test plus owner review | `manage.py test dlrcore.tests.test_traceability` | ❌ W0 | ⬜ pending |
+| 01-01-T3, 01-05-T2, 01-06-T2 | 01-01, 01-05, 01-06 | 1, 3, 4 | SW-NF1 | hidden fallback, stale shown as current | every page returns 200 on database error, timeout, HTTP error, bad JSON, empty answer | view | `manage.py test homepage.tests` | ❌ W0 | ⬜ pending |
+| 01-01-T2, 01-02-T1, 01-06-T3 | 01-01, 01-02, 01-06 | 1, 4 | SW-NF6 | key disclosure, secret committed | no `django-insecure` literal; `DEBUG` false by default; key never in any response; `db.sqlite3` and `.pyc` untracked | unit plus repository check | `manage.py test dlrcore.tests.test_settings dlrcore.tests.test_no_secret_in_output` | ❌ W0 | ⬜ pending |
 
 Cross-cutting checks: forbidden wording in rendered text (ch. 2.3), shared age-phrase vectors (`age_phrase_vectors.json`, used by Python and the script), no `print(` in application code, Central Time strings (CST and CDT examples).
 

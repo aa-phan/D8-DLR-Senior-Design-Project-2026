@@ -56,7 +56,27 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
   6. The History and Forecast crashes are fixed, the debug output is gone, and the settings hold no committed secret.
   7. The ISO 9241 traceability list exists and maps each principle the team applies to the requirement IDs that carry it, and the requirements document's ch. 7 states the server-plus-script design (OD-2) in place of browser polling.
 
-**Plans**: TBD
+**Plans:** 9 plans
+
+Plans:
+**Wave 1**
+- [ ] 01-01-PLAN.md - Core data path: Supabase client (apikey only), cached data layer, settings hygiene, GET /api/ratings/ schema 1 (wave 1)
+- [ ] 01-02-PLAN.md - Repo hygiene and Playwright tooling, with the package check before install (wave 1, checkpoint)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 01-03-PLAN.md - ISO 9241 and ISA-101 traceability list, owner decisions on gaps, editions and sleep (wave 2, checkpoints)
+- [ ] 01-04-PLAN.md - State rules, display text and the complete payload (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 01-05-PLAN.md - Shared page shell, Home and History pages, banners and Loading, stylesheet tokens (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 01-06-PLAN.md - Forecast page and page-wide guards for wording, secrets and debug output (wave 4)
+- [ ] 01-07-PLAN.md - Browser script: monotonic ageing, Data late on time, refresh in place, banners, Playwright tests (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 01-08-PLAN.md - Requirements document ch. 7, FRESH-02, UI-13, UI-14 restated; approved gaps applied (wave 5)
+- [ ] 01-09-PLAN.md - Shared interface contract for dashboard-detail, frontend README, handoff key notes (wave 5)
 
 ### Phase 2: Overview page
 
@@ -89,6 +109,6 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and fail-safe | 0/TBD | Not started | - |
+| 1. Foundation and fail-safe | 0/9 | Planned | - |
 | 2. Overview page | 0/TBD | Not started | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
