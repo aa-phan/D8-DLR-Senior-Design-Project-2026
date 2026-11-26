@@ -1,16 +1,21 @@
 ---
-gsd_state_version: 1.0
-milestone: null
-milestone_name: Operator Dashboard
+gsd_state_version: "1.0"
+current_phase: 1
+current_phase_name: Foundation and fail-safe
 status: planning
-last_updated: "2026-11-25T00:00:00.000Z"
+stopped_at: Phase 1 context gathered
+last_updated: "2026-11-26T01:24:41.789Z"
 last_activity: 2026-11-25
+last_activity_desc: workstream created by the Data Science owner with requirements, a
+state_head: 09fb833362b1e3104172cfeb7e2640be1453eada
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
   percent: 0
+milestone_name: Operator Dashboard
+milestone: null
 ---
 
 # Project State
@@ -61,3 +66,9 @@ Progress: [░░░░░░░░░░] 0%
 - Open questions Q1 to Q9 in docs/DASHBOARD-REQUIREMENTS.md ch. 11; Q1 (short estimate label)
   and Q9 (store the percentage as a column) need the Data Science owner before the card design
   is final.
+
+## Session
+
+**Last session:** 2026-11-26T01:24:41.778Z
+**Stopped at:** Phase 1 context gathered
+**Resume file:** .planning/workstreams/software-dashboard/phases/01-foundation-and-fail-safe/01-CONTEXT.md
