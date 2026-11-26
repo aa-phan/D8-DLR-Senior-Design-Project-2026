@@ -14,21 +14,40 @@ from pathlib import Path
 import os
 import sys
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 load_dotenv()
 
 # True under `manage.py test`. Tests never see a real key or a real database address.
 TESTING = "test" in sys.argv
 
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = os.getenv("DJANGO_DEBUG", "").lower() in {"1", "true", "yes"}
+
+# The Supabase address and the read-only publishable key come from the environment
+# (python-dotenv fills them from the repo-root .env; it never overrides existing variables).
 SUPABASE_URL = os.getenv("SUPABASE_URL")
-# The repo-root .env names the dashboard's read-only key SUPABASE_PUBLISHABLE_KEY.
-SUPABASE_KEY = os.getenv("SUPABASE_KEY") or os.getenv("SUPABASE_PUBLISHABLE_KEY")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
 
 if TESTING:
     # Whatever the developer's .env holds, no test can send or print a real key.
     SUPABASE_URL = "https://supabase.invalid"
     SUPABASE_PUBLISHABLE_KEY = "TEST-KEY-NOT-REAL"
+
+# Fail at start-up, naming the variable and never its value. An empty string counts as missing.
+_missing = [
+    name
+    for name, value in (
+        ("SUPABASE_URL", SUPABASE_URL),
+        ("SUPABASE_PUBLISHABLE_KEY", SUPABASE_PUBLISHABLE_KEY),
+    )
+    if not value
+]
+if _missing:
+    raise ImproperlyConfigured(
+        f"{' and '.join(_missing)} must be set in the repo-root .env or the host "
+        "environment (see frontend/README.md)."
+    )
 
 # Database client and cache budget (seconds). A tuple timeout is (connect, read).
 SUPABASE_TIMEOUT = (3.05, 5.0)
@@ -44,12 +63,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-evdm0ruz+0grds8v2s9n1z%wcnz#mpvi=b4-%b2a7gaqrx0_bc'
+# Only a development or test run may fall back to a fixed, public, non-secret string.
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
+    "dev-and-test-only-not-a-secret" if (DEBUG or TESTING) else None
+)
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is not set. Set it in the repo-root .env or the host "
+        "environment (see frontend/README.md)."
+    )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+] or (["localhost", "127.0.0.1"] if DEBUG else [])
 
 
 # Application definition
