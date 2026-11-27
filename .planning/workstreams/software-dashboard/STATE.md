@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-11-26T08:14:56.452Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-11-27T00:28:50.986Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: efe802ae091e6cf401dec769502f03789dfd8938
+state_head: 16d2a27e5b2e5ed43a12203d85b452a35b8c42c5
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -64,6 +64,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Any exception from the upstream fetch is a failed read: back-off recorded, lock released, pages never raise — SW-NF1 fail-safe outranks surfacing a programming error as a 500
 - [Phase 01]: SUPABASE_KEY removed; only SUPABASE_PUBLISHABLE_KEY is read and a missing key stops start-up — Findings D4, SW-NF6; owner should check the host environment before deploying
 - [Phase 01]: Data layer freshness and back-off use the monotonic clock with cache entries stored without expiry — LocMemCache expiry uses the wall clock, so a server clock step must not change caching or ages
+- [Phase 01]: Plan 01-02: playwright 1.65.2 and greenlet 3.5.6 pinned and installed only after owner reply approved (2026-11-26); Playwright is the single browser-test tool, Selenium removed (D-10) — Both packages were flagged on registry-metadata gaps; a blocking-human checkpoint gated the only install task
+- [Phase 01]: Plan 01-02: old SECRET_KEY literal and db.sqlite3 stay in git history after untracking; accepted because the dashboard uses no sessions or signed data — Rewriting history would change every commit hash; no key rotation needed
 
 ### Blockers/Concerns
 
@@ -73,8 +75,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-26T08:14:56.440Z
-**Stopped at:** Completed 01-01-PLAN.md
+**Last session:** 2026-11-27T00:28:50.972Z
+**Stopped at:** Completed 01-02-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -82,3 +84,4 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 8 min | 3 tasks | 16 files |
+| Phase 01 P02 | 8 min active | 3 tasks | 16 files |
