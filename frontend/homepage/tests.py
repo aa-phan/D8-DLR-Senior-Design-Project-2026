@@ -1,11 +1,14 @@
+import ast
 import json
 import re
 from datetime import datetime, timezone
 from html.parser import HTMLParser
+from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from dlrcore.datalayer import get_latest_ratings
 from dlrcore.payload import build_payload
@@ -613,3 +616,212 @@ class LiveHooksTests(PageTestCase):
         self.assertTrue(
             all(bar.has("hidden") and bar.get("aria-hidden") == "true" for bar in placeholders)
         )
+
+
+# ---------------------------------------------------------------------------
+# Task 3: History on the same panel, and the shared stylesheet tokens
+# ---------------------------------------------------------------------------
+
+
+class HistoryTests(PageTestCase):
+    """History no longer crashes (X1) and shows the rating it reads (X2)."""
+
+    def test_history_renders_the_same_panel_as_home(self):
+        home, home_root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        cache.clear()
+        history, root, _ = self.render("/history/?category=Austin", [ROW_WEATHER_BASED])
+        self.assertTemplateUsed(history, "history.html")
+        self.assertTemplateUsed(history, "dlrcore/_city_panel.html")
+        self.assertEqual(panel_html(history.content.decode()), panel_html(home.content.decode()))
+        panel = panel_of(root)
+        self.assertEqual(slot(panel, "label").text(), "Weather-based rating")
+        self.assertEqual(slot(panel, "headline").text(), "+18% above normal")
+        self.assertEqual(slot(panel, "amps").text(), "2,150 A per wire · normal 1,825 A")
+        self.assertEqual(slot(panel, "age").text(), "Updated 12 min ago")
+
+    def test_history_titles_nav_and_note(self):
+        response, root, _ = self.render("/history/?category=Austin", [ROW_WEATHER_BASED])
+        self.assertIn("<title>Rating history - Line ratings</title>", response.content.decode())
+        self.assertEqual(root.one("h1").text(), "Rating history")
+        nav = root.one("nav")
+        self.assertEqual(nav.get("aria-label"), "Pages")
+        current = [a.text() for a in nav.find_all("a") if a.get("aria-current") == "page"]
+        self.assertEqual(current, ["History"])
+        self.assertEqual([a.text() for a in nav.find_all("a")], ["Ratings", "History", "Forecast"])
+        self.assertEqual(
+            root.one(class_="note").text(), "Rating history is not available on this page yet."
+        )
+
+    def test_history_has_no_old_wording_or_broken_link(self):
+        response, root, _ = self.render("/history/?category=Austin", [ROW_WEATHER_BASED])
+        body = response.content.decode()
+        for old in ("View details", "Trusted Duration", "Thermal Limit", "Dynamic Line Rating"):
+            self.assertNotIn(old, body)
+        self.assertEqual(root.one("main").find_all("a"), [])
+
+    def test_history_without_a_city_shows_the_empty_state(self):
+        response, root, fetch = self.render("/history/", [ROW_WEATHER_BASED])
+        self.assertEqual(root.one(class_="empty-state").one("h2").text(), "Choose a city")
+        self.assertEqual(fetch.call_count, 0)
+
+    def test_home_marks_ratings_as_the_current_page(self):
+        _, root, _ = self.render("/", [])
+        current = [a.text() for a in root.one("nav").find_all("a") if a.has("aria-current")]
+        self.assertEqual(current, ["Ratings"])
+
+    def test_history_shows_data_late_instead_of_crashing_on_a_failed_read(self):
+        _, root, _ = self.render_error("/history/?category=El Paso", "connection")
+        self.assertEqual(slot(panel_of(root), "label").text(), "Data unavailable")
+
+
+class ViewsModuleTests(SimpleTestCase):
+    """Defect X7: the old helpers and unused imports are gone; the forecast view still works."""
+
+    def _tree(self):
+        return ast.parse((Path(settings.BASE_DIR) / "homepage" / "views.py").read_text())
+
+    def test_old_helpers_are_removed(self):
+        names = {
+            node.name for node in ast.walk(self._tree()) if isinstance(node, ast.FunctionDef)
+        }
+        self.assertNotIn("get_rating_row", names)
+        assigned = {
+            target.id
+            for node in ast.walk(self._tree())
+            if isinstance(node, ast.Assign)
+            for target in node.targets
+            if isinstance(target, ast.Name)
+        }
+        self.assertNotIn("DYNAMIC_LABEL", assigned)
+        self.assertNotIn("STATIC_LABEL", assigned)
+
+    def test_unused_imports_are_removed(self):
+        imported = set()
+        for node in ast.walk(self._tree()):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                imported.update(alias.name for alias in node.names)
+        for unused in ("redirect", "HttpResponse", "time", "Decimal", "ROUND_DOWN"):
+            self.assertNotIn(unused, imported)
+
+    def test_forecast_view_still_answers_200(self):
+        self.assertEqual(self.client.get("/forecast/").status_code, 200)
+        with mock.patch("homepage.views.get_upcoming_day", return_value=[]):
+            self.assertEqual(self.client.get("/forecast/?category=Austin").status_code, 200)
+
+
+_TOKENS = {
+    "--space-xs": "4px", "--space-sm": "8px", "--space-md": "16px", "--space-lg": "24px",
+    "--space-xl": "32px", "--space-2xl": "48px", "--space-3xl": "64px",
+    "--text-body": "16px", "--text-heading": "20px", "--text-display": "28px",
+    "--text-headline": "44px",
+    "--color-page": "#F3F4F6", "--color-surface": "#FFFFFF", "--color-accent": "#111827",
+    "--color-text": "#1F2933", "--color-text-muted": "#4B5563", "--color-border": "#7C8696",
+    "--color-hairline": "#D5D9E0",
+    "--info-text": "#0B3D75", "--info-bg": "#E6F0FA", "--info-edge": "#1561AD",
+    "--neutral-text": "#374151", "--neutral-bg": "#E9ECEF", "--neutral-edge": "#6B7280",
+    "--caution-text": "#5C3D00", "--caution-bg": "#FFF3D1", "--caution-edge": "#9A6700",
+    "--error-text": "#7A1212", "--error-bg": "#FDE8E8", "--error-edge": "#B42318",
+    "--radius": "4px",
+}
+
+
+class StylesheetTests(SimpleTestCase):
+    """The UI-SPEC token block and the rules that keep a state change from moving anything."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        path = Path(settings.BASE_DIR) / "homepage" / "static" / "css" / "style.css"
+        cls.source = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+        cls.rules = [
+            (selector.strip(), body)
+            for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", cls.source)
+        ]
+
+    def declarations(self, body):
+        found = {}
+        for chunk in body.split(";"):
+            if ":" in chunk:
+                name, value = chunk.split(":", 1)
+                found[name.strip()] = value.strip()
+        return found
+
+    def rule_for(self, selector):
+        """The declarations of every rule whose selector list names exactly ``selector``."""
+        merged = {}
+        for text, body in self.rules:
+            if selector in [part.strip() for part in text.split(",")]:
+                merged.update(self.declarations(body))
+        return merged
+
+    def reduced_motion_spans(self):
+        spans = []
+        for match in re.finditer(r"@media[^{]*prefers-reduced-motion[^{]*\{", self.source):
+            depth, index = 1, match.end()
+            while depth and index < len(self.source):
+                depth += {"{": 1, "}": -1}.get(self.source[index], 0)
+                index += 1
+            spans.append((match.start(), index))
+        return spans
+
+    def test_root_declares_every_token_with_the_ui_spec_value(self):
+        root = self.rule_for(":root")
+        for name, value in _TOKENS.items():
+            with self.subTest(token=name):
+                self.assertIn(name, root)
+                self.assertEqual(root[name].upper(), value.upper())
+
+    def test_error_tokens_are_used_only_by_banner_rules(self):
+        users = [text for text, body in self.rules if "var(--error-" in body]
+        self.assertTrue(users, "the banner rules should use the error tokens")
+        for selector in users:
+            with self.subTest(selector=selector):
+                self.assertIn(".banner", selector)
+
+    def test_neutral_badge_rules_use_only_neutral_tokens(self):
+        neutral = [
+            (text, body)
+            for text, body in self.rules
+            if "state-badge" in text and re.search(r"data-role=[\"']?neutral", text)
+        ]
+        self.assertTrue(neutral, "there should be a neutral badge rule")
+        for text, body in neutral:
+            for other in ("--info-", "--caution-", "--error-"):
+                self.assertNotIn(other, body, text)
+            self.assertIn("--neutral-", body)
+
+    def test_nothing_animates(self):
+        self.assertNotIn("@keyframes", self.source)
+        spans = self.reduced_motion_spans()
+        self.assertTrue(spans, "a prefers-reduced-motion guard is expected")
+        for match in re.finditer(r"(?<![-\w])(transition|animation)[\w-]*\s*:", self.source):
+            with self.subTest(declaration=match.group(0)):
+                self.assertTrue(any(a <= match.start() < b for a, b in spans))
+
+    def test_banner_slot_and_reason_block_reserve_48px(self):
+        for selector in (".banner-slot", ".reasons"):
+            with self.subTest(selector=selector):
+                self.assertEqual(self.rule_for(selector).get("min-height"), "48px")
+
+    def test_headline_uses_the_headline_size_and_reserves_a_line(self):
+        headline = self.rule_for(".headline")
+        self.assertEqual(headline.get("font-size"), "var(--text-headline)")
+        self.assertIn("min-height", headline)
+
+    def test_hidden_attribute_wins_over_component_display_rules(self):
+        hidden = self.rule_for("[hidden]")
+        self.assertEqual(hidden.get("display"), "none !important")
+
+    def test_layout_locks(self):
+        self.assertEqual(self.rule_for(".city-panel").get("max-width"), "640px")
+        self.assertEqual(self.rule_for(".page").get("max-width"), "1440px")
+        self.assertEqual(self.rule_for(".state-badge").get("display"), "inline-flex")
+
+    def test_numbers_use_tabular_figures(self):
+        for selector in (".headline", ".amps-line", ".age-line"):
+            with self.subTest(selector=selector):
+                self.assertEqual(
+                    self.rule_for(selector).get("font-variant-numeric"), "tabular-nums"
+                )
