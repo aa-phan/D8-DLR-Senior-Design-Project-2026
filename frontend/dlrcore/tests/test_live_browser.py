@@ -7,6 +7,7 @@ each due timer at most once, so the tests jump, wait for the page to settle and 
 
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from django.core.cache import cache
 from django.test import tag
@@ -478,3 +479,147 @@ class LoadingFirstFetchTests(LiveTestCase):
         self.assertEqual(
             page.locator("[data-city='AUSTIN'] [data-slot='placeholder']:visible").count(), 0
         )
+
+
+# Headless Chromium never hides a page by itself, so the tests redefine the two properties the
+# script reads and dispatch the event (RESEARCH Browser Test Findings, code example 6).
+HIDE = """() => {
+  Object.defineProperty(document, 'visibilityState', {get: () => 'hidden', configurable: true});
+  Object.defineProperty(document, 'hidden', {get: () => true, configurable: true});
+  document.dispatchEvent(new Event('visibilitychange'));
+}"""
+SHOW = """() => {
+  Object.defineProperty(document, 'visibilityState', {get: () => 'visible', configurable: true});
+  Object.defineProperty(document, 'hidden', {get: () => false, configurable: true});
+  document.dispatchEvent(new Event('visibilitychange'));
+}"""
+RESTORE = "() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"
+VECTORS = Path(__file__).resolve().parent / "age_phrase_vectors.json"
+
+
+@tag("browser")
+class VisibilityTests(LiveTestCase):
+    def test_a_hidden_tab_makes_no_request_and_no_tick(self):
+        """D-03: nothing runs while the tab is hidden."""
+        self.stub_fetch([row(age_minutes=12)])
+        page = self.load()
+        page.evaluate(HIDE)
+        self.jump(page, "06:00")
+        self.assertEqual(self.api_count(page), 0)
+        self.assertEqual(self.panel_text(page, AUSTIN, "age"), "Updated 12 min ago")
+
+    def test_becoming_visible_fetches_at_once_and_recomputes_ages(self):
+        self.stub_fetch([row(age_minutes=12)])
+        page = self.load()
+        held = []
+        page.route(API, lambda route: held.append(route))  # keep the answer back
+        page.evaluate(HIDE)
+        self.jump(page, "06:00")
+        self.assertEqual(self.api_count(page), 0)
+        page.evaluate(SHOW)
+        page.wait_for_timeout(250)
+        self.assertEqual(self.api_count(page), 1)  # before any further fast_forward
+        self.assertEqual(self.panel_text(page, AUSTIN, "age"), "Updated 18 min ago")
+        page.unroute_all(behavior="ignoreErrors")
+
+    def test_a_page_restored_from_the_back_forward_cache_fetches_at_once(self):
+        self.stub_fetch([row()])
+        page = self.load()
+        page.evaluate(RESTORE)
+        page.wait_for_timeout(250)
+        self.assertEqual(self.api_count(page), 1)
+
+    def test_an_ordinary_pageshow_fetches_nothing(self):
+        self.stub_fetch([row()])
+        page = self.load()
+        page.evaluate("() => window.dispatchEvent(new PageTransitionEvent('pageshow'))")
+        page.wait_for_timeout(250)
+        self.assertEqual(self.api_count(page), 0)
+
+    def test_becoming_visible_during_a_request_starts_no_second_request(self):
+        """UI-04 concurrency: only one request is ever in flight."""
+        self.stub_fetch([row()])
+        page = self.load()
+        held = []
+        page.route(API, lambda route: held.append(route))
+        self.jump(page, "02:00")
+        self.assertEqual(self.api_count(page), 1)
+        page.evaluate(HIDE)
+        page.evaluate(SHOW)
+        page.wait_for_timeout(250)
+        self.assertEqual(self.api_count(page), 1)
+        page.evaluate(RESTORE)
+        page.wait_for_timeout(250)
+        self.assertEqual(self.api_count(page), 1)
+        page.unroute_all(behavior="ignoreErrors")
+
+
+@tag("browser")
+class PhraseParityTests(LiveTestCase):
+    def test_the_script_speaks_the_same_age_phrases_as_django(self):
+        """The browser and Django show the same text for every shared vector."""
+        self.stub_fetch([row()])
+        page = self.new_page()
+        page.goto(f"{self.live_server_url}/?category=Austin")
+        vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(vectors), 12)
+        for vector in vectors:
+            with self.subTest(minutes=vector["minutes"]):
+                short = page.evaluate("m => window.DLRLive.agePhrase(m)", vector["minutes"])
+                words = page.evaluate("m => window.DLRLive.ageWords(m)", vector["minutes"])
+                self.assertEqual(short, vector["short"])
+                self.assertEqual(words, vector["words"])
+
+
+@tag("browser")
+class SleepChoiceTests(LiveTestCase):
+    """The owner's choice at plan 01-03 (option-conservative): after the page is seen again, a
+    failed refresh marks every card Data late until a refresh succeeds."""
+
+    def test_a_failed_refresh_on_return_marks_every_card_late_until_one_succeeds(self):
+        self.stub_fetch([row(age_minutes=12)])  # well under 90 minutes old
+        page = self.load()
+        self.assertEqual(self.label(page), "Weather-based rating")
+        page.evaluate(HIDE)
+        page.context.set_offline(True)
+        page.evaluate(SHOW)
+        page.wait_for_timeout(300)
+
+        self.assertEqual(self.label(page), "Data late")
+        self.assertEqual(self.panel_text(page, AUSTIN, "headline"), "Use normal rating")
+        self.assertEqual(self.panel_text(page, AUSTIN, "amps"), "1,825 A per wire")
+        self.assertEqual(self.panel_text(page, AUSTIN, "age"), "Last updated 12 min ago")
+        self.assertEqual(
+            page.locator("[data-announce-city='AUSTIN']").text_content(),
+            "Austin, data late, use normal rating, last updated 12 minutes ago",
+        )
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "server")
+
+        # A scheduled refresh that fails leaves it late; the cards do not look current again.
+        self.jump(page, "02:00")
+        self.assertEqual(self.label(page), "Data late")
+
+        # The next successful answer restores the weather-based state and clears the banner.
+        page.context.set_offline(False)
+        self.poll(page, "02:00")
+        self.assertEqual(self.label(page), "Weather-based rating")
+        self.assertEqual(self.banners(page).count(), 0)
+
+    def test_a_successful_refresh_on_return_marks_nothing_late(self):
+        self.stub_fetch([row(age_minutes=12)])
+        page = self.load()
+        page.evaluate(HIDE)
+        page.evaluate(SHOW)
+        page.wait_for_timeout(300)
+        self.assertEqual(self.api_count(page), 1)
+        self.assertEqual(self.label(page), "Weather-based rating")
+        self.assertEqual(self.banners(page).count(), 0)
+
+    def test_a_failed_scheduled_refresh_alone_does_not_mark_a_young_card_late(self):
+        """The conservative rule applies only to a refresh started by being seen again."""
+        self.stub_fetch([row(age_minutes=12)])
+        page = self.load()
+        page.context.set_offline(True)
+        self.jump(page, "02:00")
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "server")
+        self.assertEqual(self.label(page), "Weather-based rating")
