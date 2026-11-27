@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
-status: executing
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-11-27T05:43:53.627Z"
+status: verifying
+stopped_at: Completed 01-09-PLAN.md
+last_updated: "2026-11-27T05:58:30.750Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: 3bc3daa743e4ad65f4128bb8936553d7f6980b97
+state_head: 06a5d7a326ea8538b378cdf8310e31bbc15aa475
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -34,7 +34,7 @@ data, and a late or untrusted dynamic rating never looks current.
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
 
@@ -80,6 +80,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: 01-07: only an answer with late_in_s above 0 restores a fresh card state; an answer that is still late changes no state and announces nothing
 - [Phase 01]: 01-08: owner's approved gaps applied: UI-17 and UI-19 in ch. 6.2 on the Phase 3 Requirements line, UI-18 in ch. 6.8 on the Phase 1 line with 5 s page and 10 s refresh thresholds; all three marked gap (approved) in the traceability list — D-14 and 01-03-SUMMARY; Phase 1 verification must cover UI-18 with a stated-time test
 - [Phase 01]: 01-08: ch. 7 restated for server reads through one shared cache plus a browser script (OD-2); UI-14 banner sentences are tested against the rendered banner partial; Residual risks records the conservative sleep decision as implemented — ROADMAP success criterion 7 and D-09; test_docs.py keeps the text tied to datalayer.LATEST_SELECT and _banner.html
+- [Phase 01]: FOUNDATION-INTERFACE.md field tables are tested both ways against build_payload: the document cannot omit a payload key or name one the code does not produce — The schema 1 JSON shape is the costly-to-reverse contract dashboard-detail builds against (D-01)
+- [Phase 01]: base.html has no head block; the interface document records the stop-gap (a link element at the top of the content block) and that an additive head block is requested through software-dashboard, instead of editing base.html in a documentation plan — dashboard-detail needs a second stylesheet and the shell does not offer a place for one
 
 ### Blockers/Concerns
 
@@ -89,8 +91,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T05:43:53.614Z
-**Stopped at:** Completed 01-08-PLAN.md
+**Last session:** 2026-11-27T05:58:30.736Z
+**Stopped at:** Completed 01-09-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -105,3 +107,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P06 | 8 min | 3 tasks | 9 files |
 | Phase 01 P07 | 16min | 3 tasks | 4 files |
 | Phase 01 P08 | 5min | 3 tasks | 6 files |
+| Phase 01 P09 | 11 min | 3 tasks | 4 files |

@@ -90,7 +90,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 
 ### Data access (ch. 7)
 
-- [ ] **DATA-01**: Publishable key only, in the `apikey` header.
+- [x] **DATA-01**: Publishable key only, in the `apikey` header.
 - [x] **DATA-02**: Overview reads selected `latest_rating` columns every 2 minutes.
 - [ ] **DATA-03**: Detail view reads the city's `city_rating` window every 10 minutes and when a
   newer hour arrives.
