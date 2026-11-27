@@ -13,6 +13,9 @@
   'use strict';
 
   var TICK_MS = 15000;
+  var ABORT_MS = 10000;
+  var MIN_REFRESH_S = 60;
+  var DEFAULT_REFRESH_S = 120;
 
   var main = document.querySelector('main[data-live-root]');
   if (!main) {
@@ -96,9 +99,20 @@
     data_unavailable: 'clock'
   };
 
+  // The banner copy lives in server-rendered templates; the script only clones them.
+  var BANNER_TEMPLATE = {
+    database: 'dlr-banner-database',
+    never: 'dlr-banner-never',
+    server: 'dlr-banner-server'
+  };
+
+  var apiUrl = main.getAttribute('data-api-url');
   var baseline = performance.now();
   var payload = null;
+  var lastGenerated = main.getAttribute('data-generated-display') || '';
   var tickTimer = null;
+  var pollTimer = null;
+  var inFlight = null;
 
   function readInitialPayload() {
     var el = document.getElementById('dlr-initial-payload');
@@ -299,10 +313,188 @@
     }, TICK_MS);
   }
 
+  // ---- banners -------------------------------------------------------------------------------
+
+  function clearBanner() {
+    var holder = slot(main, 'banner');
+    while (holder && holder.firstChild) {
+      holder.removeChild(holder.firstChild);
+    }
+  }
+
+  // Show one banner, cloned from its server-rendered template. Only the time is written by
+  // the script, and nothing changes unless the kind or the time changes.
+  function showBanner(kind, time) {
+    var holder = slot(main, 'banner');
+    var existing;
+    var template;
+    var copy;
+    var timeEl;
+    var text = typeof time === 'string' ? time : '';
+    if (!holder || !BANNER_TEMPLATE.hasOwnProperty(kind)) {
+      return;
+    }
+    existing = holder.querySelector('.banner');
+    if (existing && existing.getAttribute('data-banner') === kind) {
+      setText(slot(existing, 'banner-time'), text);
+      return;
+    }
+    template = document.getElementById(BANNER_TEMPLATE[kind]);
+    if (!template || !template.content) {
+      return;
+    }
+    clearBanner();
+    copy = template.content.cloneNode(true);
+    timeEl = slot(copy, 'banner-time');
+    if (timeEl) {
+      timeEl.textContent = text;
+    }
+    holder.appendChild(copy);
+  }
+
+  // The banner a successful answer asks for (the same rule as banner_for in payload.py).
+  function bannerForPayload(p) {
+    var database = p.database;
+    if (database.never_had_data === true) {
+      showBanner('never', '');
+    } else if (database.reachable === false) {
+      if (typeof database.last_success_display === 'string') {
+        showBanner('database', database.last_success_display);
+      } else {
+        showBanner('never', '');
+      }
+    } else {
+      clearBanner();
+    }
+  }
+
+  // ---- refreshing in place -------------------------------------------------------------------
+
+  function validPayload(p) {
+    var i;
+    if (!p || typeof p !== 'object' || p.schema !== 1 || !Array.isArray(p.cities)) {
+      return false;
+    }
+    if (!p.database || typeof p.database !== 'object') {
+      return false;
+    }
+    for (i = 0; i < p.cities.length; i += 1) {
+      if (!p.cities[i] || typeof p.cities[i].key !== 'string' ||
+          typeof p.cities[i].state !== 'string' || !p.cities[i].late ||
+          typeof p.cities[i].late !== 'object') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Apply a good answer: every value from the server, the baseline reset, one banner at most.
+  function applyPayload(p) {
+    var i;
+    var entry;
+    var panel;
+    var before;
+    baseline = performance.now();
+    payload = p;
+    for (i = 0; i < p.cities.length; i += 1) {
+      entry = p.cities[i];
+      panel = panelFor(entry.key);
+      if (!panel) {
+        continue;
+      }
+      // A rating with no time left is shown late: only an answer with late_in_s above 0
+      // can put a fresh state back.
+      if (!isLateState(entry.state) && !(entry.late_in_s > 0)) {
+        if (panel.getAttribute('data-state') !== entry.late.state) {
+          showLate(panel, entry, 0);
+        }
+        writeAge(panel, entry, true, 0);
+        continue;
+      }
+      before = (slot(panel, 'label') || {}).textContent;
+      showVariant(panel, entry);
+      writeAge(panel, entry, false, 0);
+      if (before !== entry.label) {
+        announce(entry.key, entry.announce);
+      }
+    }
+    bannerForPayload(p);
+    if (typeof p.generated_display === 'string') {
+      lastGenerated = p.generated_display;
+    }
+  }
+
+  // One request at a time. Any failure (network, status, bad answer, no answer in 10 s) shows
+  // the server banner, keeps every value and keeps ticking. Resolves true on success.
+  function fetchOnce() {
+    var controller;
+    var abortTimer;
+    if (inFlight) {
+      return inFlight;
+    }
+    if (!apiUrl) {
+      return Promise.resolve(false);
+    }
+    controller = new AbortController();
+    abortTimer = setTimeout(function () {
+      controller.abort();
+    }, ABORT_MS);
+    inFlight = fetch(apiUrl, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error('status');
+      }
+      return response.json();
+    }).then(function (data) {
+      if (!validPayload(data)) {
+        throw new Error('shape');
+      }
+      applyPayload(data);
+      return true;
+    }).catch(function () {
+      showBanner('server', lastGenerated);
+      return false;
+    }).then(function (ok) {
+      clearTimeout(abortTimer);
+      inFlight = null;
+      return ok;
+    });
+    return inFlight;
+  }
+
+  // The next scheduled request: a chained timer, never faster than every 60 s, never while
+  // the tab is hidden, and never overlapping a request still in flight.
+  function refreshDelayMs() {
+    var seconds = payload && payload.refresh_after_s > 0 ? payload.refresh_after_s : DEFAULT_REFRESH_S;
+    return Math.max(MIN_REFRESH_S, seconds) * 1000;
+  }
+
+  function schedule() {
+    clearTimeout(pollTimer);
+    if (document.visibilityState === 'hidden') {
+      return;
+    }
+    pollTimer = setTimeout(function () {
+      fetchOnce().then(schedule);
+    }, refreshDelayMs());
+  }
+
   // ---- start ---------------------------------------------------------------------------------
 
   payload = readInitialPayload();
   scheduleTick();
+  if (document.visibilityState !== 'hidden') {
+    if (payload === null) {
+      // Served in the Loading state: ask for the values at once instead of in 2 minutes.
+      fetchOnce().then(schedule);
+    } else {
+      schedule();
+    }
+  }
 
   window.DLRLive = Object.freeze({ agePhrase: agePhrase, ageWords: ageWords });
 }());
