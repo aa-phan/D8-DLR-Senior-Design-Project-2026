@@ -1,64 +1,46 @@
-{% load static %}
-<link rel="stylesheet" href="{% static 'css/style.css' %}">
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Future Forecast</title>
-    </head>
-    <body style="background-color: beige">
-        <div class="form-container">
-            <form method="GET">
-                <label for="category">City</label>
-                <select id="category" name="category" onchange="this.form.submit()">
-                    <option value="" 
-                        {% if not selected_city %}selected{% endif %} disabled>Choose a City</option>
-                    <option value="Austin"
-                        {% if selected_city == "AUSTIN" %}selected{% endif %}>Austin
-                    </option>
-                    <option value="Corpus Christi"
-                        {% if selected_city == "CORPUS_CHRISTI" %}selected{% endif %}>Corpus Christi
-                    </option>
-                    <option value="Midland"
-                        {% if selected_city == "MIDLAND" %}selected{% endif %}>Midland
-                    </option>
-                    <option value="El Paso"
-                        {% if selected_city == "EL_PASO" %}selected{% endif %}>El Paso
-                    </option>
-                </select>
-                
-            </form>
-            {% if selected_city %}
-                <h2>{{ selected_city }} upcoming day-ahead forecast</h2>
-            {% else %}
-                <p>Select a city to see its forecast</p>
-            {% endif %}
-
-            {% if selected_city %}
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Valid Time (UTC)</th>
-                            <th>Forecast (A)</th>
-                            <th>Lower 5% (A)</th>
-                            <th>Upper 95% (A)</th>
-                            <th>Time until</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in rows %}
-                            <tr>
-                                <td>{{ row.valid_time|date:"M j, H:i" }}</td>
-                                <td>{{ row.forecast_amps|floatformat:0 }}</td>
-                                <td>{{ row.forecast_ci_lower_amps|floatformat:0 }}</td>
-                                <td>{{ row.forecast_ci_upper_amps|floatformat:0 }}</td>
-                                <td>{{ row.lead_minutes }} min</td>
-                            </tr>
-                        {% empty %}
-                            <tr><td colspan="5">No upcoming forecasts for this city.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            {% endif %}
-        </div>
-    </body>
-</html>
+{% extends "dlrcore/base.html" %}
+{% block title %}Day-ahead outlook - Line ratings{% endblock %}
+{% block heading %}Day-ahead outlook{% endblock %}
+{% block content %}
+<form class="city-form" method="get">
+<div class="city-field">
+<label for="city-select">City</label>
+<select id="city-select" name="category">
+<option value="" disabled{% if not selected_name %} selected{% endif %}>Choose a city</option>
+{% for name in city_names %}<option value="{{ name }}"{% if name == selected_name %} selected{% endif %}>{{ name }}</option>
+{% endfor %}</select>
+</div>
+<button type="submit" class="button-primary">Show forecast</button>
+</form>
+{% if not selected_name %}<section class="empty-state">
+<h2>Choose a city</h2>
+<p>Pick a city and select Show forecast to see its day-ahead outlook.</p>
+</section>{% elif load_failed %}<section class="empty-state"><p>Can't load the day-ahead outlook for {{ selected_name }} right now.</p></section>
+{% elif not rows %}<section class="empty-state"><p>No day-ahead outlook is available for {{ selected_name }} right now.</p></section>
+{% else %}<p class="note">Planning estimate, not validated. Does not affect the current rating.</p>
+<div class="table-wrap">
+<table class="data-table">
+<caption>Day-ahead outlook for {{ selected_name }}. Times in Central Time.</caption>
+<thead>
+<tr>
+<th scope="col">Time (Central Time)</th>
+<th scope="col" class="numeric">Predicted (A per wire)</th>
+<th scope="col" class="numeric">Range low (A per wire)</th>
+<th scope="col" class="numeric">Range high (A per wire)</th>
+<th scope="col">Time from now</th>
+</tr>
+</thead>
+<tbody>
+{% for row in rows %}<tr>
+<td>{% if row.time %}{{ row.time }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td>
+<td class="numeric">{% if row.predicted %}{{ row.predicted }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td>
+<td class="numeric">{% if row.low %}{{ row.low }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td>
+<td class="numeric">{% if row.high %}{{ row.high }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td>
+<td>{% if row.from_now %}{{ row.from_now }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% if loaded_at %}<p class="note">Outlook loaded at {{ loaded_at }}.</p>{% endif %}
+{% endif %}
+{% endblock %}

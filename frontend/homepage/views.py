@@ -1,34 +1,23 @@
+import math
+
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
-from .supabase_utils import fetch_from_supabase
-from django.utils.dateparse import parse_datetime
-import requests
 
-from dlrcore.datalayer import get_latest_ratings
+from dlrcore.datalayer import get_day_ahead_upcoming, get_latest_ratings
+from dlrcore.formatting import (
+    amps_display,
+    central_datetime_display,
+    central_time_display,
+    lead_phrase,
+    parse_timestamp,
+)
 from dlrcore.payload import banner_for, build_payload
 from dlrcore.states import CITIES as CITY_PAIRS
-
-# The Forecast view (rewritten in plan 01-06) still reads this list of display names.
-CITIES = ["Austin", "Corpus Christi", "Midland", "El Paso"]
 
 # Display name -> city key. Only these four exact names are accepted from the query string.
 _KEY_BY_NAME = {name: key for key, name in CITY_PAIRS}
 CITY_NAMES = [name for _, name in CITY_PAIRS]
 
-def get_upcoming_day(city):
-    try:
-          rows = fetch_from_supabase(
-               "day_ahead_upcoming",
-               {
-                    "city": f"eq.{city}",
-                    "select": "city,valid_time,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,label,lead_minutes",
-                    "limit": 4,
-                    "order": "valid_time.asc"
-               },
-          )
-    except requests.RequestException:
-        return None
-    return rows
 
 def _city_page(request, template, nav, page_title):
     """Render a one-city page from the shared payload (D-02). Never raises for bad input.
@@ -75,27 +64,75 @@ def home_page(request):
 def history(request):
     return _city_page(request, "history.html", "history", "Rating history")
 
+
+# The day-ahead page shows at most this many rows (UI-SPEC E6).
+FORECAST_ROW_LIMIT = 4
+
+
+def _outlook_rows(rows, elapsed_s):
+    """Display rows for one city's day-ahead outlook.
+
+    A row's lead time is aged by the seconds the server has held the answer; a row whose
+    lead time is missing, unreadable or used up is dropped, and the first four remain.
+    """
+    shown = []
+    for row in rows:
+        lead_minutes = row.get("lead_minutes")
+        if isinstance(lead_minutes, bool) or not isinstance(lead_minutes, (int, float)):
+            continue
+        if not math.isfinite(lead_minutes):
+            continue
+        lead_s = lead_minutes * 60 - elapsed_s
+        if lead_s <= 0:
+            continue
+        valid_time = parse_timestamp(row.get("valid_time"))
+        shown.append(
+            {
+                "time": central_datetime_display(valid_time) if valid_time else None,
+                "predicted": amps_display(row.get("forecast_amps")),
+                "low": amps_display(row.get("forecast_ci_lower_amps")),
+                "high": amps_display(row.get("forecast_ci_upper_amps")),
+                "from_now": lead_phrase(lead_s),
+            }
+        )
+        if len(shown) == FORECAST_ROW_LIMIT:
+            break
+    return shown
+
+
+@never_cache
 def forecast(request):
-    city = request.GET.get('category')
-    selected_city = city
+    """The day-ahead outlook for one city from the shared, cached all-cities read.
 
-    if city not in CITIES:
-        return render(request, "forecast.html", {
-            "rows": [],
-            "selected_city": None
-        })
-    
-    city = city.replace(" ", "_")
-    city = city.upper()
-    rows = get_upcoming_day(city)
+    The page renders complete and does not refresh in place. A failed read is a normal
+    state with its own copy, never an error page (defects V9, X3).
+    """
+    name = request.GET.get("category")
+    context = {
+        "nav": "forecast",
+        "city_names": CITY_NAMES,
+        "selected_name": "",
+        "live": False,
+    }
+    key = _KEY_BY_NAME.get(name) if isinstance(name, str) else None
+    if key is None:
+        return render(request, "forecast.html", context)
 
-    print(type(rows), rows)
-
-    for r in rows:
-        r["valid_time"] = parse_datetime(r["valid_time"])
-
-
-    return render(request, "forecast.html", {
-        "rows": rows,
-        "selected_city": selected_city
-    })
+    result = get_day_ahead_upcoming()
+    loaded_at = (
+        central_time_display(result.last_success_utc) if result.last_success_utc else None
+    )
+    if result.never_had_data:
+        banner = {"kind": "never", "time": None}
+    elif not result.db_ok:
+        banner = {"kind": "database", "time": loaded_at}
+    else:
+        banner = None
+    context.update(
+        selected_name=name,
+        rows=_outlook_rows(result.rows_by_city.get(key, ()), result.elapsed_s),
+        loaded_at=loaded_at,
+        load_failed=result.never_had_data,
+        banner=banner,
+    )
+    return render(request, "forecast.html", context)

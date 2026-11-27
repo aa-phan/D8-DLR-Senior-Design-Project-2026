@@ -18,7 +18,6 @@ from django.conf import settings
 from django.test import SimpleTestCase, override_settings
 
 from dlrcore import supabase
-from homepage.supabase_utils import fetch_from_supabase
 
 FAKE_KEY = "TEST-KEY-NOT-REAL"
 
@@ -166,28 +165,6 @@ class WireErrorTests(WireTestCase):
     def test_error_message_is_the_kind_only(self):
         error = self.assertErrorKind("http", body=b"[]", status=503)
         self.assertEqual(str(error), "http")
-
-
-class LegacyWrapperTests(SimpleTestCase):
-    """homepage.supabase_utils keeps its name and its requests.RequestException contract."""
-
-    def test_returns_the_rows_from_the_new_client(self):
-        with mock.patch("dlrcore.supabase.fetch", return_value=[{"city": "AUSTIN"}]) as fetch:
-            rows = fetch_from_supabase("latest_rating", {"select": "city"})
-        self.assertEqual(rows, [{"city": "AUSTIN"}])
-        fetch.assert_called_once_with("latest_rating", {"select": "city"})
-
-    def test_missing_params_become_an_empty_dict(self):
-        with mock.patch("dlrcore.supabase.fetch", return_value=[]) as fetch:
-            fetch_from_supabase("latest_rating")
-        fetch.assert_called_once_with("latest_rating", {})
-
-    def test_upstream_error_becomes_a_request_exception(self):
-        with mock.patch("dlrcore.supabase.fetch", side_effect=supabase.UpstreamError("timeout")):
-            with self.assertRaises(requests.RequestException) as caught:
-                fetch_from_supabase("latest_rating")
-        self.assertEqual(str(caught.exception), "timeout")
-        self.assertTrue(caught.exception.__suppress_context__)
 
 
 class TestSettingsFakeKeyTests(SimpleTestCase):

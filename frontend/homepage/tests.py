@@ -23,6 +23,7 @@ from dlrcore.tests.fixtures import (
     ROW_FALLBACK_NO_STATIC,
     ROW_LATE_91,
     ROW_WEATHER_BASED,
+    day_ahead_row,
     rows_three_cities,
 )
 
@@ -674,6 +675,70 @@ class HistoryTests(PageTestCase):
         self.assertEqual(slot(panel_of(root), "label").text(), "Data unavailable")
 
 
+# ---------------------------------------------------------------------------
+# Plan 01-06 Task 1: the Forecast tracer
+# ---------------------------------------------------------------------------
+
+AUSTIN_OUTLOOK = day_ahead_row(
+    "AUSTIN", "2026-11-27T21:00:00+00:00", forecast_amps=2100, lead_minutes=390, low=1950, high=2250
+)
+
+
+def answer_by_table(day_ahead=(), latest=()):
+    """A stand-in for dlrcore.supabase.fetch that answers by table name."""
+
+    def answer(table, params):
+        if table == "day_ahead_upcoming":
+            return list(day_ahead)
+        if table == "latest_rating":
+            return list(latest)
+        raise AssertionError(f"unexpected table {table}")
+
+    return answer
+
+
+class ForecastTracerTests(PageTestCase):
+    """The Forecast page shows one city's rows from the cached all-cities read, in Central Time."""
+
+    def test_austin_rows_show_central_time_amps_and_time_from_now(self):
+        # A frozen monotonic clock keeps the aged lead time at exactly 390 minutes.
+        with mock.patch("dlrcore.datalayer._monotonic", return_value=1000.0):
+            response, root, _ = self.render_forecast("/forecast/?category=Austin")
+        self.assertTemplateUsed(response, "forecast.html")
+        self.assertTemplateUsed(response, "dlrcore/base.html")
+        text = root.one("main").text()
+        for expected in (
+            "Nov 27, 3:00 PM CST",
+            "2,100 A",
+            "1,950 A",
+            "2,250 A",
+            "in 6 h 30 min",
+            "Planning estimate, not validated. Does not affect the current rating.",
+            "Day-ahead outlook for Austin. Times in Central Time.",
+        ):
+            self.assertIn(expected, text)
+
+    def test_three_page_views_make_one_database_request(self):
+        with mock.patch(
+            "dlrcore.supabase.fetch", side_effect=answer_by_table([AUSTIN_OUTLOOK])
+        ) as fetch:
+            for _ in range(3):
+                self.assertEqual(self.client.get("/forecast/?category=Austin").status_code, 200)
+        self.assertEqual(fetch.call_count, 1)
+        table, params = fetch.call_args.args
+        self.assertEqual(table, "day_ahead_upcoming")
+        self.assertEqual(params["order"], "city.asc,valid_time.asc")
+
+    def render_forecast(self, url, rows=(AUSTIN_OUTLOOK,)):
+        with mock.patch("dlrcore.supabase.fetch", side_effect=answer_by_table(rows)) as fetch:
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, url)
+        return response, parse(response.content.decode()), fetch
+
+    def test_the_old_client_module_is_gone(self):
+        self.assertFalse((Path(settings.BASE_DIR) / "homepage" / "supabase_utils.py").exists())
+
+
 class ViewsModuleTests(SimpleTestCase):
     """Defect X7: the old helpers and unused imports are gone; the forecast view still works."""
 
@@ -706,8 +771,9 @@ class ViewsModuleTests(SimpleTestCase):
             self.assertNotIn(unused, imported)
 
     def test_forecast_view_still_answers_200(self):
+        cache.clear()
         self.assertEqual(self.client.get("/forecast/").status_code, 200)
-        with mock.patch("homepage.views.get_upcoming_day", return_value=[]):
+        with mock.patch("dlrcore.supabase.fetch", return_value=[]):
             self.assertEqual(self.client.get("/forecast/?category=Austin").status_code, 200)
 
 
