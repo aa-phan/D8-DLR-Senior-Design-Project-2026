@@ -1,38 +1,19 @@
-from django.shortcuts import render, redirect
-from django.http import HttpResponse
+from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from .supabase_utils import fetch_from_supabase
 from django.utils.dateparse import parse_datetime
 import requests
-import time
-from decimal import Decimal, ROUND_DOWN
 
 from dlrcore.datalayer import get_latest_ratings
 from dlrcore.payload import banner_for, build_payload
 from dlrcore.states import CITIES as CITY_PAIRS
 
+# The Forecast view (rewritten in plan 01-06) still reads this list of display names.
 CITIES = ["Austin", "Corpus Christi", "Midland", "El Paso"]
-
-DYNAMIC_LABEL = "using Dynamic Line Ratings"
-STATIC_LABEL = "reverted to Static Line Ratings"
 
 # Display name -> city key. Only these four exact names are accepted from the query string.
 _KEY_BY_NAME = {name: key for key, name in CITY_PAIRS}
 CITY_NAMES = [name for _, name in CITY_PAIRS]
-
-def get_rating_row(city):
-        try:
-            rows = fetch_from_supabase(
-                  "latest_rating",
-                  {
-                        "city": f"eq.{city}",
-                        "select": "city,rating_amps,static_rating_amps,is_stale,is_provisional,age_minutes",
-                        "limit": 1
-                  },
-            )
-        except requests.RequestException:
-            return None
-        return rows[0] if rows else None
 
 def get_upcoming_day(city):
     try:

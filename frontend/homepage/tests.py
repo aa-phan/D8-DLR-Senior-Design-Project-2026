@@ -669,7 +669,7 @@ class HistoryTests(PageTestCase):
         current = [a.text() for a in root.one("nav").find_all("a") if a.has("aria-current")]
         self.assertEqual(current, ["Ratings"])
 
-    def test_history_shows_data_late_instead_of_crashing_on_a_failed_read(self):
+    def test_history_shows_data_unavailable_instead_of_crashing_on_a_failed_read(self):
         _, root, _ = self.render_error("/history/?category=El Paso", "connection")
         self.assertEqual(slot(panel_of(root), "label").text(), "Data unavailable")
 
