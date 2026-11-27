@@ -231,3 +231,141 @@ class InterfaceCoverageTests(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertIn(name, self.text)
         self.assertIn("dlrcore.supabase.fetch", self.text)
+
+
+FRONTEND = Path(settings.BASE_DIR)
+README_PATH = FRONTEND / "README.md"
+SETTINGS_PATH = FRONTEND / "frontend" / "settings.py"
+HANDOFF_PATH = FRONTEND.parent / "docs" / "integration" / "software-team-handoff.md"
+# Places a path written in the README may be relative to.
+README_BASES = (
+    FRONTEND,
+    FRONTEND / "dlrcore",
+    FRONTEND / "dlrcore" / "tests",
+    FRONTEND / "homepage",
+    FRONTEND / "frontend",
+    FRONTEND.parent,
+)
+
+
+def environment_names(source):
+    """Every variable name the settings read with os.getenv, os.environ.get or os.environ[...]."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            target = ast.unparse(node.func)
+            if target in ("os.getenv", "os.environ.get") and node.args:
+                first = node.args[0]
+                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    names.add(first.value)
+        if isinstance(node, ast.Subscript) and ast.unparse(node.value) == "os.environ":
+            if isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
+                names.add(node.slice.value)
+    return names
+
+
+class ReadmeAndHandoffTests(SimpleTestCase):
+    """Task 3: the README and the handoff's key notes describe the app as it is."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.readme = README_PATH.read_text(encoding="utf-8")
+        cls.handoff = HANDOFF_PATH.read_text(encoding="utf-8")
+        cls.settings_source = SETTINGS_PATH.read_text(encoding="utf-8")
+
+    def test_every_environment_variable_settings_reads_is_in_the_readme(self):
+        names = environment_names(self.settings_source)
+        self.assertGreaterEqual(
+            names,
+            {
+                "DJANGO_DEBUG",
+                "SUPABASE_URL",
+                "SUPABASE_PUBLISHABLE_KEY",
+                "DJANGO_SECRET_KEY",
+                "DJANGO_ALLOWED_HOSTS",
+            },
+        )
+        for name in sorted(names):
+            with self.subTest(variable=name):
+                self.assertIn(f"`{name}`", self.readme)
+
+    def test_the_readme_shows_no_key_and_no_url_value(self):
+        for forbidden in ("supabase.co", "supabase.invalid", "sb_", "eyJ"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, self.readme)
+        for url in re.findall(r"https?://[^\s)`]+", self.readme):
+            with self.subTest(url=url):
+                self.assertTrue(url.startswith("http://127.0.0.1:8000"), url)
+        assignments = re.findall(
+            r"^(SUPABASE_URL|SUPABASE_PUBLISHABLE_KEY|DJANGO_SECRET_KEY)=(.*)$",
+            self.readme,
+            flags=re.MULTILINE,
+        )
+        self.assertGreaterEqual(len(assignments), 2)
+        for name, value in assignments:
+            with self.subTest(variable=name):
+                self.assertTrue(value.startswith("<") and value.endswith(">"), value)
+
+    def test_the_readme_quotes_the_start_up_messages_the_settings_raise(self):
+        fragments = (
+            "must be set in the repo-root .env or the host",
+            "DJANGO_SECRET_KEY is not set. Set it in the repo-root .env or the host",
+            "(see frontend/README.md)",
+        )
+        for fragment in fragments:
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.settings_source)
+                self.assertIn(fragment, self.readme)
+
+    def test_the_readme_commands_and_topics_are_there(self):
+        for needed in (
+            "manage.py test dlrcore homepage --exclude-tag browser",
+            "manage.py test dlrcore.tests.test_live_browser --tag browser",
+            "playwright install chromium",
+            "--with-deps",
+            "DJANGO_ALLOWED_HOSTS",
+            "SUPABASE_KEY",
+            "Data late",
+            "switching to another tab and back marks every card",
+            "one server process running several threads",
+            "No workflow in `.github/workflows` runs the frontend tests",
+            ".venv\\Scripts\\python",
+        ):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, self.readme)
+        for stale in ("Not started", "React"):
+            with self.subTest(stale=stale):
+                self.assertNotIn(stale, self.readme)
+        self.assertTrue((FRONTEND / "dlrcore" / "tests" / "test_live_browser.py").is_file())
+        self.assertTrue(list((FRONTEND.parent / ".github" / "workflows").glob("*.yml")))
+
+    def test_every_path_and_link_the_readme_cites_exists(self):
+        for target in re.findall(r"\]\(([^)]+)\)", self.readme):
+            with self.subTest(link=target):
+                self.assertTrue((README_PATH.parent / target).resolve().exists(), target)
+        checked = 0
+        for token in re.findall(r"`([^`\s]+)`", self.readme):
+            looks_like_path = "/" in token or token.endswith((".py", ".js", ".css", ".txt", ".html"))
+            if not looks_like_path or token.startswith((".venv", "/", "~", "http", "-")):
+                continue
+            if any(mark in token for mark in ("\\", "<", "=", "(", "*", "?")) or token.endswith(".md"):
+                continue
+            with self.subTest(path=token):
+                checked += 1
+                self.assertTrue(any((base / token).exists() for base in README_BASES), token)
+        self.assertGreaterEqual(checked, 8)
+
+    def test_no_em_or_en_dash_in_the_readme_or_the_handoff(self):
+        for label, text in (("README", self.readme), ("handoff", self.handoff)):
+            with self.subTest(document=label):
+                self.assertNotIn(EM_DASH, text)
+                self.assertNotIn(EN_DASH, text)
+
+    def test_the_handoff_states_how_the_django_dashboard_handles_the_key(self):
+        self.assertIn("SUPABASE_PUBLISHABLE_KEY", self.handoff)
+        self.assertIn("apikey", self.handoff)
+        self.assertIn("never sends it to the browser", self.handoff)
+        self.assertIn("from the server in the `apikey` header only", self.handoff)
+        step = next(line for line in self.handoff.splitlines() if line.startswith("3. **Send the key"))
+        self.assertIn("never in an `Authorization` header", step)

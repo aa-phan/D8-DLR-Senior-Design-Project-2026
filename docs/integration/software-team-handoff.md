@@ -10,7 +10,7 @@ The ratings are live: the public read path was checked on 2026-11-02, with four 
 
 1. **Ask the Data Science owner for two values:** `SUPABASE_URL` (the project URL) and `SUPABASE_PUBLISHABLE_KEY` (the publishable key). They are handed to each team directly and are never committed to this repository.
 2. **Store them as environment variables** with exactly those names. The examples in [`examples/`](examples/) read them from the environment. Keep them out of git: put them in a git-ignored `.env` or your shell profile.
-3. **Send the key in the `apikey` header only.** Never put it in an `Authorization` header or in the URL. The supabase-js client sets the header for you.
+3. **Send the key in the `apikey` header only.** Never put it in an `Authorization` header or in the URL. The supabase-js client sets the header for you. The Django dashboard (`frontend/`) reads only `SUPABASE_PUBLISHABLE_KEY` and sends it from the server in the `apikey` header only, never in an `Authorization` header.
 
 What the key can and cannot do:
 
@@ -23,6 +23,8 @@ What the key can and cannot do:
 | Reads the run log `pipeline_run` or the freshness log `ops.freshness_log` | Refused |
 
 The key maps to Supabase's read-only `anon` role, and the full history is public by owner decision (OD-6 in the contract), so the key may ship in a browser bundle. Nobody on the Software team needs the secret key (`sb_secret_...`) or a `service_role` token; if you are handed one, do not use it. If the publishable key is exposed or retired, the Data Science owner issues a new one and you swap the environment variable; nothing else changes.
+
+Although the key may ship in a browser bundle, the Django dashboard keeps it on the server and never sends it to the browser.
 
 ## First request
 
