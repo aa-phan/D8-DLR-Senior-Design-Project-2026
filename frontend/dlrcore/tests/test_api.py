@@ -5,6 +5,7 @@ from django.test import TestCase
 
 from dlrcore.datalayer import LATEST_SELECT
 from dlrcore.states import CITIES
+from dlrcore.tests.fixtures import ROW_FALLBACK_G4
 
 AUSTIN_ROW = {
     "city": "AUSTIN",
@@ -97,3 +98,50 @@ class ApiTracerTests(TestCase):
             [c["key"] for c in first.json()["cities"]],
             [c["key"] for c in second.json()["cities"]],
         )
+
+
+def _strings(value):
+    """Every string value (not key) in a nested JSON structure."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _strings(item)
+
+
+class FallbackReachesJsonTests(TestCase):
+    """STA-03, defect V4: a fallback row that is not late shows Normal rating in use."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _austin(self):
+        with mock.patch("dlrcore.supabase.fetch") as fetch:
+            fetch.return_value = [dict(ROW_FALLBACK_G4)]
+            return self.client.get("/api/ratings/").json()["cities"][0]
+
+    def test_fallback_g4_is_normal_rating_in_use_with_its_plain_reason(self):
+        austin = self._austin()
+        self.assertEqual(austin["state"], "normal_in_use")
+        self.assertEqual(austin["role"], "neutral")
+        self.assertEqual(austin["label"], "Normal rating in use")
+        self.assertEqual(austin["headline"], "At normal rating")
+        self.assertEqual(austin["amps_line"], "1,825 A per wire")
+        self.assertEqual(
+            austin["reasons"], ["The calculated rating was outside the believable range"]
+        )
+
+    def test_late_variant_shows_normal_rating_only(self):
+        late = self._austin()["late"]
+        self.assertEqual(late["label"], "Data late")
+        self.assertEqual(late["headline"], "Use normal rating")
+        self.assertEqual(late["amps_line"], "1,825 A per wire")
+
+    def test_no_internal_word_reaches_the_entry(self):
+        austin = self._austin()
+        for text in _strings(austin):
+            for word in ("G4", "fallback", "dynamic", "static"):
+                self.assertNotIn(word, text)

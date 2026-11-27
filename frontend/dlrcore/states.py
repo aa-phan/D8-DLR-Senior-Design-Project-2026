@@ -23,6 +23,19 @@ LATE_AFTER_S = 5400
 _NAMES = dict(CITIES)
 
 _NO_ROW_TEXT = "No rating received yet"
+
+# Plain reasons for the safety-check codes (COLUMN-GUIDE ch. 3, UI-SPEC "Reasons"). A code
+# never appears in any display string: known codes map to these lines, unknown ones to one line.
+REASON_TEXT = {
+    "G1": "Weather sensor did not report in time",
+    "G2": "Weather data link was lost",
+    "G3": "A weather reading was outside believable limits",
+    "G4": "The calculated rating was outside the believable range",
+    "G6": "An automatic check found the reading unusual, or could not run",
+}
+STATION_UNREACHABLE = "No weather station could be reached"
+UNKNOWN_CHECK = "A safety check failed"
+REASON_NOT_RECORDED = "Reason not recorded"
 _SEPARATOR = " · "  # middle dot U+00B7
 
 
@@ -76,6 +89,13 @@ def _number(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return value if math.isfinite(value) else None
+
+
+def _reasons(row):
+    """Plain reason lines for a fallback row (ordering and edge rules are added with Task 2)."""
+    gates = row.get("fallback_gates")
+    codes = gates if isinstance(gates, list) else []
+    return tuple(REASON_TEXT[code] for code in codes if code in REASON_TEXT)
 
 
 def _age_text(age_s):
@@ -151,9 +171,11 @@ def decide_state(key, row, elapsed_s, *, never_had_data=False):
     normal = _number(row.get("static_rating_amps"))
     normal_line = _normal_line(row)
 
+    reasons = ()
     if status == "fallback":
         code, role, label = "normal_in_use", "neutral", "Normal rating in use"
         headline, amps_line = "At normal rating", normal_line
+        reasons = _reasons(row)
     elif status == "ok" and rating is not None and normal:
         percent = whole_percent(rating, normal)
         amps_line = f"{amps_display(rating)} per wire{_SEPARATOR}normal {amps_display(normal)}"
@@ -174,7 +196,7 @@ def decide_state(key, row, elapsed_s, *, never_had_data=False):
         label=label,
         headline=headline,
         amps_line=amps_line,
-        reasons=(),
+        reasons=reasons,
         age_prefix="Updated",
         age_s=age_s,
         age_text=_age_text(age_s),
