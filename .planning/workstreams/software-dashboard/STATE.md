@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-06-PLAN.md
-last_updated: "2026-11-27T01:24:12.488Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-11-27T05:36:33.078Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: 37a6dd9733c7bbf07654252319a357f6960cfa24
+state_head: 3ad360936ddd4206c47c74621d4312952934c9c2
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 7 of 9
+Plan: 8 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -76,6 +76,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Forecast aged lead time is rounded up to whole minutes (plan 01-06) — The database rounds lead_minutes up; flooring showed one minute less than the database a millisecond after load
 - [Phase 01]: Committed-secret scan matches the generated key shape in every tracked file, not the bare insecure prefix (plan 01-06) — Tracked planning documents and test_settings.py name the prefix in prose; a bare scan fails on a clean repository
 - [Phase 01]: Forecast page shows the database banner when a snapshot exists and the last read failed, the never-had-data banner when nothing was read (plan 01-06) — Matches UI-SPEC E6 error row; loaded-at line appears with the table only
+- [Phase 01]: 01-07: owner's sleep decision option-conservative implemented in live.js: a failed refresh started on return (visibilitychange visible or pageshow persisted) marks every card Data late until a refresh succeeds; covered by SleepChoiceTests
+- [Phase 01]: 01-07: only an answer with late_in_s above 0 restores a fresh card state; an answer that is still late changes no state and announces nothing
 
 ### Blockers/Concerns
 
@@ -85,8 +87,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T01:24:12.475Z
-**Stopped at:** Completed 01-06-PLAN.md
+**Last session:** 2026-11-27T05:36:33.062Z
+**Stopped at:** Completed 01-07-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -99,3 +101,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P03 | 1 session (checkpoint) | 3 tasks | 2 files |
 | Phase 01 P05 | 12 min | 3 tasks | 8 files |
 | Phase 01 P06 | 8 min | 3 tasks | 9 files |
+| Phase 01 P07 | 16min | 3 tasks | 4 files |

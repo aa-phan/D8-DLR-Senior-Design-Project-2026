@@ -67,7 +67,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **UI-01**: Desk monitor first; fits 1366 by 768 without scrolling; stacks cleanly when narrow.
 - [ ] **UI-02**: Card hierarchy: state and headline, then amps, then freshness, then label.
 - [ ] **UI-03**: Passes the five-second test with non-technical testers.
-- [ ] **UI-04**: Updates in place; no layout shift, reordering or counting animation.
+- [x] **UI-04**: Updates in place; no layout shift, reordering or counting animation.
 - [ ] **UI-05**: Four status roles (blue for weather-based, grey, amber, red for unreachable only);
   WCAG AA contrast.
 - [ ] **UI-06**: Number and unit formatting.
@@ -92,7 +92,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
 - [x] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
   allowed.
-- [ ] **DATA-07**: No rating calculation beyond the named display arithmetic.
+- [x] **DATA-07**: No rating calculation beyond the named display arithmetic.
 - [x] **DATA-08**: Ignores unknown columns.
 
 ## Deferred
