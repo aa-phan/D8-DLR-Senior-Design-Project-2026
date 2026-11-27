@@ -113,6 +113,7 @@
   var tickTimer = null;
   var pollTimer = null;
   var inFlight = null;
+  var lateOnFail = false;
 
   function readInitialPayload() {
     var el = document.getElementById('dlr-initial-payload');
@@ -305,8 +306,33 @@
     }
   }
 
+  // The owner's sleep rule (plan 01-03): when the page is seen again and its immediate refresh
+  // fails, every card shows its late variant until a refresh succeeds. The browser's monotonic
+  // timer may not have counted a sleep, so no card is trusted to look current without an answer.
+  function showAllLate() {
+    var elapsed;
+    var i;
+    var entry;
+    var panel;
+    if (!payload) {
+      return;
+    }
+    elapsed = elapsedS();
+    for (i = 0; i < payload.cities.length; i += 1) {
+      entry = payload.cities[i];
+      panel = panelFor(entry.key);
+      if (panel && panel.getAttribute('data-state') !== entry.late.state) {
+        showLate(panel, entry, elapsed);
+        writeAge(panel, entry, true, elapsed);
+      }
+    }
+  }
+
   function scheduleTick() {
     clearTimeout(tickTimer);
+    if (document.visibilityState === 'hidden') {
+      return;
+    }
     tickTimer = setTimeout(function () {
       tick();
       scheduleTick();
@@ -457,10 +483,14 @@
       return true;
     }).catch(function () {
       showBanner('server', lastGenerated);
+      if (lateOnFail) {
+        showAllLate();
+      }
       return false;
     }).then(function (ok) {
       clearTimeout(abortTimer);
       inFlight = null;
+      lateOnFail = false;
       return ok;
     });
     return inFlight;
@@ -482,6 +512,34 @@
       fetchOnce().then(schedule);
     }, refreshDelayMs());
   }
+
+  // ---- hidden tab, and a page seen again --------------------------------------------------------
+
+  // The page can be seen again after a hidden tab, a sleep or a back-forward restore. Ages are
+  // recomputed at once, the values are fetched at once, and if that fetch fails every card is
+  // marked late (showAllLate). Scheduling resumes when the request settles.
+  function resume() {
+    clearTimeout(pollTimer);
+    lateOnFail = true;
+    tick();
+    scheduleTick();
+    fetchOnce().then(schedule);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      clearTimeout(pollTimer);
+      clearTimeout(tickTimer);
+      return;
+    }
+    resume();
+  });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      resume();
+    }
+  });
 
   // ---- start ---------------------------------------------------------------------------------
 

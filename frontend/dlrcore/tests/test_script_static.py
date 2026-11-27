@@ -32,7 +32,13 @@ FORBIDDEN = {
     "static_rating_amps": "no arithmetic on rating values (DATA-07)",
 }
 
-REQUIRED = ("performance.now", "textContent", "AbortController")
+REQUIRED = (
+    "performance.now",
+    "textContent",
+    "AbortController",
+    "visibilitychange",
+    "pageshow",
+)
 
 MAX_BYTES = 20 * 1000
 
