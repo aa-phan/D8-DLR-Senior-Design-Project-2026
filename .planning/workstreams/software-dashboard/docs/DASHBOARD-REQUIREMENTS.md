@@ -94,7 +94,7 @@ The 85 readable columns in ch. 1 are 49 columns of `city_rating`, 3 computed col
 | Earlier open decision | Settled here as | Where |
 | --- | --- | --- |
 | OD-1 unit of selection | Four city cards; no station selector | ch. 5.1 |
-| OD-2 data-feed mechanism | The browser polls the database's REST interface | ch. 7 |
+| OD-2 data-feed mechanism | Django reads the database on the server through one shared cache; a small browser script refreshes values from Django every 2 minutes and keeps ages counting | ch. 7 |
 | OD-3 meaning of "trusted duration" | Proposed: "Current until" time, the moment the rating becomes late | ch. 5.4 |
 | OD-4 line sag | Out of scope: nothing produces it | ch. 9 |
 | OD-5 headline when dynamic is below normal | Show the published rating, labelled "below normal" | ch. 5.2 |
@@ -210,7 +210,7 @@ Every card is in exactly one of four states, decided in this order. The first co
 
 - **FRESH-01** Every card shows how old its rating is, in words: "Updated 12 min ago". Every card that is not **Data late** also shows "Current until 3:30 PM CST": the moment the rating becomes late, which is `valid_time` plus 90 minutes.
   *Done when:* a row with `valid_time` `2026-11-11T20:00:00+00:00` shows "Current until 3:30 PM CST", and the card turns to **Data late** after that time without a page reload.
-- **FRESH-02** The card's age keeps counting between polls, without trusting the desktop clock. The browser takes `age_minutes` from the last successful poll and adds the time elapsed since that poll, measured with the browser's own timer. A rating is late when `is_stale` is true or this age passes 90 minutes, whichever happens first. The rule keeps working when the browser cannot reach the database.
+- **FRESH-02** The card's age keeps counting between refreshes, without trusting the desktop clock. Django sends each city's age and the number of seconds until it becomes late, both already adjusted for how long Django has held the row. The browser script counts from its last successful answer with the browser's own monotonic timer, never the desktop clock. A rating is late when `is_stale` is true or the seconds until late run out (its age passes 90 minutes), whichever happens first. The rule keeps working when the browser cannot reach Django or Django cannot reach the database. When the page becomes visible again and its first refresh fails, every card shows **Data late** until a refresh succeeds.
   *Done when:* with the network disconnected, a card whose rating passes 90 minutes old turns to **Data late** within one minute. With the desktop clock set two hours wrong, every card shows the same state and age as on a correct clock.
 
 > **Why & What - "current until" as trusted duration**
@@ -355,10 +355,10 @@ The detail view is for one city. It opens with the same state, headline and fres
 
 ### 6.8 Loading, error and empty states
 
-- **UI-13** While the first data loads, the cards show their layout with a "Loading" label and no numbers.
-  *Done when:* with the first request held open, every card shows "Loading" and no digits.
-- **UI-14** When a poll fails, a red banner reads "Can't reach the rating database since 2:05 PM CST. Ratings below are from the last successful update." The cards keep their last values and keep ageing, so they turn to **Data late** on time (FRESH-02).
-  *Done when:* blocking the database's address shows the banner within one poll interval, and the cards stay visible.
+- **UI-13** The Loading state appears only when Django has never had a database answer and the first one does not arrive within about 5 seconds. The page then shows its layout with a "Loading" label and no numbers, and the script asks again at once.
+  *Done when:* with the first database request held open past that budget, every card shows "Loading" and no digits.
+- **UI-14** Two red banners cover a failed refresh, and a third covers a database that has never answered. "Can't reach the rating database since 2:05 PM CST. Ratings below are from the last successful update." shows when Django cannot reach the database. "Can't reach the dashboard server since 2:05 PM CST. Ratings below are from the last successful update." shows when the browser cannot reach Django. When Django has never had an answer, the banner reads "Can't reach the rating database. No ratings have been received yet." The cards keep their last values and keep ageing, so they turn to **Data late** on time (FRESH-02).
+  *Done when:* blocking the database's address shows the database banner within one refresh interval, blocking Django's address shows the server banner within one refresh interval, and the cards stay visible.
 - **UI-15** A city with no row at all shows the **Data late** state with "No rating received yet" instead of an age.
   *Done when:* a fixture with only three cities shows the fourth card as **Data late** with "No rating received yet".
 
@@ -373,18 +373,18 @@ The detail view is for one city. It opens with the same state, headline and fres
 
 ## 7. Data access requirements
 
-[`rest-api.md`](../../../../docs/integration/rest-api.md) is the contract for every call; [`software-team-handoff.md`](../../../../docs/integration/software-team-handoff.md) covers getting the key. The tests in this chapter read the browser's network log.
+[`rest-api.md`](../../../../docs/integration/rest-api.md) is the contract for every call; [`software-team-handoff.md`](../../../../docs/integration/software-team-handoff.md) covers getting the key. The tests in this chapter read Django's outbound request log for database requests and the browser's network log for the script's requests to Django.
 
 - **DATA-01** The dashboard reads with the publishable key only, sent in the `apikey` header. It never holds the secret key or a `service_role` token.
   *Done when:* every request carries the key in `apikey` and none has an `Authorization` header or a key in the URL.
 - **DATA-02** Django reads `latest_rating` for all four cities in one request, selecting only the ten columns the cards need: `city`, `valid_time`, `rating_amps`, `static_rating_amps`, `status`, `fallback_gates`, `exhausted`, `age_minutes`, `is_stale`, `is_provisional`. Django reuses that answer for 2 minutes for every page and every browser, and the browser script asks Django for fresh values every 2 minutes.
   *Done when:* the data layer's request lists exactly those columns in its select, Django sends it at most once per 2 minutes however many pages are open, and the script's request to Django repeats every 2 minutes.
-- **DATA-03** The detail view reads the city's `city_rating` rows for the chosen window (`city=eq.<CITY>`, `valid_time=gte.<start>`, `order=valid_time.asc`). The newest of those rows supplies the weather drivers, the forecast, "About this rating" and Technical details, because `latest_rating` does not carry all of them. Seven days is 168 rows per city, inside the 1,000-row limit of one request. While open, the view refreshes every 10 minutes, and also as soon as the overview poll returns a newer `valid_time` for the city.
-  *Done when:* after a fixture's `latest_rating.valid_time` advances, the detail view shows the new hour's weather within one overview poll.
-- **DATA-04** The detail view reads `day_ahead_upcoming` (filtered to the city) and `day_ahead_status` on open and every 10 minutes.
-  *Done when:* both requests appear on open and repeat every 10 minutes.
-- **DATA-05** No request repeats faster than every 60 seconds, and the dashboard does not call `rpc/assert_fresh`, which is the Data Science owner's alarm.
-  *Done when:* a 10-minute network log shows at most one request per endpoint per 60 seconds and no call to `rpc/assert_fresh`.
+- **DATA-03** The detail view reads the city's `city_rating` rows for the chosen window (`city=eq.<CITY>`, `valid_time=gte.<start>`, `order=valid_time.asc`). The newest of those rows supplies the weather drivers, the forecast, "About this rating" and Technical details, because `latest_rating` does not carry all of them. Seven days is 168 rows per city, inside the 1,000-row limit of one request. Django makes these reads through the shared data layer and cache, never from the browser. While the view is open, its page script asks Django for fresh values every 10 minutes, and also as soon as the overview sees a newer `valid_time` for the city.
+  *Done when:* after a fixture's `latest_rating.valid_time` advances, the detail view shows the new hour's weather within one overview refresh.
+- **DATA-04** The detail view's data comes from `day_ahead_upcoming` (filtered to the city) and `day_ahead_status`, which Django reads through the shared data layer and cache when the view opens. While the view is open, its page script asks Django for fresh values every 10 minutes.
+  *Done when:* both of Django's database requests appear on open and repeat every 10 minutes.
+- **DATA-05** No database endpoint is asked more often than once per 60 seconds, however many browsers are open and also while the database is failing: Django backs off for 60 seconds after a failure. The page script never asks Django faster than every 60 seconds and not at all while the page is hidden. The dashboard never calls `rpc/assert_fresh`, which is the Data Science owner's alarm.
+  *Done when:* a 10-minute log of Django's database requests shows at most one request per endpoint per 60 seconds and no `rpc/assert_fresh` call.
 - **DATA-06** The dashboard never combines cities' rating or capacity values: no sum, average, minimum or "total capacity" across cities, in any view or calculation. Counting cities per state (OVR-02) is allowed.
   *Done when:* code review finds no expression that combines `rating_amps`, `static_rating_amps` or a value derived from them across cities.
 - **DATA-07** The browser does no rating calculation beyond the display arithmetic this document names: the percentage (HEAD-01, the named exception in ch. 5.3), "Current until" (FRESH-01), the age between polls (FRESH-02), and unit conversions (UI-06). It never recalculates a rating, a forecast or a fallback decision.

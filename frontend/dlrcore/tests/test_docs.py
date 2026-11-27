@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 
 from dlrcore.datalayer import LATEST_SELECT
@@ -28,6 +29,19 @@ def requirement_bullet(text, requirement_id):
     return rest if following is None else rest[: following.start() + 1]
 
 
+def chapter(text, heading):
+    """Return the text under one level-2 heading, up to the next level-2 heading."""
+    start = text.index(heading)
+    following = re.search(r"^## ", text[start + len(heading):], flags=re.MULTILINE)
+    end = len(text) if following is None else start + len(heading) + following.start()
+    return text[start:end]
+
+
+def collapse(text):
+    """Collapse every run of whitespace to one space."""
+    return re.sub(r"\s+", " ", text).strip()
+
+
 class RequirementsDocumentTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
@@ -44,3 +58,59 @@ class RequirementsDocumentTests(SimpleTestCase):
     def test_no_em_or_en_dash_in_the_document(self):
         self.assertNotIn("—", self.text)
         self.assertNotIn("–", self.text)
+
+    def test_od_2_row_and_chapter_7_state_server_reads_plus_a_script(self):
+        od_2 = next(line for line in self.text.splitlines() if line.startswith("| OD-2 "))
+        chapter_7 = chapter(self.text, "## 7. Data access requirements")
+        for scope, text in (("OD-2 row", od_2), ("chapter 7", chapter_7)):
+            with self.subTest(scope=scope):
+                self.assertNotIn("browser polls the database", text)
+                self.assertNotIn("The browser polls", text)
+                self.assertNotIn("read the browser's network log.", text)
+        self.assertIn("browser script", od_2)
+        self.assertIn("one shared cache", od_2)
+        self.assertIn("Django's outbound request log", chapter_7)
+        self.assertIn("browser's network log for the script's requests to Django", chapter_7)
+
+    def test_ui_14_carries_each_banner_sentence_as_the_template_renders_it(self):
+        bullet = collapse(requirement_bullet(self.text, "UI-14"))
+        for kind in ("database", "never", "server"):
+            with self.subTest(kind=kind):
+                html = render_to_string("dlrcore/_banner.html", {"kind": kind, "time": "2:05 PM CST"})
+                sentence = collapse(re.sub(r"<[^>]+>", "", html))
+                self.assertTrue(sentence.startswith("Can't reach the"), sentence)
+                self.assertIn(sentence, bullet)
+
+    def test_data_05_still_bans_assert_fresh_and_keeps_its_numbers(self):
+        bullet = requirement_bullet(self.text, "DATA-05")
+        self.assertIn("`rpc/assert_fresh`", bullet)
+        self.assertIn("60 seconds", bullet)
+
+    def test_data_03_and_data_04_keep_their_numbers(self):
+        data_03 = requirement_bullet(self.text, "DATA-03")
+        data_04 = requirement_bullet(self.text, "DATA-04")
+        for needle in ("168 rows", "1,000-row limit", "every 10 minutes", "newer `valid_time`"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, data_03)
+        self.assertIn("every 10 minutes", data_04)
+
+    def test_fresh_02_names_the_monotonic_timer_and_keeps_both_done_when_tests(self):
+        bullet = collapse(requirement_bullet(self.text, "FRESH-02"))
+        self.assertIn("monotonic timer", bullet)
+        self.assertIn("never the desktop clock", bullet)
+        self.assertIn(
+            "with the network disconnected, a card whose rating passes 90 minutes old "
+            "turns to **Data late** within one minute.",
+            bullet,
+        )
+        self.assertIn(
+            "With the desktop clock set two hours wrong, every card shows the same state "
+            "and age as on a correct clock.",
+            bullet,
+        )
+
+    def test_ui_13_loading_needs_no_database_answer_and_about_five_seconds(self):
+        bullet = collapse(requirement_bullet(self.text, "UI-13"))
+        self.assertIn("never had a database answer", bullet)
+        self.assertIn("about 5 seconds", bullet)
+        self.assertIn('every card shows "Loading" and no digits', bullet)
