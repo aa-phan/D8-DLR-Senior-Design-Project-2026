@@ -49,7 +49,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
   beneath (a named exception to the earlier PRD's SW-NF4, ch. 5.3).
 - [ ] **FRESH-01**: "Updated X min ago" and, unless late, "Current until" (90 minutes after the
   rating's hour).
-- [ ] **FRESH-02**: Age keeps counting from the last poll without trusting the desktop clock, and
+- [x] **FRESH-02**: Age keeps counting from the last poll without trusting the desktop clock, and
   the state turns to Data late on time, even offline.
 - [ ] **LBL-01**: Fixed short estimate label on every card; full `rating_basis` in the detail view.
 
@@ -77,8 +77,8 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **UI-10**: Day-ahead outlook kept separate from the history chart.
 - [ ] **UI-11**: Nothing blinks or flashes; respects reduced motion.
 - [ ] **UI-12**: No sound, pop-ups or acknowledgement in v1.
-- [ ] **UI-13**: Loading state with no numbers.
-- [ ] **UI-14**: Database-unreachable banner; cards keep ageing.
+- [x] **UI-13**: Loading state with no numbers.
+- [x] **UI-14**: Database-unreachable banner; cards keep ageing.
 - [x] **UI-15**: A city with no row shows Data late with "No rating received yet".
 - [ ] **UI-16**: WCAG 2.1 AA, keyboard use and screen-reader state announcements.
 - [ ] **UI-17**: The usability review records each tester's satisfaction rating and an operator
@@ -91,11 +91,11 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 ### Data access (ch. 7)
 
 - [ ] **DATA-01**: Publishable key only, in the `apikey` header.
-- [ ] **DATA-02**: Overview reads selected `latest_rating` columns every 2 minutes.
+- [x] **DATA-02**: Overview reads selected `latest_rating` columns every 2 minutes.
 - [ ] **DATA-03**: Detail view reads the city's `city_rating` window every 10 minutes and when a
   newer hour arrives.
 - [ ] **DATA-04**: Detail view reads `day_ahead_upcoming` and `day_ahead_status`.
-- [ ] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
+- [x] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
 - [x] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
   allowed.
 - [x] **DATA-07**: No rating calculation beyond the named display arithmetic.

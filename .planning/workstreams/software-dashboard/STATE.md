@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-11-27T05:36:33.078Z"
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-11-27T05:43:53.627Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: 3ad360936ddd4206c47c74621d4312952934c9c2
+state_head: 3bc3daa743e4ad65f4128bb8936553d7f6980b97
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -78,6 +78,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Forecast page shows the database banner when a snapshot exists and the last read failed, the never-had-data banner when nothing was read (plan 01-06) — Matches UI-SPEC E6 error row; loaded-at line appears with the table only
 - [Phase 01]: 01-07: owner's sleep decision option-conservative implemented in live.js: a failed refresh started on return (visibilitychange visible or pageshow persisted) marks every card Data late until a refresh succeeds; covered by SleepChoiceTests
 - [Phase 01]: 01-07: only an answer with late_in_s above 0 restores a fresh card state; an answer that is still late changes no state and announces nothing
+- [Phase 01]: 01-08: owner's approved gaps applied: UI-17 and UI-19 in ch. 6.2 on the Phase 3 Requirements line, UI-18 in ch. 6.8 on the Phase 1 line with 5 s page and 10 s refresh thresholds; all three marked gap (approved) in the traceability list — D-14 and 01-03-SUMMARY; Phase 1 verification must cover UI-18 with a stated-time test
+- [Phase 01]: 01-08: ch. 7 restated for server reads through one shared cache plus a browser script (OD-2); UI-14 banner sentences are tested against the rendered banner partial; Residual risks records the conservative sleep decision as implemented — ROADMAP success criterion 7 and D-09; test_docs.py keeps the text tied to datalayer.LATEST_SELECT and _banner.html
 
 ### Blockers/Concerns
 
@@ -87,8 +89,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T05:36:33.062Z
-**Stopped at:** Completed 01-07-PLAN.md
+**Last session:** 2026-11-27T05:43:53.614Z
+**Stopped at:** Completed 01-08-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -102,3 +104,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P05 | 12 min | 3 tasks | 8 files |
 | Phase 01 P06 | 8 min | 3 tasks | 9 files |
 | Phase 01 P07 | 16min | 3 tasks | 4 files |
+| Phase 01 P08 | 5min | 3 tasks | 6 files |
