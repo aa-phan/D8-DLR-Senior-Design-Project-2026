@@ -8,7 +8,7 @@ import time
 from decimal import Decimal, ROUND_DOWN
 
 from dlrcore.datalayer import get_latest_ratings
-from dlrcore.payload import build_payload
+from dlrcore.payload import banner_for, build_payload
 from dlrcore.states import CITIES as CITY_PAIRS
 
 CITIES = ["Austin", "Corpus Christi", "Midland", "El Paso"]
@@ -67,9 +67,22 @@ def _city_page(request, template, nav, page_title):
     if key is None:
         return render(request, template, context)
 
-    payload = build_payload(get_latest_ratings())
-    context["selected_name"] = name
-    context["city"] = next(entry for entry in payload["cities"] if entry["key"] == key)
+    result = get_latest_ratings()
+    payload = build_payload(result)
+    # Nothing cached and the first answer itself timed out: render the Loading shell with no
+    # payload, so the script fetches at once (UI-13). A fast failure goes to Data unavailable.
+    loading = result.never_had_data and result.timed_out
+    context.update(
+        selected_name=name,
+        city=next(entry for entry in payload["cities"] if entry["key"] == key),
+        live=True,
+        loading=loading,
+        panel_cities=[key],
+        generated_display=payload["generated_display"],
+    )
+    if not loading:
+        context["payload"] = payload
+        context["banner"] = banner_for(payload)
     return render(request, template, context)
 
 
