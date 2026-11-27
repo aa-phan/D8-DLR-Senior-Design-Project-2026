@@ -128,10 +128,6 @@ def _unavailable_variant():
     )
 
 
-def _age_text(age_s):
-    return f"{age_s // 60} min ago"
-
-
 def _reasons(row):
     """Plain reason lines for a fallback row, in check order (STA-03).
 
@@ -155,10 +151,9 @@ def _reasons(row):
 def _late_state(key, name, row, age_s):
     """Data late: no row, a late rating, or a row the state table cannot place."""
     variant = _late_variant(row)
-    if age_s is not None:
-        age_text = _age_text(age_s)
-    else:
-        age_text = _NO_ROW_TEXT if not row else None
+    # age_text is fixed text in place of an age phrase: set only when there is no row at all.
+    # With an age the page composes "<prefix> <phrase>"; with a row but no age it shows a dash.
+    age_text = _NO_ROW_TEXT if not row else None
     return CityState(
         key=key,
         name=name,
@@ -267,7 +262,7 @@ def decide_state(key, row, elapsed_s, *, never_had_data=False):
         reasons=reasons,
         age_prefix="Updated",
         age_s=age_s,
-        age_text=_age_text(age_s),
+        age_text=None,
         late_in_s=late_in_s,
         current_until_utc=current_until,
         is_provisional=row.get("is_provisional") is True,

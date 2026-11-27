@@ -2,29 +2,49 @@
 
 This shape is the interface the dashboard-detail workstream builds against (D-01).
 Keys may be added later; none may be renamed or removed. The payload carries display
-strings and seconds only: never a raw amps number and never the key.
+strings and seconds only: never a raw amps number and never the key. Every sentence the
+screen shows arrives here, so the browser script composes no state wording (DATA-07).
 """
 
 from datetime import datetime, timezone
 
 from django.conf import settings
 
-from .formatting import central_time_display
+from .formatting import age_phrase, age_words, central_time_display
 from .states import CITIES, decide_state
 
 SCHEMA_VERSION = 1
 
 
-def _announce(name, label, headline):
-    return f"{name}, {label.lower()}, {headline}"
+def _spoken_headline(headline):
+    """The headline for a screen reader: lower case, without the leading plus sign."""
+    return headline.lstrip("+").lower()
 
 
 def _age_line(state):
-    if state.age_text is None:
-        return None
-    if state.age_s is None or state.age_prefix is None:
+    """The visible age line: fixed text, a prefix and an age phrase, or None (a dash)."""
+    if state.age_text is not None:
         return state.age_text
-    return f"{state.age_prefix} {state.age_text}"
+    if state.age_s is None or state.age_prefix is None:
+        return None
+    return f"{state.age_prefix} {age_phrase(state.age_s // 60)}"
+
+
+def _announce(state):
+    """The screen-reader sentence for the state as it is now (UI-16)."""
+    parts = [state.name, state.label.lower(), _spoken_headline(state.headline)]
+    if state.code != "data_unavailable":
+        if state.age_s is not None and state.age_prefix is not None:
+            parts.append(f"{state.age_prefix.lower()} {age_words(state.age_s // 60)}")
+        elif state.age_text is not None:
+            parts.append(state.age_text.lower())
+    return ", ".join(parts)
+
+
+def _late_announce(state):
+    """The sentence the script announces when the card flips; it appends the age words."""
+    late = state.late
+    return f"{state.name}, {late.label.lower()}, {_spoken_headline(late.headline)}"
 
 
 def _city_entry(key, name, result):
@@ -35,6 +55,7 @@ def _city_entry(key, name, result):
         never_had_data=result.never_had_data,
     )
     late = state.late
+    until = state.current_until_utc
     return {
         "key": state.key,
         "name": state.name,
@@ -49,9 +70,9 @@ def _city_entry(key, name, result):
         "age_text": state.age_text,
         "age_line": _age_line(state),
         "late_in_s": state.late_in_s,
-        "current_until_display": None,
+        "current_until_display": central_time_display(until) if until is not None else None,
         "is_provisional": state.is_provisional,
-        "announce": _announce(state.name, state.label, state.headline),
+        "announce": _announce(state),
         "late": {
             "state": late.code,
             "role": late.role,
@@ -59,7 +80,7 @@ def _city_entry(key, name, result):
             "headline": late.headline,
             "amps_line": late.amps_line,
             "age_prefix": late.age_prefix,
-            "announce": _announce(state.name, late.label, late.headline),
+            "announce": _late_announce(state),
         },
     }
 
@@ -84,5 +105,19 @@ def build_payload(result, *, now_utc=None):
 
 
 def banner_for(payload):
-    """Placeholder until the GREEN step of this task."""
-    return None
+    """Which banner the pages and the script show, from the payload's database block.
+
+    None when the database answered; ``{"kind": "database", "time": <last success>}`` when it
+    failed after an earlier success; ``{"kind": "never", "time": None}`` when no answer was
+    ever received (D-05, D-07). The script's server banner (the browser cannot reach Django)
+    replaces either, and is chosen there because only the browser knows it.
+    """
+    database = payload["database"]
+    if database["never_had_data"]:
+        return {"kind": "never", "time": None}
+    if database["reachable"]:
+        return None
+    time = database["last_success_display"]
+    if time is None:
+        return {"kind": "never", "time": None}  # no time to show, so say nothing was received
+    return {"kind": "database", "time": time}

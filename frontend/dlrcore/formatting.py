@@ -2,8 +2,14 @@
 
 Rounding is always ROUND_HALF_UP on ``Decimal`` (ties go away from zero);
 ``format(x, ",.0f")`` is half-even and is not used.
+
+Every clock string is built by hand from hour, minute and a month table. The platform
+date-format directives for the AM/PM marker and for a day or hour without padding depend on
+the locale or fail on Windows, so no date-format call is made in this module. Time zone data
+comes from ``zoneinfo`` with the pinned ``tzdata`` package, which Windows needs.
 """
 
+import math
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
@@ -11,6 +17,7 @@ from zoneinfo import ZoneInfo
 CENTRAL = ZoneInfo("America/Chicago")
 
 _ONE = Decimal("1")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
 def _to_decimal(value):
@@ -19,6 +26,15 @@ def _to_decimal(value):
         return None
     number = Decimal(str(value))
     return number if number.is_finite() else None
+
+
+def _whole(value):
+    """A finite number rounded down to a whole number, never below zero; else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value):
+        return None
+    return max(0, math.floor(value))
 
 
 def amps_display(value):
@@ -59,33 +75,82 @@ def parse_timestamp(value):
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
-def central_datetime_display(dt):
-    """Placeholder until the GREEN step of this task."""
-    return None
+def _central(dt):
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(CENTRAL)
 
 
-def age_phrase(minutes):
-    """Placeholder until the GREEN step of this task."""
-    return None
-
-
-def age_words(minutes):
-    """Placeholder until the GREEN step of this task."""
-    return None
-
-
-def lead_phrase(seconds):
-    """Placeholder until the GREEN step of this task."""
-    return None
+def _clock(local):
+    meridiem = "AM" if local.hour < 12 else "PM"
+    return f"{local.hour % 12 or 12}:{local.minute:02d} {meridiem} {local.tzname()}"
 
 
 def central_time_display(dt):
-    """Central Time, 12-hour, e.g. "2:00 PM CST".
+    """Central Time, 12-hour, e.g. "2:00 PM CST" (a naive datetime is taken as UTC)."""
+    return _clock(_central(dt))
 
-    Built by hand: ``%p`` is locale-dependent and ``%-I`` fails on Windows.
+
+def central_datetime_display(dt):
+    """Central Time with the date, e.g. "Nov 27, 3:00 PM CST" (no zero before the day)."""
+    local = _central(dt)
+    return f"{_MONTHS[local.month - 1]} {local.day}, {_clock(local)}"
+
+
+def _plural(count, unit):
+    return f"{count} {unit}" if count == 1 else f"{count} {unit}s"
+
+
+def _short_span(minutes):
+    """Whole minutes as "45 min", "6 h 30 min" or "1 d 2 h" (minutes dropped from a day on)."""
+    if minutes < 60:
+        return f"{minutes} min"
+    if minutes < 1440:
+        hours, rest = divmod(minutes, 60)
+        return f"{hours} h" if rest == 0 else f"{hours} h {rest} min"
+    days, rest = divmod(minutes, 1440)
+    hours = rest // 60
+    return f"{days} d" if hours == 0 else f"{days} d {hours} h"
+
+
+def _spoken_span(minutes):
+    """The same span in words for screen readers: "3 hours 10 minutes"."""
+    if minutes < 60:
+        return _plural(minutes, "minute")
+    if minutes < 1440:
+        hours, rest = divmod(minutes, 60)
+        words = _plural(hours, "hour")
+        return words if rest == 0 else f"{words} {_plural(rest, 'minute')}"
+    days, rest = divmod(minutes, 1440)
+    hours = rest // 60
+    words = _plural(days, "day")
+    return words if hours == 0 else f"{words} {_plural(hours, 'hour')}"
+
+
+def age_phrase(minutes):
+    """UI-SPEC age phrase for whole minutes: "just now", "12 min ago", "3 h 10 min ago".
+
+    The browser script implements the same algorithm; both read age_phrase_vectors.json.
+    None, a non-number or NaN gives None (the page shows the missing-value dash).
     """
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    local = dt.astimezone(CENTRAL)
-    meridiem = "AM" if local.hour < 12 else "PM"
-    return f"{local.hour % 12 or 12}:{local.minute:02d} {meridiem} {local.tzname()}"
+    whole = _whole(minutes)
+    if whole is None:
+        return None
+    return "just now" if whole == 0 else f"{_short_span(whole)} ago"
+
+
+def age_words(minutes):
+    """The age phrase for a screen reader: "3 hours 10 minutes ago"."""
+    whole = _whole(minutes)
+    if whole is None:
+        return None
+    return "just now" if whole == 0 else f"{_spoken_span(whole)} ago"
+
+
+def lead_phrase(seconds):
+    """How far ahead a time is: "in 45 min", "in 6 h 30 min", "in under 1 min"."""
+    whole = _whole(seconds)
+    if whole is None:
+        return None
+    minutes = whole // 60
+    return "in under 1 min" if minutes == 0 else f"in {_short_span(minutes)}"
