@@ -46,7 +46,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 
 **Goal**: Every page reads the database through one data layer that obeys the contract, decides each city's state by one set of rules, never crashes on a database error, and keeps ages and Data late correct in the browser between server responses.
 **Depends on**: Nothing.
-**Requirements**: DATA-01, DATA-02, DATA-05, DATA-06, DATA-07, DATA-08, STA-02, STA-03, FRESH-02, UI-04, UI-13, UI-14, UI-15; PRD SW-F11, SW-NF1, SW-NF6
+**Requirements**: DATA-01, DATA-02, DATA-05, DATA-06, DATA-07, DATA-08, STA-02, STA-03, FRESH-02, UI-04, UI-13, UI-14, UI-15, UI-18; PRD SW-F11, SW-NF1, SW-NF6
 **Success Criteria** (what must be TRUE):
   1. Requests carry the key in the `apikey` header only, read from `SUPABASE_PUBLISHABLE_KEY`; no `Authorization` header is sent, and a missing key stops the app at start-up with a clear message.
   2. One function decides a city's state (Data late, Normal rating in use, Below normal, Weather-based rating) in the order of DASHBOARD-REQUIREMENTS.md ch. 5.2, and fixture tests cover each state, including a fallback row that is not stale.
@@ -96,7 +96,7 @@ Plans:
 
 **Goal**: The course test plan for the dashboard is run and recorded: displayed values match their source rows, injected faults produce the documented fail-safe display, and operators interpret ratings and alerts without guidance.
 **Depends on**: Phase 2 and the dashboard-detail workstream's last phase.
-**Requirements**: UI-03; PRD SW-F12, SW-NF3
+**Requirements**: UI-03, UI-17, UI-19; PRD SW-F12, SW-NF3
 **Success Criteria** (what must be TRUE):
   1. A script compares every displayed value with its source row and reports zero mismatches in value, unit label and timezone label.
   2. Injected faults (stale row, fallback, missing status, unreachable database) each produce the documented display.

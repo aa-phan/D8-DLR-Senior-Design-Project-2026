@@ -293,6 +293,10 @@ The detail view is for one city. It opens with the same state, headline and fres
   *Done when:* the computed font size of the headline is the largest on the page and at least 40 pixels at 1920 by 1080, and no body text is below 16 pixels.
 - **UI-03** The overview passes the five-second test. A person who has not used the dashboard sees the overview for five seconds and is then asked which cities are on the normal rating, which are late and which are above normal.
   *Done when:* at least four of five non-technical testers answer correctly for a fixture with all four states present.
+- **UI-17** The usability review records each tester's satisfaction rating and an operator response time, against a bar the team sets before the test.
+  *Done when:* the Phase 3 results table has both a satisfaction rating and a response time for every tester, and the bar was written down before the first test.
+- **UI-19** A domain user, an operator or a team member acting as one, reviews the overview design before the Phase 3 test, and each finding is filed against a requirement ID.
+  *Done when:* a review record names the reviewer and the date, is dated before the Phase 3 test, and every finding in it carries a requirement ID.
 
 ### 6.3 Layout stability
 
@@ -361,6 +365,8 @@ The detail view is for one city. It opens with the same state, headline and fres
   *Done when:* blocking the database's address shows the database banner within one refresh interval, blocking Django's address shows the server banner within one refresh interval, and the cards stay visible.
 - **UI-15** A city with no row at all shows the **Data late** state with "No rating received yet" instead of an age.
   *Done when:* a fixture with only three cities shows the fourth card as **Data late** with "No rating received yet".
+- **UI-18** A page shows its values or an explicit state (Loading or a banner) within 5 seconds, and a refresh does the same within 10 seconds. These are the starting thresholds.
+  *Done when:* a test with a slow database shows the Loading or banner state by the stated time: 5 seconds for a page, 10 seconds for a refresh.
 
 ### 6.9 Accessibility
 

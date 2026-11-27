@@ -266,3 +266,28 @@ class TraceabilityListTests(SimpleTestCase):
         for edition in EDITION_STRINGS:
             with self.subTest(edition=edition):
                 self.assertIn(edition, sources)
+
+    def test_owner_decisions_are_recorded(self):
+        # D-14 and the owner's sleep decision (plan 01-03), applied by plan 01-08.
+        self.assertNotIn("gap (drafted)", self.text)
+        self.assertNotIn("Owner decision: pending", self.text)
+        risks = split_sections(self.text)["Residual risks"]
+        self.assertIn("Sleep decision: option-conservative", risks)
+        self.assertIn("IMPLEMENTED", risks)
+        self.assertIn("SleepChoiceTests", risks)
+        for requirement_id, info in drafted_status(self.text).items():
+            with self.subTest(requirement=requirement_id):
+                self.assertEqual(info["status"], "gap (approved)")
+
+    def test_approved_gaps_are_on_the_roadmap_requirements_line_of_their_phase(self):
+        roadmap = read(WORKSTREAM / "ROADMAP.md")
+        lines = [line for line in roadmap.splitlines() if line.startswith("**Requirements**:")]
+        phase_1 = next(line for line in lines if "SW-F11" in line)
+        phase_3 = next(line for line in lines if "SW-F12" in line)
+        self.assertIn("UI-18", phase_1)
+        for requirement_id in ("UI-17", "UI-19"):
+            with self.subTest(requirement=requirement_id):
+                self.assertIn(requirement_id, phase_3)
+        for requirement_id in sorted(DRAFTED_IDS):
+            with self.subTest(requirement=requirement_id):
+                self.assertEqual(roadmap.count(requirement_id), 1)
