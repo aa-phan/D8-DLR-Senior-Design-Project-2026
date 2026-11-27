@@ -701,9 +701,7 @@ class ForecastTracerTests(PageTestCase):
     """The Forecast page shows one city's rows from the cached all-cities read, in Central Time."""
 
     def test_austin_rows_show_central_time_amps_and_time_from_now(self):
-        # A frozen monotonic clock keeps the aged lead time at exactly 390 minutes.
-        with mock.patch("dlrcore.datalayer._monotonic", return_value=1000.0):
-            response, root, _ = self.render_forecast("/forecast/?category=Austin")
+        response, root, _ = self.render_forecast("/forecast/?category=Austin")
         self.assertTemplateUsed(response, "forecast.html")
         self.assertTemplateUsed(response, "dlrcore/base.html")
         text = root.one("main").text()
@@ -737,6 +735,227 @@ class ForecastTracerTests(PageTestCase):
 
     def test_the_old_client_module_is_gone(self):
         self.assertFalse((Path(settings.BASE_DIR) / "homepage" / "supabase_utils.py").exists())
+
+
+# ---------------------------------------------------------------------------
+# Plan 01-06 Task 2: Forecast states
+# ---------------------------------------------------------------------------
+
+
+def outlook_cells(root):
+    """The data rows of the Forecast table, each as the list of its td nodes."""
+    return [row.find_all("td") for row in root.one("tbody").find_all("tr")]
+
+
+def future_row(hour, lead_minutes, **overrides):
+    """An Austin outlook row valid at ``hour`` UTC on 2026-11-27."""
+    base = day_ahead_row("AUSTIN", f"2026-11-27T{hour:02d}:00:00+00:00", lead_minutes=lead_minutes)
+    base.update(overrides)
+    return base
+
+
+NOT_FOR_AUSTIN = [day_ahead_row("MIDLAND", "2026-11-27T21:00:00+00:00", lead_minutes=390)]
+
+
+class ForecastStateTests(PageTestCase):
+    """UI-SPEC E6: every day-ahead outcome shows its documented copy and never a crash."""
+
+    def test_rows_only_for_another_city_is_the_empty_state_without_a_banner(self):
+        for rows in (NOT_FOR_AUSTIN, []):
+            cache.clear()
+            with self.subTest(rows=rows):
+                _, root, _ = self.render("/forecast/?category=Austin", rows)
+                self.assertEqual(
+                    root.one(class_="empty-state").text(),
+                    "No day-ahead outlook is available for Austin right now.",
+                )
+                self.assertEqual(root.find_all("table"), [])
+                self.assertEqual(banners_in_slot(root), [])
+
+    def test_failure_with_nothing_cached_says_so_under_the_never_banner(self):
+        _, root, _ = self.render_error("/forecast/?category=Austin", "connection")
+        self.assertEqual(
+            root.one(class_="empty-state").text(),
+            "Can't load the day-ahead outlook for Austin right now.",
+        )
+        (banner,) = banners_in_slot(root)
+        self.assertEqual(banner.get("data-banner"), "never")
+        self.assertEqual(root.find_all("table"), [])
+
+    def test_failure_after_success_keeps_the_cached_rows_under_the_database_banner(self):
+        success_time = datetime(2026, 11, 26, 20, 5, tzinfo=timezone.utc)
+        with mock.patch("dlrcore.datalayer._utcnow", return_value=success_time):
+            _, before, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        with override_settings(DLR_CACHE_TTL_S=0):
+            _, after, _ = self.render_error("/forecast/?category=Austin", "connection")
+
+        self.assertEqual(banners_in_slot(before), [])
+        (banner,) = banners_in_slot(after)
+        self.assertEqual(banner.get("data-banner"), "database")
+        self.assertEqual(slot(banner, "banner-time").text(), "2:05 PM CST")
+        self.assertEqual(len(outlook_cells(after)), 1)
+        self.assertEqual(outlook_cells(after)[0][0].text(), "Nov 27, 3:00 PM CST")
+        self.assertIn("Outlook loaded at 2:05 PM CST.", after.one("main").text())
+
+    def test_a_row_is_dropped_once_the_server_has_held_it_past_its_target(self):
+        clock = [1000.0]
+        with mock.patch("dlrcore.datalayer._monotonic", side_effect=lambda: clock[0]):
+            with override_settings(DLR_CACHE_TTL_S=10**6):
+                _, early, _ = self.render("/forecast/?category=Austin", [future_row(21, 3)])
+                clock[0] = 1200.0
+                _, late, _ = self.render("/forecast/?category=Austin", [future_row(21, 3)])
+        self.assertEqual(len(outlook_cells(early)), 1)
+        self.assertEqual(
+            late.one(class_="empty-state").text(),
+            "No day-ahead outlook is available for Austin right now.",
+        )
+
+    def test_time_from_now_is_aged_by_the_time_the_answer_has_been_held(self):
+        clock = [1000.0]
+        with mock.patch("dlrcore.datalayer._monotonic", side_effect=lambda: clock[0]):
+            with override_settings(DLR_CACHE_TTL_S=10**6):
+                self.render("/forecast/?category=Austin", [future_row(21, 390)])
+                clock[0] = 2800.0
+                _, root, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        self.assertEqual(outlook_cells(root)[0][4].text(), "in 6 h")
+
+    def test_a_few_seconds_of_holding_do_not_change_the_whole_minutes_shown(self):
+        clock = [1000.0]
+        with mock.patch("dlrcore.datalayer._monotonic", side_effect=lambda: clock[0]):
+            with override_settings(DLR_CACHE_TTL_S=10**6):
+                self.render("/forecast/?category=Austin", [future_row(21, 390)])
+                clock[0] = 1000.25
+                _, root, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        self.assertEqual(outlook_cells(root)[0][4].text(), "in 6 h 30 min")
+
+    def test_rows_without_a_usable_lead_time_are_dropped(self):
+        rows = [
+            future_row(12, None),
+            future_row(13, "soon"),
+            future_row(14, True),
+            future_row(15, float("nan")),
+            future_row(16, 0),
+            future_row(17, 120),
+        ]
+        _, root, _ = self.render("/forecast/?category=Austin", rows)
+        cells = outlook_cells(root)
+        self.assertEqual([c[4].text() for c in cells], ["in 2 h"])
+
+    def test_a_missing_band_value_shows_the_dash_and_keeps_the_row(self):
+        row_ = future_row(21, 390, forecast_ci_lower_amps=None)
+        _, root, _ = self.render("/forecast/?category=Austin", [row_])
+        (cells,) = outlook_cells(root)
+        missing = cells[2].one(class_="missing")
+        self.assertEqual(missing.get("title"), "No data")
+        self.assertEqual(cells[2].text(), "— No data")
+        self.assertEqual(cells[1].text(), "2,000 A")
+        self.assertEqual(cells[3].text(), "2,100 A")
+        self.assertNotIn("None", root.one("main").text())
+
+    def test_an_unreadable_target_time_shows_the_dash_in_the_time_cell(self):
+        row_ = future_row(21, 390, valid_time="not a time")
+        _, root, _ = self.render("/forecast/?category=Austin", [row_])
+        (cells,) = outlook_cells(root)
+        self.assertEqual(cells[0].one(class_="missing").get("title"), "No data")
+        self.assertEqual(cells[4].text(), "in 6 h 30 min")
+
+    def test_six_future_rows_show_the_earliest_four(self):
+        rows = [future_row(hour, 60 * (hour - 11)) for hour in range(12, 18)]
+        _, root, _ = self.render("/forecast/?category=Austin", rows)
+        times = [cells[0].text() for cells in outlook_cells(root)]
+        self.assertEqual(
+            times,
+            [
+                "Nov 27, 6:00 AM CST",
+                "Nov 27, 7:00 AM CST",
+                "Nov 27, 8:00 AM CST",
+                "Nov 27, 9:00 AM CST",
+            ],
+        )
+
+    def test_passed_rows_do_not_use_up_the_four_row_limit(self):
+        rows = [future_row(hour, -30) for hour in range(0, 3)] + [
+            future_row(hour, 60 * (hour - 11)) for hour in range(12, 17)
+        ]
+        _, root, _ = self.render("/forecast/?category=Austin", rows)
+        self.assertEqual(len(outlook_cells(root)), 4)
+
+    def test_one_row_reads_as_a_normal_table_with_no_plural_copy(self):
+        _, root, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        self.assertEqual(len(outlook_cells(root)), 1)
+        text = root.one("main").text().lower()
+        for plural in ("rows", "outlooks", "forecasts", "results", "entries"):
+            self.assertNotIn(plural, text)
+
+    def test_table_structure_follows_the_data_table_contract(self):
+        _, root, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        table = root.one(class_="table-wrap").one("table", class_="data-table")
+        self.assertEqual(
+            table.one("caption").text(), "Day-ahead outlook for Austin. Times in Central Time."
+        )
+        headings = table.one("thead").find_all("th")
+        self.assertEqual(
+            [h.text() for h in headings],
+            [
+                "Time (Central Time)",
+                "Predicted (A per wire)",
+                "Range low (A per wire)",
+                "Range high (A per wire)",
+                "Time from now",
+            ],
+        )
+        self.assertEqual({h.get("scope") for h in headings}, {"col"})
+        main_text = root.one("main").text()
+        self.assertLess(
+            main_text.index("Planning estimate, not validated. Does not affect the current rating."),
+            main_text.index("Day-ahead outlook for"),
+        )
+
+    def test_the_page_has_no_old_wording_or_inline_style(self):
+        response, root, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        body = response.content.decode()
+        for old in ("Future Forecast", "Valid Time (UTC)", "Lower 5%", "Upper 95%", "style="):
+            self.assertNotIn(old, body)
+        self.assertIn("<title>Day-ahead outlook - Line ratings</title>", body)
+        self.assertEqual(root.one("h1").text(), "Day-ahead outlook")
+        current = [a.text() for a in root.one("nav").find_all("a") if a.has("aria-current")]
+        self.assertEqual(current, ["Forecast"])
+        self.assertEqual(root.one("button").text(), "Show forecast")
+
+    def test_the_page_does_not_refresh_in_place(self):
+        response, root, _ = self.render("/forecast/?category=Austin", [future_row(21, 390)])
+        self.assertFalse(root.one("main").has("data-live-root"))
+        self.assertEqual(root.find_all(id="dlr-initial-payload"), [])
+        self.assertIn("no-cache", response["Cache-Control"])
+
+    def test_no_city_chosen_shows_the_choose_a_city_state_without_a_request(self):
+        _, root, fetch = self.render("/forecast/", [future_row(21, 390)])
+        empty = root.one(class_="empty-state")
+        self.assertEqual(empty.one("h2").text(), "Choose a city")
+        self.assertEqual(
+            empty.one("p").text(), "Pick a city and select Show forecast to see its day-ahead outlook."
+        )
+        self.assertEqual(fetch.call_count, 0)
+
+    def test_a_tampered_category_is_the_choose_a_city_state_with_no_request(self):
+        for value in ("Atlantis", "AUSTIN", "austin", "Austin%20", "'%20OR%201=1%20--", ""):
+            cache.clear()
+            with self.subTest(value=value):
+                _, root, fetch = self.render(f"/forecast/?category={value}", [future_row(21, 390)])
+                self.assertEqual(root.one(class_="empty-state").one("h2").text(), "Choose a city")
+                self.assertEqual(root.find_all("table"), [])
+                self.assertEqual(fetch.call_count, 0)
+
+    def test_every_failure_answers_200_on_both_forecast_urls(self):
+        for url in ("/forecast/", "/forecast/?category=El Paso"):
+            for kind in ("timeout", "connection", "http", "decode", "shape"):
+                cache.clear()
+                with self.subTest(url=url, kind=kind):
+                    response, root, _ = self.render_error(url, kind)
+                    self.assertTrue(response.content.decode().startswith("<!DOCTYPE html>"))
+            cache.clear()
+            with self.subTest(url=url, kind="empty answer"):
+                self.render(url, [])
 
 
 class ViewsModuleTests(SimpleTestCase):

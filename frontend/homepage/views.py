@@ -74,6 +74,8 @@ def _outlook_rows(rows, elapsed_s):
 
     A row's lead time is aged by the seconds the server has held the answer; a row whose
     lead time is missing, unreadable or used up is dropped, and the first four remain.
+    The database rounds ``lead_minutes`` up, so the aged remainder is rounded up to whole
+    minutes too: a millisecond of holding time must not turn "6 h 30 min" into "6 h 29 min".
     """
     shown = []
     for row in rows:
@@ -92,7 +94,7 @@ def _outlook_rows(rows, elapsed_s):
                 "predicted": amps_display(row.get("forecast_amps")),
                 "low": amps_display(row.get("forecast_ci_lower_amps")),
                 "high": amps_display(row.get("forecast_ci_upper_amps")),
-                "from_now": lead_phrase(lead_s),
+                "from_now": lead_phrase(math.ceil(lead_s / 60) * 60),
             }
         )
         if len(shown) == FORECAST_ROW_LIMIT:
