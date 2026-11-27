@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-11-27T01:14:45.980Z"
+stopped_at: Completed 01-06-PLAN.md
+last_updated: "2026-11-27T01:24:12.488Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: d2ebfe9410e07de59215032bfa975b136af51123
+state_head: 37a6dd9733c7bbf07654252319a357f6960cfa24
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -73,6 +73,9 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Sleep decision: option-conservative. When the page becomes visible again and its immediate refresh fails, show every card as Data late until a refresh succeeds — A late rating never looks current after sleep (project first safety rule); cost is extra Data late marking during a server outage. Plan 01-07 implements it
 - [Phase 01]: 01-05: the headline placeholder bar sits beside p.headline in div.headline-row (not inside it) so the script can set the headline slot's text without deleting it — Keeps the DOM contract hook names unchanged for plan 01-07
 - [Phase 01]: 01-05: Loading shows only when the first database read itself timed out with nothing cached; a fast failure is Data unavailable with the never-had-data banner — RESEARCH Open Question 1 as resolved in the plan; the script's immediate fetch handles the Loading case
+- [Phase 01]: Forecast aged lead time is rounded up to whole minutes (plan 01-06) — The database rounds lead_minutes up; flooring showed one minute less than the database a millisecond after load
+- [Phase 01]: Committed-secret scan matches the generated key shape in every tracked file, not the bare insecure prefix (plan 01-06) — Tracked planning documents and test_settings.py name the prefix in prose; a bare scan fails on a clean repository
+- [Phase 01]: Forecast page shows the database banner when a snapshot exists and the last read failed, the never-had-data banner when nothing was read (plan 01-06) — Matches UI-SPEC E6 error row; loaded-at line appears with the table only
 
 ### Blockers/Concerns
 
@@ -82,8 +85,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T01:14:45.966Z
-**Stopped at:** Completed 01-05-PLAN.md
+**Last session:** 2026-11-27T01:24:12.475Z
+**Stopped at:** Completed 01-06-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -95,3 +98,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P04 | 8 min | 3 tasks | 9 files |
 | Phase 01 P03 | 1 session (checkpoint) | 3 tasks | 2 files |
 | Phase 01 P05 | 12 min | 3 tasks | 8 files |
+| Phase 01 P06 | 8 min | 3 tasks | 9 files |
