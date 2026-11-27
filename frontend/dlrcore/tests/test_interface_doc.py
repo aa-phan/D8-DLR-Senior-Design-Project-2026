@@ -5,11 +5,13 @@ checks tie it to the code in both directions: every key ``build_payload`` produc
 document, and the document names no key the payload does not produce.
 """
 
+import ast
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from django.conf import settings
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 
 from dlrcore.datalayer import LatestRatings
@@ -19,9 +21,12 @@ from .fixtures import rows_all_four
 
 WORKSTREAM = Path(settings.BASE_DIR).parent / ".planning" / "workstreams" / "software-dashboard"
 INTERFACE_PATH = WORKSTREAM / "docs" / "FOUNDATION-INTERFACE.md"
+DLRCORE = Path(settings.BASE_DIR) / "dlrcore"
+TEMPLATES = DLRCORE / "templates" / "dlrcore"
+PYTHON_MODULES = ("datalayer.py", "states.py", "formatting.py", "payload.py", "supabase.py")
 
-EM_DASH = "—"
-EN_DASH = "–"
+EM_DASH = chr(0x2014)  # built from the code point so this file holds neither dash
+EN_DASH = chr(0x2013)
 NOW = datetime(2026, 11, 26, 20, 2, tzinfo=timezone.utc)
 
 
@@ -118,3 +123,111 @@ class JsonContractDocumentTests(SimpleTestCase):
     def test_no_em_or_en_dash_in_the_document(self):
         self.assertNotIn(EM_DASH, self.text)
         self.assertNotIn(EN_DASH, self.text)
+
+
+def template_text(name):
+    return (TEMPLATES / name).read_text(encoding="utf-8")
+
+
+def public_names(filename):
+    """Every top-level function and class of a dlrcore module whose name has no leading underscore."""
+    tree = ast.parse((DLRCORE / filename).read_text(encoding="utf-8"))
+    return [
+        node.name
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_")
+    ]
+
+
+def names_in_backticks(text, name):
+    """True when the name appears inside a backticked span, alone or inside a longer one."""
+    return re.search(rf"`[^`]*\b{re.escape(name)}\b[^`]*`", text) is not None
+
+
+class InterfaceCoverageTests(SimpleTestCase):
+    """Task 2: the Python, template and script interfaces cannot go missing from the document."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.text = INTERFACE_PATH.read_text(encoding="utf-8")
+        cls.templates = {
+            name: template_text(name) for name in ("base.html", "_city_panel.html", "_banner.html")
+        }
+        cls.all_templates = "\n".join(cls.templates.values())
+
+    def test_the_sections_are_present_in_order(self):
+        headings = re.findall(r"^## (.+)$", self.text, flags=re.MULTILINE)
+        self.assertEqual(
+            headings,
+            [
+                "JSON endpoint",
+                "Python interface",
+                "Templates",
+                "Browser script",
+                "Tests you can reuse",
+                "Changing the foundation",
+            ],
+        )
+
+    def test_every_data_slot_value_is_named(self):
+        values = set(re.findall(r'data-slot="([a-z-]+)"', self.all_templates))
+        self.assertTrue({"badge", "label", "headline", "banner", "announcer"} <= values)
+        for value in sorted(values):
+            with self.subTest(slot=value):
+                self.assertIn(f"`{value}`", self.text)
+
+    def test_every_hook_attribute_and_icon_is_named(self):
+        attributes = set(re.findall(r"\bdata-[a-z][a-z-]*", self.all_templates))
+        self.assertTrue({"data-slot", "data-icon", "data-state", "data-role", "data-city"} <= attributes)
+        for attribute in sorted(attributes):
+            with self.subTest(attribute=attribute):
+                self.assertIn(f"`{attribute}`", self.text)
+        for icon in sorted(set(re.findall(r'data-icon="([a-z]+)"', self.templates["_city_panel.html"]))):
+            with self.subTest(icon=icon):
+                self.assertIn(f"`{icon}`", self.text)
+
+    def test_blocks_ids_and_banner_kinds_are_named(self):
+        base = self.templates["base.html"]
+        for block in re.findall(r"\{% block (\w+) %\}", base):
+            with self.subTest(block=block):
+                self.assertIn(f"`{block}`", self.text)
+        for element_id in re.findall(r'<template id="([a-z-]+)"', base) + ["dlr-initial-payload"]:
+            with self.subTest(element_id=element_id):
+                self.assertIn(f"`{element_id}`", self.text)
+        for kind in ("database", "never", "server"):
+            with self.subTest(kind=kind):
+                html = render_to_string("dlrcore/_banner.html", {"kind": kind, "time": ""})
+                self.assertIn(f'data-banner="{kind}"', html)
+                self.assertIn(f"`{kind}`", self.text)
+
+    def test_every_context_variable_the_templates_read_is_named(self):
+        base = self.templates["base.html"]
+        names = set(re.findall(r"\{\{\s*([a-z_]+)", base))
+        names |= set(re.findall(r"\{%\s*if\s+([a-z_]+)", base))
+        names |= set(re.findall(r"\{%\s*for\s+\w+\s+in\s+([a-z_]+)", base))
+        names -= {"key"}  # the loop variable, not a context variable
+        self.assertTrue({"nav", "live", "banner", "payload", "panel_cities"} <= names)
+        for name in sorted(names):
+            with self.subTest(variable=name):
+                self.assertIn(f"`{name}`", self.text)
+        panel = self.templates["_city_panel.html"]
+        for attribute in sorted(set(re.findall(r"\bcity\.([a-z_]+)", panel))):
+            with self.subTest(city_attribute=attribute):
+                self.assertIn(f"`city.{attribute}`", self.text)
+        self.assertIn("`loading`", self.text)
+
+    def test_every_public_function_and_class_is_named(self):
+        total = 0
+        for filename in PYTHON_MODULES:
+            for name in public_names(filename):
+                total += 1
+                with self.subTest(module=filename, name=name):
+                    self.assertTrue(names_in_backticks(self.text, name), name)
+        self.assertGreaterEqual(total, 15)
+
+    def test_the_named_entry_points_and_helpers_are_there(self):
+        for name in ("decide_state", "PlaywrightTestCase", "build_payload", "banner_for", "CityState"):
+            with self.subTest(name=name):
+                self.assertIn(name, self.text)
+        self.assertIn("dlrcore.supabase.fetch", self.text)
