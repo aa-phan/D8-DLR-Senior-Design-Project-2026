@@ -83,6 +83,7 @@ class PlaywrightTestCase(StaticLiveServerTestCase):
         patcher = mock.patch("dlrcore.supabase.fetch")
         stub = patcher.start()
         self.addCleanup(patcher.stop)
+        self.fetch = stub
         if error is not None:
             stub.side_effect = error
         else:
