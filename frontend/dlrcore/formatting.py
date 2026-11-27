@@ -59,6 +59,26 @@ def parse_timestamp(value):
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
+def central_datetime_display(dt):
+    """Placeholder until the GREEN step of this task."""
+    return None
+
+
+def age_phrase(minutes):
+    """Placeholder until the GREEN step of this task."""
+    return None
+
+
+def age_words(minutes):
+    """Placeholder until the GREEN step of this task."""
+    return None
+
+
+def lead_phrase(seconds):
+    """Placeholder until the GREEN step of this task."""
+    return None
+
+
 def central_time_display(dt):
     """Central Time, 12-hour, e.g. "2:00 PM CST".
 

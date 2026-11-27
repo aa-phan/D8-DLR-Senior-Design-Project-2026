@@ -81,3 +81,8 @@ def build_payload(result, *, now_utc=None):
         },
         "cities": [_city_entry(key, name, result) for key, name in CITIES],
     }
+
+
+def banner_for(payload):
+    """Placeholder until the GREEN step of this task."""
+    return None
