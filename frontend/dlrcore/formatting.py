@@ -1,10 +1,10 @@
 """Display formatting shared by every page and the JSON payload.
 
-Thin version: plan 01-04 adds the age phrase. Rounding is always ROUND_HALF_UP on
-``Decimal`` (ties go away from zero); ``format(x, ",.0f")`` is half-even and is not used.
+Rounding is always ROUND_HALF_UP on ``Decimal`` (ties go away from zero);
+``format(x, ",.0f")`` is half-even and is not used.
 """
 
-from datetime import timezone
+from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
@@ -33,6 +33,30 @@ def whole_percent(rating, normal):
     """Whole percent of ``rating`` above (positive) or below (negative) ``normal``."""
     change = (Decimal(str(rating)) / Decimal(str(normal)) - 1) * 100
     return int(change.quantize(_ONE, rounding=ROUND_HALF_UP))
+
+
+def headline_for_percent(percent):
+    """The ch. 5.2 headline: "+18% above normal", "Same as normal" or "12% below normal"."""
+    if percent > 0:
+        return f"+{percent}% above normal"
+    if percent < 0:
+        return f"{abs(percent)}% below normal"
+    return "Same as normal"
+
+
+def parse_timestamp(value):
+    """An aware datetime from an ISO 8601 string, or None.
+
+    Accepts "+00:00", a trailing "Z" and fractional seconds; a missing offset means UTC.
+    """
+    if not isinstance(value, str):
+        return None
+    text = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
 def central_time_display(dt):
