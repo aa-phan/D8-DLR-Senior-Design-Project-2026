@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-11-27T00:43:48.426Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-11-27T01:02:49.858Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: ca97973551c189740ab66044adbf0b48fce00b5c
+state_head: d8df126d092c57a1d18326fd975d968588b985d2
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -68,6 +68,9 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Plan 01-02: old SECRET_KEY literal and db.sqlite3 stay in git history after untracking; accepted because the dashboard uses no sessions or signed data — Rewriting history would change every commit hash; no key rotation needed
 - [Phase 01]: 01-04: age_text is fixed text only (no row, Data unavailable); the page composes the age from age_prefix and age_s — 01-07's script contract reads 'age_text when set'; 01-01's thin version had put a phrase there
 - [Phase 01]: 01-04: a row the ch. 5.2 table cannot place shows Data late with the normal rating, or Data unavailable with no amps when the normal rating is unknown; the code EXHAUSTED counts like exhausted true — RESEARCH Open Question 2 as recommended; COLUMN-GUIDE ch. 3 documents EXHAUSTED with a plain reason
+- [Phase 01]: Gap decision (D-14): owner approved G-A (UI-17, SD-3), G-B (UI-18, moved from SD-3 to SD-1) and G-C (UI-19, SD-3); plan 01-08 applies them — Owner replied go with recommended on 2026-11-26; Phase 1 already builds the G-B behaviour (5 s page, 10 s refresh starting thresholds)
+- [Phase 01]: Edition choice: 2025 editions of ISO 9241-112 and ISO 9241-171 are cited, older editions in a footnote — Owner accepted the default; principle names are the same either way
+- [Phase 01]: Sleep decision: option-conservative. When the page becomes visible again and its immediate refresh fails, show every card as Data late until a refresh succeeds — A late rating never looks current after sleep (project first safety rule); cost is extra Data late marking during a server outage. Plan 01-07 implements it
 
 ### Blockers/Concerns
 
@@ -77,8 +80,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T00:43:48.413Z
-**Stopped at:** Completed 01-04-PLAN.md
+**Last session:** 2026-11-27T01:02:49.842Z
+**Stopped at:** Completed 01-03-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -88,3 +91,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 8 min | 3 tasks | 16 files |
 | Phase 01 P02 | 8 min active | 3 tasks | 16 files |
 | Phase 01 P04 | 8 min | 3 tasks | 9 files |
+| Phase 01 P03 | 1 session (checkpoint) | 3 tasks | 2 files |
