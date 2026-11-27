@@ -90,10 +90,10 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
   newer hour arrives.
 - [ ] **DATA-04**: Detail view reads `day_ahead_upcoming` and `day_ahead_status`.
 - [ ] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
-- [ ] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
+- [x] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
   allowed.
 - [ ] **DATA-07**: No rating calculation beyond the named display arithmetic.
-- [ ] **DATA-08**: Ignores unknown columns.
+- [x] **DATA-08**: Ignores unknown columns.
 
 ## Deferred
 

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-11-27T00:28:50.986Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-11-27T00:43:48.426Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: 16d2a27e5b2e5ed43a12203d85b452a35b8c42c5
+state_head: ca97973551c189740ab66044adbf0b48fce00b5c
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 3 of 9
+Plan: 4 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -66,6 +66,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Data layer freshness and back-off use the monotonic clock with cache entries stored without expiry — LocMemCache expiry uses the wall clock, so a server clock step must not change caching or ages
 - [Phase 01]: Plan 01-02: playwright 1.65.2 and greenlet 3.5.6 pinned and installed only after owner reply approved (2026-11-26); Playwright is the single browser-test tool, Selenium removed (D-10) — Both packages were flagged on registry-metadata gaps; a blocking-human checkpoint gated the only install task
 - [Phase 01]: Plan 01-02: old SECRET_KEY literal and db.sqlite3 stay in git history after untracking; accepted because the dashboard uses no sessions or signed data — Rewriting history would change every commit hash; no key rotation needed
+- [Phase 01]: 01-04: age_text is fixed text only (no row, Data unavailable); the page composes the age from age_prefix and age_s — 01-07's script contract reads 'age_text when set'; 01-01's thin version had put a phrase there
+- [Phase 01]: 01-04: a row the ch. 5.2 table cannot place shows Data late with the normal rating, or Data unavailable with no amps when the normal rating is unknown; the code EXHAUSTED counts like exhausted true — RESEARCH Open Question 2 as recommended; COLUMN-GUIDE ch. 3 documents EXHAUSTED with a plain reason
 
 ### Blockers/Concerns
 
@@ -75,8 +77,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T00:28:50.972Z
-**Stopped at:** Completed 01-02-PLAN.md
+**Last session:** 2026-11-27T00:43:48.413Z
+**Stopped at:** Completed 01-04-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -85,3 +87,4 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 8 min | 3 tasks | 16 files |
 | Phase 01 P02 | 8 min active | 3 tasks | 16 files |
+| Phase 01 P04 | 8 min | 3 tasks | 9 files |

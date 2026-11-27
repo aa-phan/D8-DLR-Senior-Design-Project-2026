@@ -56,7 +56,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
   6. The History and Forecast crashes are fixed, the debug output is gone, and the settings hold no committed secret.
   7. The ISO 9241 traceability list exists and maps each principle the team applies to the requirement IDs that carry it, and the requirements document's ch. 7 states the server-plus-script design (OD-2) in place of browser polling.
 
-**Plans:** 2/9 plans executed
+**Plans:** 3/9 plans executed
 
 Plans:
 **Wave 1**
@@ -65,7 +65,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-03-PLAN.md - ISO 9241 and ISA-101 traceability list, owner decisions on gaps, editions and sleep (wave 2, checkpoints)
-- [ ] 01-04-PLAN.md - State rules, display text and the complete payload (wave 2)
+- [x] 01-04-PLAN.md - State rules, display text and the complete payload (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-05-PLAN.md - Shared page shell, Home and History pages, banners and Loading, stylesheet tokens (wave 3)
@@ -109,6 +109,6 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and fail-safe | 2/9 | In Progress | - |
+| 1. Foundation and fail-safe | 3/9 | In Progress | - |
 | 2. Overview page | 0/TBD | Not started | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
