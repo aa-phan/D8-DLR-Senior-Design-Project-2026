@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-11-27T01:02:49.858Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-11-27T01:14:45.980Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 01 execution started
-state_head: d8df126d092c57a1d18326fd975d968588b985d2
+state_head: d2ebfe9410e07de59215032bfa975b136af51123
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -71,6 +71,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: Gap decision (D-14): owner approved G-A (UI-17, SD-3), G-B (UI-18, moved from SD-3 to SD-1) and G-C (UI-19, SD-3); plan 01-08 applies them — Owner replied go with recommended on 2026-11-26; Phase 1 already builds the G-B behaviour (5 s page, 10 s refresh starting thresholds)
 - [Phase 01]: Edition choice: 2025 editions of ISO 9241-112 and ISO 9241-171 are cited, older editions in a footnote — Owner accepted the default; principle names are the same either way
 - [Phase 01]: Sleep decision: option-conservative. When the page becomes visible again and its immediate refresh fails, show every card as Data late until a refresh succeeds — A late rating never looks current after sleep (project first safety rule); cost is extra Data late marking during a server outage. Plan 01-07 implements it
+- [Phase 01]: 01-05: the headline placeholder bar sits beside p.headline in div.headline-row (not inside it) so the script can set the headline slot's text without deleting it — Keeps the DOM contract hook names unchanged for plan 01-07
+- [Phase 01]: 01-05: Loading shows only when the first database read itself timed out with nothing cached; a fast failure is Data unavailable with the never-had-data banner — RESEARCH Open Question 1 as resolved in the plan; the script's immediate fetch handles the Loading case
 
 ### Blockers/Concerns
 
@@ -80,8 +82,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-27T01:02:49.842Z
-**Stopped at:** Completed 01-03-PLAN.md
+**Last session:** 2026-11-27T01:14:45.966Z
+**Stopped at:** Completed 01-05-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -92,3 +94,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 8 min active | 3 tasks | 16 files |
 | Phase 01 P04 | 8 min | 3 tasks | 9 files |
 | Phase 01 P03 | 1 session (checkpoint) | 3 tasks | 2 files |
+| Phase 01 P05 | 12 min | 3 tasks | 8 files |

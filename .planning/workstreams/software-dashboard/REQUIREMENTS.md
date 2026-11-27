@@ -35,7 +35,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 ### City states (ch. 5.2)
 
 - [ ] **STA-01**: Each state is shown in words and an icon, not colour alone.
-- [ ] **STA-02**: Data late (no row, or older than 90 minutes) shows the normal rating, never the
+- [x] **STA-02**: Data late (no row, or older than 90 minutes) shows the normal rating, never the
   old dynamic value.
 - [ ] **STA-03**: Normal rating in use shows the plain reason (rules for several, unknown or
   missing codes) and is not styled as an error.
@@ -79,7 +79,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **UI-12**: No sound, pop-ups or acknowledgement in v1.
 - [ ] **UI-13**: Loading state with no numbers.
 - [ ] **UI-14**: Database-unreachable banner; cards keep ageing.
-- [ ] **UI-15**: A city with no row shows Data late with "No rating received yet".
+- [x] **UI-15**: A city with no row shows Data late with "No rating received yet".
 - [ ] **UI-16**: WCAG 2.1 AA, keyboard use and screen-reader state announcements.
 
 ### Data access (ch. 7)
