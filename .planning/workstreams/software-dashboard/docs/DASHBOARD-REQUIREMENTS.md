@@ -377,8 +377,8 @@ The detail view is for one city. It opens with the same state, headline and fres
 
 - **DATA-01** The dashboard reads with the publishable key only, sent in the `apikey` header. It never holds the secret key or a `service_role` token.
   *Done when:* every request carries the key in `apikey` and none has an `Authorization` header or a key in the URL.
-- **DATA-02** The overview reads `latest_rating` with only the columns the cards need: `city`, `valid_time`, `rating_amps`, `static_rating_amps`, `status`, `fallback_gates`, `exhausted`, `age_minutes`, `is_stale`, `is_provisional`. It polls every 2 minutes.
-  *Done when:* the request's `select` lists exactly those columns and repeats every 2 minutes.
+- **DATA-02** Django reads `latest_rating` for all four cities in one request, selecting only the ten columns the cards need: `city`, `valid_time`, `rating_amps`, `static_rating_amps`, `status`, `fallback_gates`, `exhausted`, `age_minutes`, `is_stale`, `is_provisional`. Django reuses that answer for 2 minutes for every page and every browser, and the browser script asks Django for fresh values every 2 minutes.
+  *Done when:* the data layer's request lists exactly those columns in its select, Django sends it at most once per 2 minutes however many pages are open, and the script's request to Django repeats every 2 minutes.
 - **DATA-03** The detail view reads the city's `city_rating` rows for the chosen window (`city=eq.<CITY>`, `valid_time=gte.<start>`, `order=valid_time.asc`). The newest of those rows supplies the weather drivers, the forecast, "About this rating" and Technical details, because `latest_rating` does not carry all of them. Seven days is 168 rows per city, inside the 1,000-row limit of one request. While open, the view refreshes every 10 minutes, and also as soon as the overview poll returns a newer `valid_time` for the city.
   *Done when:* after a fixture's `latest_rating.valid_time` advances, the detail view shows the new hour's weather within one overview poll.
 - **DATA-04** The detail view reads `day_ahead_upcoming` (filtered to the city) and `day_ahead_status` on open and every 10 minutes.
