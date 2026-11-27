@@ -1,15 +1,24 @@
 from django.shortcuts import render, redirect
 from django.http import HttpResponse
+from django.views.decorators.cache import never_cache
 from .supabase_utils import fetch_from_supabase
 from django.utils.dateparse import parse_datetime
 import requests
 import time
 from decimal import Decimal, ROUND_DOWN
 
+from dlrcore.datalayer import get_latest_ratings
+from dlrcore.payload import build_payload
+from dlrcore.states import CITIES as CITY_PAIRS
+
 CITIES = ["Austin", "Corpus Christi", "Midland", "El Paso"]
 
 DYNAMIC_LABEL = "using Dynamic Line Ratings"
 STATIC_LABEL = "reverted to Static Line Ratings"
+
+# Display name -> city key. Only these four exact names are accepted from the query string.
+_KEY_BY_NAME = {name: key for key, name in CITY_PAIRS}
+CITY_NAMES = [name for _, name in CITY_PAIRS]
 
 def get_rating_row(city):
         try:
@@ -40,57 +49,37 @@ def get_upcoming_day(city):
         return None
     return rows
 
-# Create your views here.
+def _city_page(request, template, nav, page_title):
+    """Render a one-city page from the shared payload (D-02). Never raises for bad input.
+
+    The category value is checked against the four display names; anything else is the empty
+    state and reads nothing from the data layer (T-01-14).
+    """
+    name = request.GET.get("category")
+    context = {
+        "page_title": page_title,
+        "nav": nav,
+        "city_names": CITY_NAMES,
+        "selected_name": "",
+        "city": None,
+    }
+    key = _KEY_BY_NAME.get(name) if isinstance(name, str) else None
+    if key is None:
+        return render(request, template, context)
+
+    payload = build_payload(get_latest_ratings())
+    context["selected_name"] = name
+    context["city"] = next(entry for entry in payload["cities"] if entry["key"] == key)
+    return render(request, template, context)
+
+
+@never_cache
 def home_page(request):
-    city = request.GET.get('category')
+    return _city_page(request, "home.html", "home", "Line ratings")
 
-    context = {
-          "isDynamic": DYNAMIC_LABEL,
-          "selected_city": "",
-          "thermal_limit": "-",
-          "trusted_duration": "-"
-    }
-
-    if city not in CITIES:
-        return render(request, "home.html", context)
-
-    city = city.replace(" ", "_")
-    city = city.upper()
-    context["selected_city"] = city
-    row = get_rating_row(city)
-
-    if row is None:
-        context["isDynamic"] = STATIC_LABEL
-        return render(request, "home.html", context)
-
-    if row["is_stale"] or row["rating_amps"] is None:
-        context["isDynamic"] = STATIC_LABEL
-        context["thermal_limit"] = Decimal(row["static_rating_amps"]).quantize(Decimal('0.001'), ROUND_DOWN)
-    else:
-        context["thermal_limit"] = Decimal(row["rating_amps"]).quantize(Decimal('0.001'), ROUND_DOWN)
-    context["trusted_duration"] = row["age_minutes"]
-    return render(request, "home.html", context)
-
+@never_cache
 def history(request):
-    # uses history of dynamic and static ratings to compare them
-    city = request.GET.get('category')
-
-    context = {
-          "isDynamic": DYNAMIC_LABEL,
-          "selected_city": "",
-          "thermal_limit": "-",
-          "trusted_duration": "-"
-    }
-
-    if city not in CITIES:
-        return render(request, "history.html", context)
-
-    city = city.replace(" ", "_")
-    city = city.upper()
-    context["selected_city"] = city
-    row = get_rating_row(city)
-
-    return render(request, "history.html", context)
+    return _city_page(request, "history.html", "history", "Rating history")
 
 def forecast(request):
     city = request.GET.get('category')
