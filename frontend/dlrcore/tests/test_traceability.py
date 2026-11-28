@@ -288,6 +288,9 @@ class TraceabilityListTests(SimpleTestCase):
         for requirement_id in ("UI-17", "UI-19"):
             with self.subTest(requirement=requirement_id):
                 self.assertIn(requirement_id, phase_3)
+        # Each approved gap belongs to exactly one phase's Requirements line.
+        # Plan-list prose elsewhere in the roadmap may name the ID freely.
+        requirements_text = "\n".join(lines)
         for requirement_id in sorted(DRAFTED_IDS):
             with self.subTest(requirement=requirement_id):
-                self.assertEqual(roadmap.count(requirement_id), 1)
+                self.assertEqual(requirements_text.count(requirement_id), 1)
