@@ -3,16 +3,12 @@ status: complete
 phase: 01-foundation-and-fail-safe
 source: [01-VERIFICATION.md]
 started: 2026-11-28T07:06:00Z
-updated: 2026-11-28T07:35:00Z
+updated: 2026-11-28T18:42:04.236Z
 ---
 
 ## Current Test
 
-number: 3
-name: "Layout backstops E1, E6, E7 (UI-SPEC)"
-expected: |
-  Banner moves nothing at 1024 and wider; Forecast table scrolls inside its wrapper with vertical page scroll only; a third reason line extends the panel downward only
-awaiting: user response
+[testing complete]
 
 ## Tests
 
