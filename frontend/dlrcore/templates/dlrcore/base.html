@@ -24,6 +24,7 @@
 <div class="sr-only" data-slot="announcer" aria-live="polite">{% for key in panel_cities %}<p data-announce-city="{{ key }}"></p>{% endfor %}</div>
 {% endif %}{% block content %}{% endblock %}
 {% if payload %}{{ payload|json_script:"dlr-initial-payload" }}{% endif %}
+{% if live and unavailable_payload %}{{ unavailable_payload|json_script:"dlr-unavailable-payload" }}{% endif %}
 </main>
 <script src="{% static 'dlrcore/live.js' %}" defer></script>
 </body>

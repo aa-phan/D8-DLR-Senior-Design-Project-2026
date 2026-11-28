@@ -13,6 +13,8 @@ from django.core.cache import cache
 from django.test import tag
 from playwright.sync_api import expect
 
+from dlrcore.datalayer import LatestRatings
+from dlrcore.payload import build_payload
 from dlrcore.supabase import UpstreamError
 
 from .browser import PlaywrightTestCase
@@ -479,6 +481,73 @@ class LoadingFirstFetchTests(LiveTestCase):
         self.assertEqual(
             page.locator("[data-city='AUSTIN'] [data-slot='placeholder']:visible").count(), 0
         )
+
+
+@tag("browser")
+class LoadingFailureTests(LiveTestCase):
+    """WR-04: a Loading card whose first fetch fails resolves to the server's own Data
+    unavailable entry under the never-had-data banner, which claims no earlier update
+    (UI-13, UI-14, D-02, D-07)."""
+
+    UNAVAILABLE_AGE = (
+        "Can't show a rating for Austin right now. "
+        "This page updates automatically when the rating is back."
+    )
+
+    def open_loading(self, handler):
+        """A Loading page (the first database read timed out) with the API route set before goto."""
+        self.stub_fetch(error=UpstreamError("timeout"))
+        page = self.new_page()
+        page.clock.install(time=START)
+        page.route(API, handler)
+        response = page.goto(f"{self.live_server_url}/?category=Austin")
+        return page, response.text()
+
+    def assert_unavailable(self, page, served):
+        self.assertIn('id="dlr-unavailable-payload"', served)
+        expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+            "Data unavailable"
+        )
+        self.assertEqual(self.panel_text(page, AUSTIN, "headline"), "Use normal rating")
+        self.assertEqual(self.panel_text(page, AUSTIN, "age"), self.UNAVAILABLE_AGE)
+        self.assertIsNone(page.locator("[data-city='AUSTIN']").get_attribute("aria-busy"))
+        self.assertEqual(
+            page.locator("[data-city='AUSTIN'] [data-slot='placeholder']:visible").count(), 0
+        )
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "never")
+        self.assertEqual(self.banner_text(page), NEVER_BANNER)
+
+    def test_a_loading_page_whose_first_fetch_fails_shows_data_unavailable_and_the_never_banner(
+        self,
+    ):
+        page, served = self.open_loading(lambda route: route.abort())
+        self.assert_unavailable(page, served)
+
+    def test_an_error_status_on_the_first_fetch_does_the_same(self):
+        page, served = self.open_loading(lambda route: route.fulfill(status=500, body="boom"))
+        self.assert_unavailable(page, served)
+
+    def test_a_later_good_answer_replaces_the_unavailable_state(self):
+        page, served = self.open_loading(lambda route: route.abort())
+        self.assert_unavailable(page, served)
+        # The server's own back-off would answer never-had-data for 60 real seconds, so a
+        # crafted healthy answer is served instead.
+        healthy = build_payload(
+            LatestRatings(
+                rows_by_city={AUSTIN: row()},
+                elapsed_s=0.0,
+                db_ok=True,
+                last_success_utc=START,
+                never_had_data=False,
+                timed_out=False,
+            )
+        )
+        page.unroute_all(behavior="ignoreErrors")
+        page.route(API, lambda route: self.fulfill_json(route, healthy))
+        self.poll(page, "02:00")
+        self.assertEqual(self.label(page), "Weather-based rating")
+        expect(self.banners(page)).to_have_count(0)
 
 
 # Headless Chromium never hides a page by itself, so the tests redefine the two properties the

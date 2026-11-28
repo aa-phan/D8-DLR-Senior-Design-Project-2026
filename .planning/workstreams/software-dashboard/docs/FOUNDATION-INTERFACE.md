@@ -313,6 +313,7 @@ Context variables the shell reads:
 | `banner` | None, or the dict from `banner_for`. Rendered into the banner slot with `_banner.html`. |
 | `panel_cities` | List of city keys. One announcer paragraph (`data-announce-city`) is rendered for each. |
 | `payload` | The payload dict. When present it is written once into the page by `json_script` as the element `dlr-initial-payload`; the script reads it as its starting values. |
+| `unavailable_payload` | A payload built from a never-had-data read, in which every city is `data_unavailable` with the server's own text. On a live page it is written once by `json_script` as the element `dlr-unavailable-payload`. The script shows its city entries when it holds no good payload and a fetch fails. |
 
 The Home and History views also pass `page_title`; the shell does not read it, and the title comes from the `title` block. `forecast.html` and any non-live page pass `live` False (or leave it unset), and the script then does nothing.
 
@@ -387,7 +388,7 @@ What it does:
 - **Banners.** From a good answer it shows the `database` or `never` banner as `database` says, or none. At most one banner shows.
 - **Hidden tab.** While the tab is hidden both timers stop and no request is made. When it is visible again, and when a page is restored from the back-forward cache, ages are recomputed at once and a request is made at once.
 - **The owner's sleep choice (conservative).** If that request on return fails, every card shows its Data late variant until a refresh succeeds. The browser's monotonic timer may not count time while a computer sleeps, so no card is trusted to look current without a fresh answer. The cost, accepted by the owner: during a real outage, switching tabs and back marks every card Data late, even a card whose rating is under 90 minutes old. A failed scheduled refresh alone marks nothing late. The decision is recorded in `ISO-9241-TRACEABILITY.md` (residual risks) and proved by `SleepChoiceTests`.
-- **Loading page.** A page served without a payload fetches at once instead of in 2 minutes.
+- **Loading page.** A page served without a payload fetches at once instead of in 2 minutes. If that first request fails, each card shows its entry from `dlr-unavailable-payload` and the `never` banner, because no rating was ever shown and the `server` banner's "last successful update" would be untrue.
 - **Global.** It exposes `window.DLRLive` with `agePhrase` and `ageWords`, frozen, for tests and for a page script that needs the same phrase.
 
 What it never does: read the desktop clock (no `Date`), compose state wording (its only wording of its own is the age phrase), write HTML (it sets text and attributes only; banners are cloned from server templates), move focus, scroll, reload the page, store anything in the browser, or do arithmetic on rating values. `dlrcore/tests/test_script_static.py` reads the script as text and forbids the token for each of these (`Date`, `innerHTML`, `location.reload`, `scrollTo`, `.focus(`, `localStorage`, `rating_amps` and the others), and forbids state labels and banner sentences in the code.
@@ -404,7 +405,7 @@ Composing an age line. `age_text` holds fixed text only, so a script or template
 
 1. Extend `dlrcore/base.html`.
 2. In the view, read through the data layer and build the payload (see the worked example at the top of "Python interface").
-3. Pass `live` True, `payload`, `banner` (from `banner_for`), `generated_display` (from the payload), `panel_cities` (the keys of the cities the page shows), and for each panel `city` (that city's entry). For a Loading shell (`never_had_data and timed_out`) pass `loading` True and leave `payload` and `banner` out.
+3. Pass `live` True, `payload`, `banner` (from `banner_for`), `generated_display` (from the payload), `panel_cities` (the keys of the cities the page shows), and for each panel `city` (that city's entry). For a Loading shell (`never_had_data and timed_out`) pass `loading` True, pass `unavailable_payload` (the payload itself), and leave `payload` and `banner` out.
 4. Render one `_city_panel.html` per city shown. The script finds panels by `data-city` and ignores cities the page does not show.
 5. Use `never_cache` on the view so a reload never shows a stored page.
 

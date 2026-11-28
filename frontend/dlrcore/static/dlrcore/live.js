@@ -114,9 +114,11 @@
   var pollTimer = null;
   var inFlight = null;
   var lateOnFail = false;
+  var unavailable = null;
 
-  function readInitialPayload() {
-    var el = document.getElementById('dlr-initial-payload');
+  // The parsed text of the JSON element with this id, or null when missing or not JSON.
+  function readJson(id) {
+    var el = document.getElementById(id);
     if (!el) {
       return null;
     }
@@ -414,6 +416,31 @@
     return true;
   }
 
+  // No good answer was ever applied and a fetch failed: show the server's own entry for each
+  // card and announce it when the label changed. The words all come from the entry.
+  function showUnavailable() {
+    var i;
+    var entry;
+    var panel;
+    var before;
+    if (!unavailable) {
+      return;
+    }
+    for (i = 0; i < unavailable.cities.length; i += 1) {
+      entry = unavailable.cities[i];
+      panel = panelFor(entry.key);
+      if (!panel) {
+        continue;
+      }
+      before = (slot(panel, 'label') || {}).textContent;
+      showVariant(panel, entry);
+      writeAge(panel, entry, false, 0);
+      if (before !== entry.label) {
+        announce(entry.key, entry.announce);
+      }
+    }
+  }
+
   // Apply a good answer: every value from the server, the baseline reset, one banner at most.
   function applyPayload(p) {
     var i;
@@ -482,9 +509,15 @@
       applyPayload(data);
       return true;
     }).catch(function () {
-      showBanner('server', lastGenerated);
-      if (lateOnFail) {
-        showAllLate();
+      if (payload === null) {
+        // Nothing was ever shown: the banner may not claim an earlier update.
+        showUnavailable();
+        showBanner('never', '');
+      } else {
+        showBanner('server', lastGenerated);
+        if (lateOnFail) {
+          showAllLate();
+        }
       }
       return false;
     }).then(function (ok) {
@@ -543,7 +576,11 @@
 
   // ---- start ---------------------------------------------------------------------------------
 
-  payload = readInitialPayload();
+  payload = readJson('dlr-initial-payload');
+  unavailable = readJson('dlr-unavailable-payload');
+  if (!validPayload(unavailable)) {
+    unavailable = null;
+  }
   scheduleTick();
   if (document.visibilityState !== 'hidden') {
     if (payload === null) {

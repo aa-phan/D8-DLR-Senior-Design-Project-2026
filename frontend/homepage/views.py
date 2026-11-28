@@ -54,7 +54,11 @@ def _city_page(request, template, nav, page_title):
         panel_cities=[key],
         generated_display=payload["generated_display"],
     )
-    if not loading:
+    if loading:
+        # Every city is data_unavailable here (a never-had-data read); the script shows it if
+        # its first fetch fails (WR-04).
+        context["unavailable_payload"] = payload
+    else:
         context["payload"] = payload
         context["banner"] = banner_for(payload)
     return render(request, template, context)
