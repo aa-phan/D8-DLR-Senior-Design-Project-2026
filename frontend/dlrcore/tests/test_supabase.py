@@ -19,6 +19,8 @@ from django.test import SimpleTestCase, override_settings
 
 from dlrcore import supabase
 
+from .slow_db import SlowDatabase
+
 FAKE_KEY = "TEST-KEY-NOT-REAL"
 
 
@@ -165,6 +167,61 @@ class WireErrorTests(WireTestCase):
     def test_error_message_is_the_kind_only(self):
         error = self.assertErrorKind("http", body=b"[]", status=503)
         self.assertEqual(str(error), "http")
+
+
+class DeadlineTests(SimpleTestCase):
+    """UI-18: one call waits at most SUPABASE_DEADLINE_S in total, at whatever stage it stalls."""
+
+    def test_a_trickling_body_ends_at_the_deadline_not_at_a_receive_timeout(self):
+        server = SlowDatabase("trickle_body", step_s=0.2).start()
+        self.addCleanup(server.stop)
+
+        with override_settings(
+            SUPABASE_URL=server.url, SUPABASE_TIMEOUT=(0.5, 0.5), SUPABASE_DEADLINE_S=1.0
+        ):
+            started = time.monotonic()
+            with self.assertRaises(supabase.UpstreamError) as caught:
+                supabase.fetch("latest_rating", {"select": "city"})
+            elapsed = time.monotonic() - started
+
+        # A byte every 0.2 s never lets the 0.5 s receive wait expire; only the deadline can.
+        self.assertLess(elapsed, 1.5)
+        self.assertGreaterEqual(elapsed, 0.9)
+        error = caught.exception
+        self.assertEqual(error.kind, "timeout")
+        self.assertEqual(str(error), "timeout")
+        self.assertTrue(error.__suppress_context__, "error must be raised with `from None`")
+        self.assertNotIn("127.0.0.1", str(error))
+        self.assertEqual(server.requests_seen, 1)
+
+    def test_a_blocked_request_function_is_cut_off_at_the_deadline(self):
+        # Stands in for a stalled name lookup or connect: _request itself never returns.
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        with mock.patch(
+            "dlrcore.supabase._request", side_effect=lambda table, params: release.wait(10)
+        ):
+            with override_settings(SUPABASE_DEADLINE_S=0.5):
+                started = time.monotonic()
+                with self.assertRaises(supabase.UpstreamError) as caught:
+                    supabase.fetch("latest_rating", {"select": "city"})
+                elapsed = time.monotonic() - started
+
+        self.assertLess(elapsed, 1.0)
+        self.assertEqual(caught.exception.kind, "timeout")
+        self.assertEqual(str(caught.exception), "timeout")
+
+    def test_an_unexpected_error_in_the_worker_reaches_the_caller_unchanged(self):
+        with mock.patch("dlrcore.supabase._request", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                supabase.fetch("latest_rating", {"select": "city"})
+
+    def test_rows_from_the_worker_are_returned(self):
+        with mock.patch("dlrcore.supabase._request", return_value=[{"city": "AUSTIN"}]):
+            self.assertEqual(
+                supabase.fetch("latest_rating", {"select": "city"}), [{"city": "AUSTIN"}]
+            )
 
 
 class TestSettingsFakeKeyTests(SimpleTestCase):
