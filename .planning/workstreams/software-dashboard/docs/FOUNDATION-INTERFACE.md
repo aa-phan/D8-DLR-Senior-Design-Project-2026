@@ -286,6 +286,7 @@ Every clock string is built by hand; no platform date-format directive is used (
 
 - `SCHEMA_VERSION` is 1.
 - `build_payload(result, *, now_utc=None)` builds the schema 1 dict from a `LatestRatings` (or any object with the same fields). `now_utc` exists for tests.
+- `build_unavailable_payload(now_utc=None)` returns the schema 1 payload for a read that never reached the database: `build_payload` over a `LatestRatings` with no rows, `db_ok` False, no last success, `never_had_data` True and `timed_out` False, so every city is `data_unavailable` with the server's own text. A live page passes it as `unavailable_payload`, so the script has a server-worded fallback when it holds no good payload and a fetch fails.
 - `banner_for(payload)` says which database banner a page shows: None when the database answered, `{"kind": "never", "time": None}` when no answer was ever received, `{"kind": "database", "time": <last_success_display>}` when the database failed after an earlier success. The script's own `server` banner (the browser cannot reach Django) replaces either; only the browser knows that.
 
 ## Templates
@@ -382,6 +383,7 @@ The exact sentences are in `DASHBOARD-REQUIREMENTS.md` UI-14, and a test renders
 
 What it does:
 
+- **Checks.** The initial payload and every answer pass one check: `schema` 1, a `database` object, and for every city a string `key`, `state` and `label`, a numeric `late_in_s` and a `late` object with a string `state`, with an entry for every card on the page. An initial payload that fails is treated as no payload: it is not aged, and the script fetches at once as on a Loading page. An answer that fails is a failed refresh. One tick that throws never stops the 15-second ticker, and one malformed city entry never stops the others.
 - **Ages.** Every 15 seconds it rewrites each card's age line from `age_s` plus the seconds elapsed on the browser's monotonic timer (`performance.now()`), counted from the last successful answer.
 - **The late flip.** When elapsed seconds reach a card's `late_in_s`, the card swaps to its `late` variant (label, headline, amps line, role, icon, announcement). A card flips once. Only an answer with `late_in_s` above 0 puts a fresh state back.
 - **Refresh in place.** It asks `GET /api/ratings/` every `refresh_after_s` seconds (2 minutes, never faster than every 60), chained with a timer, one request at a time, `cache: no-store`, and aborts a request that takes 10 seconds. An answer with `schema` 1 and the expected shape is applied: every value comes from the server, the elapsed counter restarts, and a changed label is announced. Any failure (network, status, bad body, timeout) shows the `server` banner with the last good time and keeps every value.
@@ -405,7 +407,7 @@ Composing an age line. `age_text` holds fixed text only, so a script or template
 
 1. Extend `dlrcore/base.html`.
 2. In the view, read through the data layer and build the payload (see the worked example at the top of "Python interface").
-3. Pass `live` True, `payload`, `banner` (from `banner_for`), `generated_display` (from the payload), `panel_cities` (the keys of the cities the page shows), and for each panel `city` (that city's entry). For a Loading shell (`never_had_data and timed_out`) pass `loading` True, pass `unavailable_payload` (the payload itself), and leave `payload` and `banner` out.
+3. Pass `live` True, `payload`, `banner` (from `banner_for`), `generated_display` (from the payload), `panel_cities` (the keys of the cities the page shows), and for each panel `city` (that city's entry). For a Loading shell (`never_had_data and timed_out`) pass `loading` True and leave `payload` and `banner` out. On every live page also pass `unavailable_payload`: `build_unavailable_payload()`, or the payload itself for a Loading shell.
 4. Render one `_city_panel.html` per city shown. The script finds panels by `data-city` and ignores cities the page does not show.
 5. Use `never_cache` on the view so a reload never shows a stored page.
 

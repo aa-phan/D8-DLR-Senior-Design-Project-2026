@@ -295,16 +295,20 @@
     elapsed = elapsedS();
     for (i = 0; i < payload.cities.length; i += 1) {
       entry = payload.cities[i];
-      panel = panelFor(entry.key);
-      if (!panel) {
-        continue;
+      try {
+        panel = panelFor(entry.key);
+        if (!panel) {
+          continue;
+        }
+        lateShown = panel.getAttribute('data-state') === entry.late.state;
+        if (!isLateState(entry.state) && !lateShown && elapsed >= entry.late_in_s) {
+          showLate(panel, entry, elapsed);
+          lateShown = true;
+        }
+        writeAge(panel, entry, lateShown, elapsed);
+      } catch (error) {
+        continue; // this card is skipped for this pass; the others still run
       }
-      lateShown = panel.getAttribute('data-state') === entry.late.state;
-      if (!isLateState(entry.state) && !lateShown && elapsed >= entry.late_in_s) {
-        showLate(panel, entry, elapsed);
-        lateShown = true;
-      }
-      writeAge(panel, entry, lateShown, elapsed);
     }
   }
 
@@ -322,22 +326,30 @@
     elapsed = elapsedS();
     for (i = 0; i < payload.cities.length; i += 1) {
       entry = payload.cities[i];
-      panel = panelFor(entry.key);
-      if (panel && panel.getAttribute('data-state') !== entry.late.state) {
-        showLate(panel, entry, elapsed);
-        writeAge(panel, entry, true, elapsed);
+      try {
+        panel = panelFor(entry.key);
+        if (panel && panel.getAttribute('data-state') !== entry.late.state) {
+          showLate(panel, entry, elapsed);
+          writeAge(panel, entry, true, elapsed);
+        }
+      } catch (error) {
+        continue; // this card is skipped for this pass; the others still run
       }
     }
   }
 
+  // The ticker is rescheduled in a finally block, so no failure can end it (FRESH-02).
   function scheduleTick() {
     clearTimeout(tickTimer);
     if (document.visibilityState === 'hidden') {
       return;
     }
     tickTimer = setTimeout(function () {
-      tick();
-      scheduleTick();
+      try {
+        tick();
+      } finally {
+        scheduleTick();
+      }
     }, TICK_MS);
   }
 
@@ -398,8 +410,22 @@
 
   // ---- refreshing in place -------------------------------------------------------------------
 
+  function hasCity(p, key) {
+    var i;
+    for (i = 0; i < p.cities.length; i += 1) {
+      if (p.cities[i].key === key) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The one check for the initial payload and every answer: schema 1, a database object, a
+  // complete entry for every city, and an entry for every card on the page.
   function validPayload(p) {
     var i;
+    var c;
+    var panels;
     if (!p || typeof p !== 'object' || p.schema !== 1 || !Array.isArray(p.cities)) {
       return false;
     }
@@ -407,9 +433,17 @@
       return false;
     }
     for (i = 0; i < p.cities.length; i += 1) {
-      if (!p.cities[i] || typeof p.cities[i].key !== 'string' ||
-          typeof p.cities[i].state !== 'string' || !p.cities[i].late ||
-          typeof p.cities[i].late !== 'object') {
+      c = p.cities[i];
+      if (!c || typeof c.key !== 'string' || typeof c.state !== 'string' ||
+          typeof c.label !== 'string' || typeof c.late_in_s !== 'number' ||
+          !isFinite(c.late_in_s) || !c.late || typeof c.late !== 'object' ||
+          typeof c.late.state !== 'string') {
+        return false;
+      }
+    }
+    panels = main.querySelectorAll('[data-city]');
+    for (i = 0; i < panels.length; i += 1) {
+      if (!hasCity(p, panels[i].getAttribute('data-city'))) {
         return false;
       }
     }
@@ -554,9 +588,12 @@
   function resume() {
     clearTimeout(pollTimer);
     lateOnFail = true;
-    tick();
-    scheduleTick();
-    fetchOnce().then(schedule);
+    try {
+      tick();
+    } finally {
+      scheduleTick();
+      fetchOnce().then(schedule);
+    }
   }
 
   document.addEventListener('visibilitychange', function () {
@@ -577,6 +614,9 @@
   // ---- start ---------------------------------------------------------------------------------
 
   payload = readJson('dlr-initial-payload');
+  if (!validPayload(payload)) {
+    payload = null; // not trusted, so not aged: the start branch below fetches at once
+  }
   unavailable = readJson('dlr-unavailable-payload');
   if (!validPayload(unavailable)) {
     unavailable = null;

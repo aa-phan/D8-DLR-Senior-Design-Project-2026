@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from django.conf import settings
 
+from .datalayer import LatestRatings
 from .formatting import age_phrase, age_words, central_time_display
 from .states import CITIES, decide_state
 
@@ -122,6 +123,25 @@ def build_payload(result, *, now_utc=None):
         },
         "cities": [_city_entry(key, name, result) for key, name in CITIES],
     }
+
+
+def build_unavailable_payload(now_utc=None):
+    """The schema 1 payload for a read that never reached the database (every city unavailable).
+
+    It is the page-level fallback the script shows when it holds no good payload and a fetch
+    fails, so even then every word on the card is the server's own (DATA-07, WR-02, WR-04).
+    """
+    return build_payload(
+        LatestRatings(
+            rows_by_city={},
+            elapsed_s=0.0,
+            db_ok=False,
+            last_success_utc=None,
+            never_had_data=True,
+            timed_out=False,
+        ),
+        now_utc=now_utc,
+    )
 
 
 def banner_for(payload):

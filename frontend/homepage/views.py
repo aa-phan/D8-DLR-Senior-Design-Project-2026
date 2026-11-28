@@ -13,7 +13,7 @@ from dlrcore.formatting import (
     lead_phrase,
     parse_timestamp,
 )
-from dlrcore.payload import banner_for, build_payload
+from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
 from dlrcore.states import CITIES as CITY_PAIRS
 
 logger = logging.getLogger(__name__)
@@ -61,6 +61,8 @@ def _city_page(request, template, nav, page_title):
     else:
         context["payload"] = payload
         context["banner"] = banner_for(payload)
+        # The fallback for a payload the script rejects and a fetch that then fails (WR-02).
+        context["unavailable_payload"] = build_unavailable_payload()
     return render(request, template, context)
 
 
