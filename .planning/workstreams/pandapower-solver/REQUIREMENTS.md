@@ -43,17 +43,17 @@
 
 ### Hourly operation (OPS)
 
-- [ ] **OPS-01**: A GitHub Actions workflow runs the pandapower job once an hour at :20 UTC, triggered by the existing cron-job.org pattern, main branch only, with its own concurrency group and a timeout under one hour.
-- [ ] **OPS-02**: The workflow reads the writer connection, the ratings read settings and the private mapping from GitHub secrets, writes the mapping only to the runner's temporary folder, and never prints a secret, a bus number or a study value to the public log.
-- [ ] **OPS-03**: The workflow first runs as a dry run (no writes), and writes to the live tables only after NET-03 and AGR-02 pass.
-- [ ] **OPS-04**: A written retention decision for the permanent result rows (about 24 row sets a day) exists before live writes begin.
-- [ ] **OPS-05**: Results land in Supabase for 24 consecutive hourly slots, shown by the per-solver gap check.
+- [x] **OPS-01**: A GitHub Actions workflow runs the pandapower job once an hour at :20 UTC, triggered by the existing cron-job.org pattern, main branch only, with its own concurrency group and a timeout under one hour.
+- [x] **OPS-02**: The workflow reads the writer connection, the ratings read settings and the private mapping from GitHub secrets, writes the mapping only to the runner's temporary folder, and never prints a secret, a bus number or a study value to the public log.
+- [x] **OPS-03**: The workflow first runs as a dry run (no writes), and writes to the live tables only after NET-03 and AGR-02 pass.
+- [x] **OPS-04**: A written retention decision for the permanent result rows (about 24 row sets a day) exists before live writes begin.
+- [x] **OPS-05**: Results land in Supabase for 24 consecutive hourly slots, shown by the per-solver gap check.
 
 ### Dashboard access (VIEW)
 
-- [ ] **VIEW-01**: A read-only view returns, per city and per solver, the newest complete result: dispatched capacity, its limiting factor (rating or voltage), the solver, the study time, its age and a stale flag; it exposes no run ids, hashes, bus numbers or detail fields.
-- [ ] **VIEW-02**: The dashboard's key can read that view and nothing else of the four result tables, which stay private; the exposure checks (`verify_exposure.sql` and its test) are updated to match.
-- [ ] **VIEW-03**: The dashboard requirements' DEF-01 section (software-dashboard workstream) is updated to say the blockers are cleared, naming the view and its columns.
+- [x] **VIEW-01**: A read-only view returns, per city and per solver, the newest complete result: dispatched capacity, its limiting factor (rating or voltage), the solver, the study time, its age and a stale flag; it exposes no run ids, hashes, bus numbers or detail fields.
+- [x] **VIEW-02**: The dashboard's key can read that view and nothing else of the four result tables, which stay private; the exposure checks (`verify_exposure.sql` and its test) are updated to match.
+- [x] **VIEW-03**: The dashboard requirements' DEF-01 section (software-dashboard workstream) is updated to say the blockers are cleared, naming the view and its columns.
 
 ## v2 Requirements
 
@@ -98,14 +98,14 @@
 | AGR-02 | Phase 4 | Complete |
 | AGR-03 | Phase 4 | Complete |
 | AGR-04 | Phase 4 | Complete |
-| OPS-01 | Phase 5 | Pending |
-| OPS-02 | Phase 5 | Pending (runner and leak tests built locally; real-log scan is an owner step) |
-| OPS-03 | Phase 5 | Pending (dry/live switch built locally; owner go-live decision outstanding) |
-| OPS-04 | Phase 5 | Pending (decision written; owner size limit recorded at go-live) |
-| OPS-05 | Phase 5 | Pending (soak function built; 24 live slots outstanding) |
-| VIEW-01 | Phase 6 | Pending |
-| VIEW-02 | Phase 6 | Pending |
-| VIEW-03 | Phase 6 | Pending |
+| OPS-01 | Phase 5 | Complete (2026-11-28; verified live, see 05-VERIFICATION.md) |
+| OPS-02 | Phase 5 | Complete (2026-11-28; verified live, see 05-VERIFICATION.md) |
+| OPS-03 | Phase 5 | Complete (2026-11-28; verified live, see 05-VERIFICATION.md) |
+| OPS-04 | Phase 5 | Complete (2026-11-28; verified live, see 05-VERIFICATION.md) |
+| OPS-05 | Phase 5 | Complete (2026-11-28; verified live, see 05-VERIFICATION.md) |
+| VIEW-01 | Phase 6 | Complete (2026-11-28; verified live, see 06-VERIFICATION.md) |
+| VIEW-02 | Phase 6 | Complete (2026-11-28; verified live, see 06-VERIFICATION.md) |
+| VIEW-03 | Phase 6 | Complete (2026-11-28; verified live, see 06-VERIFICATION.md) |
 
 **Coverage:**
 - v1 requirements: 28 total
