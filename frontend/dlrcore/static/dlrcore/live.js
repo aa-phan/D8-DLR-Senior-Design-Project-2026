@@ -475,36 +475,54 @@
     }
   }
 
-  // Apply a good answer: every value from the server, the baseline reset, one banner at most.
+  function applyEntry(panel, entry) {
+    var before;
+    // A rating with no time left is shown late: only an answer with late_in_s above 0
+    // can put a fresh state back.
+    if (!isLateState(entry.state) && !(entry.late_in_s > 0)) {
+      if (panel.getAttribute('data-state') !== entry.late.state) {
+        showLate(panel, entry, 0);
+      }
+      writeAge(panel, entry, true, 0);
+      return;
+    }
+    before = (slot(panel, 'label') || {}).textContent;
+    showVariant(panel, entry);
+    writeAge(panel, entry, false, 0);
+    if (before !== entry.label) {
+      announce(entry.key, entry.announce);
+    }
+  }
+
+  // Apply a good answer card by card (WR-05). A card that throws shows its late text instead;
+  // only cards that applied are kept for the tick, so no old text gets a fresh age.
   function applyPayload(p) {
     var i;
     var entry;
     var panel;
-    var before;
-    baseline = performance.now();
-    payload = p;
+    var applied = [];
     for (i = 0; i < p.cities.length; i += 1) {
       entry = p.cities[i];
-      panel = panelFor(entry.key);
-      if (!panel) {
-        continue;
-      }
-      // A rating with no time left is shown late: only an answer with late_in_s above 0
-      // can put a fresh state back.
-      if (!isLateState(entry.state) && !(entry.late_in_s > 0)) {
-        if (panel.getAttribute('data-state') !== entry.late.state) {
-          showLate(panel, entry, 0);
+      try {
+        panel = panelFor(entry.key);
+        if (!panel) {
+          continue;
         }
-        writeAge(panel, entry, true, 0);
-        continue;
-      }
-      before = (slot(panel, 'label') || {}).textContent;
-      showVariant(panel, entry);
-      writeAge(panel, entry, false, 0);
-      if (before !== entry.label) {
-        announce(entry.key, entry.announce);
+        applyEntry(panel, entry);
+        applied.push(entry);
+      } catch (error) {
+        try {
+          showLate(panel, entry, 0);
+          writeAge(panel, entry, true, 0);
+          applied.push(entry);
+        } catch (again) {
+          continue;
+        }
       }
     }
+    p.cities = applied;
+    baseline = performance.now();
+    payload = p;
     bannerForPayload(p);
     if (typeof p.generated_display === 'string') {
       lastGenerated = p.generated_display;
@@ -543,15 +561,20 @@
       applyPayload(data);
       return true;
     }).catch(function () {
-      if (payload === null) {
-        // Nothing was ever shown: the banner may not claim an earlier update.
-        showUnavailable();
-        showBanner('never', '');
-      } else {
-        showBanner('server', lastGenerated);
-        if (lateOnFail) {
-          showAllLate();
+      // This handler never throws, so the cleanup below always runs and polling goes on (WR-05).
+      try {
+        if (payload === null) {
+          // Nothing was ever shown: the banner may not claim an earlier update.
+          showUnavailable();
+          showBanner('never', '');
+        } else {
+          showBanner('server', lastGenerated);
+          if (lateOnFail) {
+            showAllLate();
+          }
         }
+      } catch (error) {
+        return false;
       }
       return false;
     }).then(function (ok) {
