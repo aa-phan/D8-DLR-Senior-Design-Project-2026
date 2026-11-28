@@ -584,6 +584,78 @@ class TickerRobustnessTests(LiveTestCase):
         self.assertEqual(self.label(page), "Data late")
 
 
+# A second card (MIDLAND) cloned after the AUSTIN card, with its own announcer line.
+ADD_MIDLAND = """() => {
+  const austin = document.querySelector("[data-city='AUSTIN']");
+  const midland = austin.cloneNode(true);
+  midland.setAttribute('data-city', 'MIDLAND');
+  austin.after(midland);
+  const p = document.createElement('p');
+  p.setAttribute('data-announce-city', 'MIDLAND');
+  document.querySelector("[data-slot='announcer']").appendChild(p);
+}"""
+# The AUSTIN card's next label lookup throws once (only applying an answer reads the label;
+# the 15 s tick does not), then the prototype's querySelector is used again.
+THROW_ONCE_IN_AUSTIN = """() => {
+  const el = document.querySelector("[data-city='AUSTIN']");
+  const original = Element.prototype.querySelector;
+  el.querySelector = function (selector) {
+    if (selector.indexOf('label') !== -1) {
+      delete el.querySelector;
+      throw new Error('one card fails');
+    }
+    return original.apply(this, arguments);
+  };
+}"""
+# The next lookup of the server banner template throws once.
+THROW_ONCE_ON_SERVER_BANNER = """() => {
+  const original = document.getElementById;
+  document.getElementById = function (id) {
+    if (id === 'dlr-banner-server') {
+      document.getElementById = original;
+      throw new Error('the failure handler fails');
+    }
+    return original.apply(this, arguments);
+  };
+}"""
+
+
+@tag("browser")
+class ApplyRobustnessTests(LiveTestCase):
+    """WR-05 / UI-13 / FRESH-02: one card that throws while an answer is applied never leaves
+    another card's old text under fresh ages, and a failure handler that throws never ends
+    refreshing."""
+
+    def test_one_card_that_throws_while_applying_does_not_stop_the_others(self):
+        self.stub_fetch([row(city) for city in CITY_KEYS])
+        page = self.load()
+        page.evaluate(ADD_MIDLAND)
+        crafted = self.api_json()
+        page.route(API, lambda route: self.fulfill_json(route, crafted))
+        page.evaluate(
+            """() => { document.querySelector(
+                 "[data-city='MIDLAND'] [data-slot='label']").textContent = 'stale'; }"""
+        )
+        page.evaluate(THROW_ONCE_IN_AUSTIN)
+        self.poll(page)
+        self.assertEqual(self.label(page, "MIDLAND"), "Weather-based rating")
+        expect(self.banners(page)).to_have_count(0)
+        # The card that failed shows no current-looking text it could not refresh.
+        self.assertEqual(self.label(page), "Data late")
+
+    def test_a_failure_handler_that_throws_does_not_end_refreshing(self):
+        self.stub_fetch([row()])
+        page = self.load()
+        page.route(API, lambda route: route.abort())
+        page.evaluate(THROW_ONCE_ON_SERVER_BANNER)
+        self.jump(page, "02:00")  # the refresh fails and its handler throws
+        after_first = self.api_count(page)
+        self.assertEqual(after_first, 1)
+        self.jump(page, "02:00")
+        self.jump(page, "02:00")
+        self.assertGreater(self.api_count(page), after_first)
+
+
 @tag("browser")
 class UI18RefreshTimeTests(LiveTestCase):
     """UI-18 refresh half, DASHBOARD-REQUIREMENTS.md ch. 6.8: a refresh shows its values or an
