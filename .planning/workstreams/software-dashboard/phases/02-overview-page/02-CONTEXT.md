@@ -30,7 +30,7 @@ It does not build the detail view (`dashboard-detail` workstream), the history c
 
 ### Card click target (OVR-03)
 - **D-01:** Each card links to a fixed URL `/city/<slug>/` (slugs `austin`, `corpus-christi`, `midland`, `el-paso`). Until the `dashboard-detail` app exists, Phase 2 adds that route as a redirect to `/history/?category=<display name>`. The detail workstream takes the route over later and the overview's links do not change. An unknown slug is treated as no city, never an error page (FOUNDATION-INTERFACE.md). - **Reversibility:** costly - the URL shape is a contract with the `dashboard-detail` workstream; changing it later touches both workstreams' links and routes.
-- **D-02:** The whole card is one link (a single `<a>` wrapping the card). Its accessible name is the state sentence already used by the announcer ("Austin, weather-based rating, 18% above normal, updated 12 minutes ago"). Click anywhere, or Tab and Enter.
+- **D-02 (amended 2026-11-28 after research, see D-16):** The whole card is one link (a single `<a>` wrapping the card). Click anywhere, or Tab and Enter. Its accessible name comes from the card's visible content, with no `aria-label`.
 - **D-03:** The back control is an "Overview" link in the shared header nav, pointing to `/`, so every page (the detail view included) has the way back. Browser Back also works. The detail view does not need its own back link.
 - **D-04:** A card is always a link, in every state, Loading and Data unavailable included. The detail view shows its own state.
 
@@ -46,10 +46,16 @@ It does not build the detail view (`dashboard-detail` workstream), the history c
 - **D-11:** Hover: the card's 1px border changes from Border `#7C8696` to `#1F2933` and the cursor becomes a pointer. Keyboard focus gets the 3px Accent ring with a 2px offset. No shadow, no transition, no extra "Details" text.
 
 ### Summary line (OVR-02)
-- **D-12:** The count line lists only the states that have at least one city, in the ch. 5.2 order, using the state labels: "2 weather-based · 1 normal rating in use · 1 data late". When all four are the same it reads "4 weather-based". It never shows a rating or capacity value.
+- **D-12 (order amended by D-17):** The count line lists only the states that have at least one city, using the state labels: "2 weather-based · 1 normal rating in use · 1 data late". When all four are the same it reads "4 weather-based". It never shows a rating or capacity value.
 - **D-13:** The named cities go on a second line, for example "Data late: Midland · Below normal: El Paso". The second line's height is always reserved, even when empty, so the card row never moves when it appears (UI-04).
 - **D-14:** Django renders the summary on page load. The JSON carries the label words the summary needs, and `live.js` recounts from the cards' current states whenever a card's state changes, including the offline turn to Data late, so the summary can never say "weather-based" for a card that shows Data late. This is an additive change to `live.js` and, if needed, the payload. The schema stays 1, and FOUNDATION-INTERFACE.md is updated with it. - **Reversibility:** costly - the payload and the `live.js` hooks are the shared interface the `dashboard-detail` workstream builds against.
 - **D-15:** The summary line is not an `aria-live` region. Phase 1's per-card announcer already speaks each state change, and a live summary would say every change twice. The summary is read as normal text on page load.
+
+### Amendments after research (owner decisions, 2026-11-28)
+- **D-16:** The card link carries no `aria-label`. Research showed the announcer sentence as `aria-label` fails axe-core's `label-content-name-mismatch` (WCAG 2.5.3, level A), goes stale offline and omits "Provisional". The name comes from visible content, and the Phase 1 per-card announcer stays unchanged. Supersedes the naming part of D-02.
+- **D-17:** Count-line order follows the spec's example: weather-based, below normal, normal rating in use, data late. The named line lists late cities first: "Data late: … · Below normal: …". Both orders are held as data in the payload's `summary` block, so changing either is a one-line edit.
+- **D-18:** The Provisional badge sits right-aligned in the city-name row, above the state badge, so the worst-case card bottom stays about 749px inside the 768px viewport. STA-05 text and tooltip are unchanged. This replaces "beside the state label" and the Discretion item about Provisional placement.
+- **D-19:** axe-core 4.14.1 (`axe.min.js`, MPL-2.0) is vendored as one test-only file, loaded by Playwright with `add_script_tag` and never served to operators. Approved by the owner on the condition that the executor downloads it from the official dequelabs GitHub release and checks it against the release hash before committing. No npm, no PyPI wrapper.
 
 ### Claude's Discretion
 - Names, view and template layout of the overview inside `homepage` (or a new app), and where the slug-to-city map lives (one place, shared with the redirect).
