@@ -1,3 +1,4 @@
+import logging
 import math
 
 from django.shortcuts import render
@@ -5,6 +6,7 @@ from django.views.decorators.cache import never_cache
 
 from dlrcore.datalayer import get_day_ahead_upcoming, get_latest_ratings
 from dlrcore.formatting import (
+    MAGNITUDE_LIMIT,
     amps_display,
     central_datetime_display,
     central_time_display,
@@ -13,6 +15,8 @@ from dlrcore.formatting import (
 )
 from dlrcore.payload import banner_for, build_payload
 from dlrcore.states import CITIES as CITY_PAIRS
+
+logger = logging.getLogger(__name__)
 
 # Display name -> city key. Only these four exact names are accepted from the query string.
 _KEY_BY_NAME = {name: key for key, name in CITY_PAIRS}
@@ -73,7 +77,9 @@ def _outlook_rows(rows, elapsed_s):
     """Display rows for one city's day-ahead outlook.
 
     A row's lead time is aged by the seconds the server has held the answer; a row whose
-    lead time is missing, unreadable or used up is dropped, and the first four remain.
+    lead time is missing, unreadable, absurd (at or beyond MAGNITUDE_LIMIT) or used up is
+    dropped, and the first four remain. A row that fails unexpectedly is dropped on its own,
+    with one warning that names the exception type and no row value (SW-NF1).
     The database rounds ``lead_minutes`` up, so the aged remainder is rounded up to whole
     minutes too: a millisecond of holding time must not turn "6 h 30 min" into "6 h 29 min".
     """
@@ -82,21 +88,27 @@ def _outlook_rows(rows, elapsed_s):
         lead_minutes = row.get("lead_minutes")
         if isinstance(lead_minutes, bool) or not isinstance(lead_minutes, (int, float)):
             continue
-        if not math.isfinite(lead_minutes):
+        # The chained comparison also rejects NaN and both infinities, and is exact for a huge int.
+        if not -MAGNITUDE_LIMIT < lead_minutes < MAGNITUDE_LIMIT:
             continue
-        lead_s = lead_minutes * 60 - elapsed_s
-        if lead_s <= 0:
-            continue
-        valid_time = parse_timestamp(row.get("valid_time"))
-        shown.append(
-            {
+        try:
+            lead_s = lead_minutes * 60 - elapsed_s
+            if lead_s <= 0:
+                continue
+            valid_time = parse_timestamp(row.get("valid_time"))
+            display_row = {
                 "time": central_datetime_display(valid_time) if valid_time else None,
                 "predicted": amps_display(row.get("forecast_amps")),
                 "low": amps_display(row.get("forecast_ci_lower_amps")),
                 "high": amps_display(row.get("forecast_ci_upper_amps")),
                 "from_now": lead_phrase(math.ceil(lead_s / 60) * 60),
             }
-        )
+        except Exception as error:  # one row must never take the page down
+            logger.warning(
+                "homepage: unexpected %s formatting a forecast row", type(error).__name__
+            )
+            continue
+        shown.append(display_row)
         if len(shown) == FORECAST_ROW_LIMIT:
             break
     return shown

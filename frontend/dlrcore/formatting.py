@@ -38,7 +38,7 @@ def _usable(value):
 
 
 def _to_decimal(value):
-    """A finite, believable Decimal for an int, float or Decimal, else None (bool is not a number)."""
+    """A finite, believable Decimal for an int, float or Decimal, else None (bool is no number)."""
     if isinstance(value, Decimal):
         if not value.is_finite() or not -MAGNITUDE_LIMIT < value < MAGNITUDE_LIMIT:
             return None
