@@ -1,5 +1,5 @@
 ---
-status: testing
+status: complete
 phase: 01-foundation-and-fail-safe
 source: [01-VERIFICATION.md]
 started: 2026-11-28T07:06:00Z
@@ -38,15 +38,14 @@ note: Read states.py, payload.py, formatting.py, homepage/views.py and live.js. 
 
 ### 5. FOUNDATION-INTERFACE.md sufficiency for a dashboard-detail reader
 expected: Nothing is missing
-result: issue
-reported: "A fresh reader given only the document raised 11 questions and found 3 contradictions"
-severity: major
+result: pass
+note: First cold read (2026-11-28) raised 11 questions and 3 contradictions. The document was corrected from the code (worked view with both Loading and normal branches, single-flight waiter behaviour, age_text rule, data-api-url source, test ownership). A second cold read by a fresh agent wrote the view with zero guesses; its 6 remaining questions about testing and panel markup were then answered in the document too. One design limit is recorded rather than fixed: the script offers no hook for refreshing fields outside the panel.
 
 ## Summary
 
 total: 5
-passed: 4
-issues: 1
+passed: 5
+issues: 0
 pending: 0
 skipped: 0
 blocked: 0
@@ -54,8 +53,8 @@ blocked: 0
 ## Gaps
 
 - truth: "Someone from the dashboard-detail workstream can build one call against FOUNDATION-INTERFACE.md without asking questions"
-  status: failed
-  reason: "Cold read 2026-11-28 by an agent given only the document: 11 questions, 3 contradictions."
+  status: resolved
+  reason: "Cold read 2026-11-28 by an agent given only the document: 11 questions, 3 contradictions. Resolved by the document fixes below; second cold read built the view with zero guesses."
   severity: major
   test: 5
   artifacts: [.planning/workstreams/software-dashboard/docs/FOUNDATION-INTERFACE.md]

@@ -17,7 +17,7 @@ Where the rules themselves live:
 - GET only. Any other method answers 405.
 - It reads no query parameter. `?city=Austin` changes nothing; the answer always holds all four cities.
 - It sends `Cache-Control: max-age=0, no-cache, no-store, must-revalidate, private`.
-- It always answers HTTP 200 with a payload. A database failure is a state inside the payload (`database.reachable` false, a city in the `data_late` or `data_unavailable` state), never an error status. A consumer that gets any other status or a body it cannot read is looking at a failure of the Django server itself, not of the database.
+- It always answers a GET with HTTP 200 and a payload. A database failure is a state inside the payload (`database.reachable` false, a city in the `data_late` or `data_unavailable` state), never an error status. A consumer that gets any other status or a body it cannot read is looking at a failure of the Django server itself, not of the database.
 - It carries display strings and whole seconds only. It never carries a raw amps number or the database key.
 - Behind it, `dlrcore.datalayer.get_latest_ratings()` reads every city with one cached request, so any number of open browsers cost the database the same number of requests (see "Python interface").
 
@@ -135,7 +135,7 @@ Every field is always present. "Null" below means the key is there with the JSON
 | `reasons` | array of strings | Plain-language reasons the rating fell back to normal, in the fixed order of the safety checks. At most six lines. Never a check code. | never; it is an empty array unless `state` is `normal_in_use` | none |
 | `age_prefix` | string | The words before the age: `Updated` for a current rating, `Last updated` for `data_late`. | the state is `data_unavailable` | none |
 | `age_s` | integer | How old the rating is, in whole seconds, as of the moment the server built the answer. It already includes how long Django held the row. | there is no row, the row has no readable age, or the state is `data_unavailable` | seconds |
-| `age_text` | string | Fixed text shown in place of an age phrase. Set only when there is no row (`No rating received yet`) and for `data_unavailable` (`Can't show a rating for Austin right now. This page updates automatically when the rating is back.`). It never holds an age phrase such as `12 min ago`. | the city has a row (always null for `weather_based`, `below_normal`, `normal_in_use`, and for a late row) | none |
+| `age_text` | string | Fixed text shown in place of an age phrase. Set only when there is no row (`No rating received yet`) and for `data_unavailable` (`Can't show a rating for Austin right now. This page updates automatically when the rating is back.`). It never holds an age phrase such as `12 min ago`. | the state is not `data_unavailable` and the city has a row (always null for `weather_based`, `below_normal`, `normal_in_use`, and for a late row). A `data_unavailable` city always has it set, even when it has a row whose normal rating is unusable. | none |
 | `age_line` | string | The whole age line as of the moment the server built the answer: `age_text` when that is set, otherwise `age_prefix`, a space and the age phrase (`Updated 12 min ago`). | no fixed text and no age: the page shows a dash with the hidden words "No data" | none |
 | `late_in_s` | integer | How many whole seconds remain until the rating reaches 90 minutes of effective age. 0 means it is already late. It is always 0 for `data_late` and `data_unavailable`. | never | seconds |
 | `current_until_display` | string | When the rating stops being current: 90 minutes after the row's `valid_time`. | the state is `data_late` or `data_unavailable`, or `valid_time` cannot be read or is outside the range a date can hold | Central Time, 12-hour clock, `CST` or `CDT`, time of day only |
@@ -180,15 +180,49 @@ The late variant is what the script swaps in when `late_in_s` runs out. For a ci
 The package is `frontend/dlrcore/` (Django app `dlrcore`). A page view follows one path: read through the data layer, build the payload, hand the payload and one entry of it to the templates. The Home and History views in `frontend/homepage/views.py` (`_city_page`) are the worked example:
 
 ```python
-from dlrcore.datalayer import get_latest_ratings
-from dlrcore.payload import banner_for, build_payload
+from django.shortcuts import render
+from django.views.decorators.cache import never_cache
 
-result = get_latest_ratings()          # never raises, never None
-payload = build_payload(result)        # the schema 1 dict
-banner = banner_for(payload)           # None, or {"kind": ..., "time": ...}
-loading = result.never_had_data and result.timed_out
-entry = next(e for e in payload["cities"] if e["key"] == "AUSTIN")
+from dlrcore.datalayer import get_latest_ratings
+from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
+from dlrcore.states import CITIES
+
+KEY_BY_NAME = {name: key for key, name in CITIES}   # "Austin" -> "AUSTIN"
+
+
+@never_cache
+def city_page(request):
+    key = KEY_BY_NAME.get(request.GET.get("category"))
+    if key is None:
+        # No city or an unknown one: the page without a card, never a 404.
+        return render(request, "my_app/page.html", {"nav": "", "city": None})
+
+    result = get_latest_ratings()          # never raises, never None
+    payload = build_payload(result)        # always built, also for the Loading shell
+    loading = result.never_had_data and result.timed_out
+    context = {
+        "nav": "",                          # "" or any value not in the nav marks no link
+        "live": True,
+        "loading": loading,
+        "panel_cities": [key],
+        "city": next(e for e in payload["cities"] if e["key"] == key),
+        "generated_display": payload["generated_display"],
+    }
+    if loading:
+        # Loading shell: the payload is NOT passed as `payload` (so the script fetches at
+        # once) and there is no banner. The same payload, in which every city is
+        # data_unavailable, is the script's fallback.
+        context["unavailable_payload"] = payload
+    else:
+        context["payload"] = payload
+        context["banner"] = banner_for(payload)                      # None or a dict
+        context["unavailable_payload"] = build_unavailable_payload()
+    return render(request, "my_app/page.html", context)
 ```
+
+This is `_city_page` with the Home specifics taken out. The pages select a city with `?category=<display name>` (`Austin`, `Corpus Christi`, `Midland`, `El Paso`); a new page may use its own URL shape, but must treat an unknown city as no city, not an error. Templates live in the new app's own `templates/<app>/` directory; the URL name and the app name are the new workstream's choice.
+
+Nothing on this path raises for any database content: `get_latest_ratings` never raises, `build_payload` and `build_unavailable_payload` contain each city's failure (see `dlrcore.payload`) and format times with helpers that return None instead of raising, and `banner_for` only reads the payload's `database` block. A view needs no try/except around them.
 
 ### dlrcore.supabase
 
@@ -222,16 +256,16 @@ entry = next(e for e in payload["cities"] if e["key"] == "AUSTIN")
 | `db_ok` | bool | True when the answer is fresh or was reused from the cache while still fresh. False when the latest request failed, when the read fell inside the back-off, and when nothing was ever received. |
 | `last_success_utc` | datetime or None | When the last successful request returned (aware, UTC). None when there has never been one. |
 | `never_had_data` | bool | True when this process holds no answer at all. Rows may still be served from an older answer when this is False and `db_ok` is False. |
-| `timed_out` | bool | True only for the read that itself performed a request that timed out. A later read inside the 60-second back-off reports `never_had_data` with `timed_out` False. |
+| `timed_out` | bool | True only for the read that itself performed a request that timed out. A later read inside the 60-second back-off reports `never_had_data` with `timed_out` False. A thread that waited on the single-flight lock while another thread's request timed out also gets False (it did not make the request), so it renders Data unavailable with the `never` banner, not the Loading shell. |
 
 `timed_out` decides the first render of a page. A page renders its Loading shell (no payload, `aria-busy`, placeholders; the script then asks for values at once) only when `never_had_data and timed_out`. Any other `never_had_data` is the Data unavailable state with the "never" banner.
 
-Cache rules (DATA-02, DATA-05), all in `dlrcore/datalayer.py` and the settings `DLR_CACHE_TTL_S` (120), `DLR_BACKOFF_S` (60), `SUPABASE_TIMEOUT` and `SUPABASE_DEADLINE_S` (3.5):
+Cache rules (DATA-02, DATA-05), all in `dlrcore/datalayer.py` and the settings `DLR_CACHE_TTL_S` (120), `DLR_BACKOFF_S` (60), `SUPABASE_TIMEOUT` ((3.05, 3.0): connect and per-receive read timeouts) and `SUPABASE_DEADLINE_S` (3.5, the total wait for one request):
 
 - One request per endpoint reads all four cities. Every viewer shares the answer.
 - An answer is reused while it is younger than 2 minutes.
 - After a failed request nothing is requested for 60 seconds. The last good answer is served in the meantime with `db_ok` False and its true age.
-- One lock per endpoint lets exactly one thread call the database on a miss (single flight); the other threads wait and then read the new answer.
+- One lock per endpoint lets exactly one thread call the database on a miss (single flight); the other threads wait and then read the new answer. A waiter waits at most as long as the request it waits on, so no read takes much longer than `SUPABASE_DEADLINE_S`; after a failed request the waiters find the back-off set and return at once. A view adds no timeout of its own.
 - Freshness, back-off and ages use the monotonic clock. Cache entries are stored without expiry, so a server clock step changes nothing. The cache is `LocMemCache`, which is per process: several worker processes would each hold their own copy and multiply the database requests (see `frontend/README.md`). A `runserver` auto-reload empties it.
 - Nothing raises to the caller and nothing returns None. Any exception from the client, not only `UpstreamError`, counts as a failed read.
 
@@ -309,7 +343,7 @@ Context variables the shell reads:
 | Variable | Used for |
 |---|---|
 | `nav` | `home`, `history` or `forecast` marks that link `aria-current="page"`. Any other value marks none. |
-| `live` | When true, `<main>` gets `data-live-root`, `data-api-url` and `data-generated-display`, the three banner `<template>` elements and the announcer. |
+| `live` | When true, `<main>` gets `data-live-root`, `data-api-url` and `data-generated-display`, the three banner `<template>` elements and the announcer. The shell fills `data-api-url` itself with `{% url 'ratings_json' %}`; a view passes nothing for it. |
 | `generated_display` | Written to `data-generated-display`: the time the page's answer was built, which the script shows in its server banner. |
 | `banner` | None, or the dict from `banner_for`. Rendered into the banner slot with `_banner.html`. |
 | `panel_cities` | List of city keys. One announcer paragraph (`data-announce-city`) is rendered for each. |
@@ -318,7 +352,7 @@ Context variables the shell reads:
 
 The Home and History views also pass `page_title`; the shell does not read it, and the title comes from the `title` block. `forecast.html` and any non-live page pass `live` False (or leave it unset), and the script then does nothing.
 
-The shell links `css/style.css` (`frontend/homepage/static/css/style.css`) in `<head>` and the script `dlrcore/live.js` (deferred) at the end of `<body>` on every page. It has no block inside `<head>`; a page that needs an extra stylesheet can put a `<link rel="stylesheet">` at the top of its `content` block (browsers accept that), or ask software-dashboard to add a head block (see "Changing the foundation").
+The shell links `css/style.css` (`frontend/homepage/static/css/style.css`) in `<head>` and the script `dlrcore/live.js` (deferred) at the end of `<body>` on every page. Apart from `title`, it has no block inside `<head>`; a page that needs an extra stylesheet can put a `<link rel="stylesheet">` at the top of its `content` block (browsers accept that), or ask software-dashboard to add a head block (see "Changing the foundation").
 
 Stylesheet ownership: `style.css` owns the `:root` token block (colours, type sizes, spacing) and the rules for the shared components. `dashboard-detail` links it and adds its own file for rules only the detail view needs. It does not edit the token block and adds no colour, type size or spacing value of its own; a new token is requested through software-dashboard (UI-SPEC "Reuse Notes").
 
@@ -330,7 +364,9 @@ One card for one city. Include it with `city` set to one entry of `payload["citi
 {% include "dlrcore/_city_panel.html" %}
 ```
 
-It reads `city.key`, `city.name`, `city.state`, `city.role`, `city.label`, `city.headline`, `city.amps_line`, `city.age_line` and `city.reasons`, and `loading`. Everything on the card is server-rendered; the script then keeps the same elements up to date.
+It reads `city.key`, `city.name`, `city.state`, `city.role`, `city.label`, `city.headline`, `city.amps_line`, `city.age_line` and `city.reasons`, and `loading`. Everything on the card is server-rendered; the script then keeps the same elements up to date. The panel renders the city name itself as an `<h2>` (the page's `<h1>` is the `heading` block) and sets `aria-busy="true"` on its `<section>` when `loading` is true; a page template adds neither.
+
+The script updates only the panel, the banner and the announcer. It offers no event or payload accessor, so a detail field outside the panel (for example `current_until_display`) is rendered once by the server and is not refreshed in place; a page that needs more asks software-dashboard for a hook.
 
 Hooks the panel and the shell expose (the script's whole DOM contract):
 
@@ -407,19 +443,24 @@ Composing an age line. `age_text` holds fixed text only, so a script or template
 
 1. Extend `dlrcore/base.html`.
 2. In the view, read through the data layer and build the payload (see the worked example at the top of "Python interface").
-3. Pass `live` True, `payload`, `banner` (from `banner_for`), `generated_display` (from the payload), `panel_cities` (the keys of the cities the page shows), and for each panel `city` (that city's entry). For a Loading shell (`never_had_data and timed_out`) pass `loading` True and leave `payload` and `banner` out. On every live page also pass `unavailable_payload`: `build_unavailable_payload()`, or the payload itself for a Loading shell.
+3. Always build the payload, then pass `live` True, `loading`, `panel_cities` (the keys of the cities the page shows), `generated_display` (from the payload) and for each panel `city` (that city's entry of the payload). Then, by case:
+   - Normal page: also pass `payload`, `banner` (from `banner_for`) and `unavailable_payload` = `build_unavailable_payload()`.
+   - Loading shell (`never_had_data and timed_out`): pass `loading` True, do not pass the `payload` or `banner` keys at all, and pass the payload you built as `unavailable_payload` (in that case every city in it is already `data_unavailable`).
+
+   The worked example at the top of "Python interface" is exactly this.
 4. Render one `_city_panel.html` per city shown. The script finds panels by `data-city` and ignores cities the page does not show.
-5. Use `never_cache` on the view so a reload never shows a stored page.
+5. Use `never_cache` on the view so a reload never shows a stored page. The foundation's page views use `never_cache` only and add no method restriction; a new page may add `require_GET`. (`GET only, 405 otherwise` is a rule of the JSON endpoint.)
 
 A page that does none of this still gets the shell and the stylesheet, and the script does nothing.
 
 ## Tests you can reuse
 
 - `PlaywrightTestCase` (`dlrcore.tests.browser`): a live Django server in a thread of the test process plus one headless Chromium per test class. `new_page(width=1366, height=768)` returns a page in a fresh context with service workers blocked. `stub_fetch(rows=None, error=None)` replaces `dlrcore.supabase.fetch` for the rest of the test and returns the mock (change `.return_value` or `.side_effect` to change later answers). `panel_text(page, city_key, slot)` returns the text of one `data-slot` in one city's panel. It clears the cache before each test, and it skips with the install message when Chromium is missing. Tag the classes `@tag("browser")` so `--exclude-tag browser` leaves them out.
+- Faking the database in a plain Django test: `mock.patch("dlrcore.supabase.fetch", return_value=rows)` for an answer, or `side_effect=UpstreamError("timeout")` (from `dlrcore.supabase`; the argument is the `kind`) for a timed-out request. The Loading shell needs that timeout on the first read with an empty cache, so call `django.core.cache.cache.clear()` in `setUp` (the cache is the default `LocMemCache`; `PlaywrightTestCase` already clears it). `UpstreamError("connection")` gives a fast failure, which is Data unavailable, not Loading. Tests run with `manage.py test <app>` from `frontend/`.
 - `LiveTestCase` (in `dlrcore/tests/test_live_browser.py`): helpers on top of `PlaywrightTestCase` for pages under Playwright's fake clock, such as `load`, `poll`, `jump`, `banner_text` and `ttl_zero`.
 - `dlrcore/tests/fixtures.py`: `row()` builds a fresh `latest_rating` row with all ten columns (any column overridable); `day_ahead_row()` does the same for `day_ahead_upcoming`; `CITY_KEYS`; `without(row, *keys)` drops columns; the named rows such as `ROW_WEATHER_BASED`, `ROW_BELOW_NORMAL`, `ROW_FALLBACK_G4`, `ROW_LATE_91`; `rows_all_four()` and `rows_three_cities()`.
 - `dlrcore/tests/age_phrase_vectors.json`: 12 vectors (`minutes`, `short`, `words`) that the Python helpers and the browser script are both tested against. A detail script that renders an age phrase should use `window.DLRLive.agePhrase` or add vectors here.
-- Page-wide guards. `every_page_response(client)` in `dlrcore/tests/test_wording.py` yields Home, History and Forecast in every state; it drives the wording guard (no engineering words on any page state) and the guard that the key and the database host appear in no response (`test_no_secret_in_output.py`). A new page adds its states there so both guards cover it. The static-file leak check covers every static file under `frontend/` by itself. The cross-city scan (`test_no_cross_city.py`) reads the `dlrcore` and `homepage` directories; a new app is added to its `SCANNED` tuple.
+- Page-wide guards. `every_page_response(client)` in `dlrcore/tests/test_wording.py` yields `(label, response)` pairs for Home, History and Forecast in every state; it drives the wording guard (no engineering words on any page state) and the guard that the key and the database host appear in no response (`test_no_secret_in_output.py`). A new page needs its states in there so both guards cover it. The static-file leak check covers every static file under `frontend/` by itself. The cross-city scan (`test_no_cross_city.py`) reads the `dlrcore` and `homepage` directories; a new app needs adding to its `SCANNED` tuple. Both files are foundation tests, so the detail workstream does not edit them: it asks software-dashboard to add its page states and its app (see "Changing the foundation"), and until then runs the same checks in its own tests.
 
 ## Changing the foundation
 
