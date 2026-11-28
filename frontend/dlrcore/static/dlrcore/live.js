@@ -301,8 +301,10 @@
           continue;
         }
         lateShown = panel.getAttribute('data-state') === entry.late.state;
-        if (!isLateState(entry.state) && !lateShown && elapsed >= entry.late_in_s) {
+        if (entry.unapplied ||
+            (!isLateState(entry.state) && !lateShown && elapsed >= entry.late_in_s)) {
           showLate(panel, entry, elapsed);
+          entry.unapplied = false;
           lateShown = true;
         }
         writeAge(panel, entry, lateShown, elapsed);
@@ -498,33 +500,30 @@
     }
   }
 
-  // Apply a good answer card by card (WR-05). A card that throws shows its late text instead;
-  // only cards that applied are kept for the tick, so no old text gets a fresh age.
+  // Apply a good answer card by card (WR-05). A card that throws is marked unapplied and
+  // shows its late text, now or on the next tick (WR-06), so old text never looks current.
   function applyPayload(p) {
     var i;
     var entry;
     var panel;
-    var applied = [];
     for (i = 0; i < p.cities.length; i += 1) {
       entry = p.cities[i];
+      panel = null;
       try {
         panel = panelFor(entry.key);
-        if (!panel) {
-          continue;
+        if (panel) {
+          applyEntry(panel, entry);
         }
-        applyEntry(panel, entry);
-        applied.push(entry);
       } catch (error) {
+        entry.unapplied = true;
         try {
           showLate(panel, entry, 0);
           writeAge(panel, entry, true, 0);
-          applied.push(entry);
         } catch (again) {
           continue;
         }
       }
     }
-    p.cities = applied;
     baseline = performance.now();
     payload = p;
     bannerForPayload(p);
