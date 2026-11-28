@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "A failed refresh after sleep is only treated as late when `visibilitychange` or `pageshow` fires"
   - id: WR-02
     severity: warning
@@ -21,7 +21,7 @@ findings:
     title: "A Loading card whose first browser refresh fails stays \"Loading\" indefinitely, under a banner that talks about \"ratings below\""
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "One exception inside `applyPayload` or `showUnavailable` leaves a mixed screen, and an exception in the `.catch` handler of `fetchOnce` ends refreshing for good"
   - id: IN-01
     severity: info
@@ -55,7 +55,7 @@ findings:
     severity: info
     disposition: open
     title: "`validPayload` checks structure but not the fields that carry the wording"
-open: 9
+open: 7
 total: 13
 recorded: 2026-11-28T07:02:00Z
 ---
@@ -64,11 +64,11 @@ recorded: 2026-11-28T07:02:00Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | owner decision pending (01-VERIFICATION.md item 4) |
+| WR-01 | warning | skipped | accepted by owner 2026-11-28; recorded in ISO-9241-TRACEABILITY.md Residual risks and README |
 | WR-02 | warning | fixed | plan 01-12 (22ec98a, 40e5080); re-review 2026-11-28 confirms resolved |
 | WR-03 | warning | fixed | plan 01-10 (eae2f59, 7c50c0f, 0bfb034); re-review 2026-11-28 confirms resolved |
 | WR-04 | warning | fixed | plan 01-12 (177566f); re-review 2026-11-28 confirms resolved |
-| WR-05 | warning | open | new in re-review 2026-11-28 |
+| WR-05 | warning | fixed | 2f1d77e (RED), 1488481 and the showUnavailable containment commit; ApplyRobustnessTests |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
