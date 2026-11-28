@@ -35,7 +35,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 ### City states (ch. 5.2)
 
 - [ ] **STA-01**: Each state is shown in words and an icon, not colour alone.
-- [ ] **STA-02**: Data late (no row, or older than 90 minutes) shows the normal rating, never the
+- [x] **STA-02**: Data late (no row, or older than 90 minutes) shows the normal rating, never the
   old dynamic value.
 - [ ] **STA-03**: Normal rating in use shows the plain reason (rules for several, unknown or
   missing codes) and is not styled as an error.

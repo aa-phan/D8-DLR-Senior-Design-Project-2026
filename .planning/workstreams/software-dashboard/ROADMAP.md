@@ -56,7 +56,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
   6. The History and Forecast crashes are fixed, the debug output is gone, and the settings hold no committed secret.
   7. The ISO 9241 traceability list exists and maps each principle the team applies to the requirement IDs that carry it, and the requirements document's ch. 7 states the server-plus-script design (OD-2) in place of browser polling.
 
-**Plans:** 9/12 plans executed
+**Plans:** 10/12 plans executed
 
 Plans:
 **Wave 1**
@@ -79,7 +79,7 @@ Plans:
 - [x] 01-09-PLAN.md - Shared interface contract for dashboard-detail, frontend README, handoff key notes (wave 5)
 
 **Gap closure** *(01-VERIFICATION.md gaps; gap wave 1)*
-- [ ] 01-10-PLAN.md - Extreme numbers and timestamps never crash a page: bounded helpers, per-city and per-row containment (gap truth 8, WR-03)
+- [x] 01-10-PLAN.md - Extreme numbers and timestamps never crash a page: bounded helpers, per-city and per-row containment (gap truth 8, WR-03)
 - [ ] 01-11-PLAN.md - UI-18 page half: a 3.5 s total database deadline, slow-server tests naming UI-18, timeout documents
 
 **Gap closure** *(gap wave 2, blocked on 01-10 and 01-11)*
@@ -116,6 +116,6 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and fail-safe | 9/9 | In Progress | - |
+| 1. Foundation and fail-safe | 10/12 | In Progress | - |
 | 2. Overview page | 0/TBD | Not started | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
