@@ -104,8 +104,19 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 ## Deferred
 
 - **DEF-01**: Grid-study results (usable share of the rating and its limiting factor) per city.
-  Unblocked 2026-11-16: read `latest_grid_study` with the dashboard's key; preliminary values,
-  stale while the PSS/E job is paused (ch. 10).
+  Blockers cleared on 2026-11-28: the dashboard's key can read the view `latest_grid_study`
+  (migration `20261126200000_latest_grid_study_per_solver.sql`) and nothing else of the result
+  tables, which stay private; since then the study also runs hourly on pandapower, next to PSS/E.
+  The view returns one row per city per solver (at most 8 rows), so a reader must filter on
+  `solver` (`psse` or `pandapower`) rather than assume one row per city. Its 20 columns, in order:
+  `solver`, `city`, `slot_time`, `study_finished_at`, `run_outcome`, `rating_source`,
+  `fallback_reason`, `city_rating_valid_time`, `applied_amps_per_conductor`,
+  `dispatched_amps_per_conductor`, `subconductors_per_phase`, `line_voltage_kv`, `applied_mva`,
+  `voltage_limit_mva`, `dispatched_mva`, `dispatched_mw`, `usable_pct`, `limiting_factor`,
+  `age_minutes`, `is_stale`. Values are preliminary: the public IEEE 39-bus case scaled per city,
+  not a utility network, not reviewed by Power Systems. A result is stale when its hour is more than
+  90 minutes old; a PSS/E row is stale while that job is paused. Still deferred from the first
+  release (ch. 10).
 
 ## Out of Scope
 

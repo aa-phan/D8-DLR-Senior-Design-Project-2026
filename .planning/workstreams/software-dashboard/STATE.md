@@ -48,6 +48,7 @@ Progress: [███░░░░░░░] 33%
   only in Technical details (Data Science owner).
 - 2026-11-11: Grid-study (PSS/E) results are a deferred requirement, DEF-01 (Data Science owner).
 - 2026-11-16: DEF-01 unblocked. The Data Science owner exposed the view `latest_grid_study` to the dashboard's key (the result tables stay private) and 19 real PSS/E runs exist. Still deferred from the first release; values are preliminary.
+- 2026-11-28: DEF-01 blockers cleared for both solvers. The Data Science owner replaced the view `latest_grid_study` (migration `20261126200000_latest_grid_study_per_solver.sql`); it returns the newest complete result per city per solver (`psse` and `pandapower`, at most 8 rows), so a reader filters on `solver`. pandapower rows refresh hourly; PSS/E rows are stale while that job is paused. Still deferred from the first release; values are preliminary.
 - 2026-11-11: Primary screen is a desk monitor; phone layout not required (Data Science owner).
 - 2026-11-25: Framework is Django (server-rendered), as built in `frontend/`; settles Q6 framework
   and PRD OD-11 (owner).
