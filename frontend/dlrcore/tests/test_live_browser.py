@@ -8,9 +8,11 @@ each due timer at most once, so the tests jump, wait for the page to settle and 
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 from django.core.cache import cache
 from django.test import tag
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
 
 from dlrcore.datalayer import LatestRatings
@@ -548,6 +550,125 @@ class LoadingFailureTests(LiveTestCase):
         self.poll(page, "02:00")
         self.assertEqual(self.label(page), "Weather-based rating")
         expect(self.banners(page)).to_have_count(0)
+
+
+# The next call of querySelectorAll('[data-city]') throws once, then the original is restored.
+THROW_ONCE = """() => {
+  const original = Element.prototype.querySelectorAll;
+  Element.prototype.querySelectorAll = function (selector) {
+    if (selector === '[data-city]') {
+      Element.prototype.querySelectorAll = original;
+      throw new Error('one tick fails');
+    }
+    return original.apply(this, arguments);
+  };
+}"""
+
+
+@tag("browser")
+class TickerRobustnessTests(LiveTestCase):
+    """WR-02 / FRESH-02: one exception in one tick never stops the late-flip ticker."""
+
+    def test_a_tick_that_throws_does_not_stop_the_late_flip(self):
+        self.stub_fetch([row(age_minutes=85)])
+        page = self.load()
+        self.assertEqual(self.label(page), "Weather-based rating")
+        page.context.set_offline(True)
+        page.evaluate(THROW_ONCE)
+        try:
+            self.jump(page, "00:15")  # the tick that throws
+        except PlaywrightError:
+            pass  # the fake clock hands a timer's uncaught error to fast_forward
+        self.assertEqual(self.label(page), "Weather-based rating")
+        self.jump(page, "05:00")
+        self.assertEqual(self.label(page), "Data late")
+
+
+@tag("browser")
+class PayloadCheckTests(LiveTestCase):
+    """WR-02: the initial payload and every answer pass one check."""
+
+    def crafted_answer(self, cities=None):
+        """A schema 1 answer with a reachable database, for a stubbed healthy page."""
+        answer = self.api_json()
+        if cities is not None:
+            answer["cities"] = cities
+        return answer
+
+    def break_the_initial_payload(self):
+        """The served page's embedded payload loses late_in_s from every city entry."""
+        real = build_payload
+
+        def wrapper(*args, **kwargs):
+            built = real(*args, **kwargs)
+            for entry in built["cities"]:
+                del entry["late_in_s"]
+            return built
+
+        patcher = mock.patch("homepage.views.build_payload", side_effect=wrapper)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_an_answer_without_the_page_city_is_a_failed_refresh(self):
+        self.stub_fetch([row(age_minutes=85)])
+        page = self.load()
+        label = self.label(page)
+        initial = self.generated_display(page)
+        page.route(API, lambda route: self.fulfill_json(route, self.crafted_answer(cities=[])))
+        self.jump(page, "02:00")
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "server")
+        self.assertEqual(self.banner_text(page), SERVER_BANNER.format(time=initial))
+        self.assertEqual(self.label(page), label)
+
+        # The old payload kept ageing: with the network cut it still turns late on time.
+        page.unroute_all(behavior="ignoreErrors")
+        page.context.set_offline(True)
+        self.jump(page, "03:15")
+        self.assertEqual(self.label(page), "Data late")
+
+    def test_an_answer_with_a_non_numeric_late_in_s_is_a_failed_refresh(self):
+        self.stub_fetch([row()])
+        page = self.load()
+        label = self.label(page)
+        initial = self.generated_display(page)
+        crafted = self.api_json()
+        for entry in crafted["cities"]:
+            if entry["key"] == AUSTIN:
+                entry["late_in_s"] = "soon"
+        page.route(API, lambda route: self.fulfill_json(route, crafted))
+        self.jump(page, "02:00")
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "server")
+        self.assertEqual(self.banner_text(page), SERVER_BANNER.format(time=initial))
+        self.assertEqual(self.label(page), label)
+        self.assertEqual(self.panel_text(page, AUSTIN, "headline"), "+18% above normal")
+
+    def test_an_initial_payload_that_fails_the_check_is_replaced_at_once(self):
+        self.stub_fetch([row()])
+        self.break_the_initial_payload()
+        page = self.load()  # no fast_forward: the request comes from the script's start-up
+        page.wait_for_timeout(400)
+        self.assertEqual(self.api_count(page), 1)
+        self.assertEqual(self.label(page), "Weather-based rating")
+        self.assertEqual(self.panel_text(page, AUSTIN, "age"), "Updated 12 min ago")
+        self.assertEqual(self.banners(page).count(), 0)
+
+    def test_an_initial_payload_that_fails_the_check_and_a_failed_first_fetch_show_data_unavailable(
+        self,
+    ):
+        self.stub_fetch([row()])
+        self.break_the_initial_payload()
+        page = self.new_page()
+        page.clock.install(time=START)
+        page.route(API, lambda route: route.abort())
+        page.goto(f"{self.live_server_url}/?category=Austin")
+        expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+            "Data unavailable"
+        )
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "never")
+        self.assertEqual(self.banner_text(page), NEVER_BANNER)
 
 
 # Headless Chromium never hides a page by itself, so the tests redefine the two properties the
