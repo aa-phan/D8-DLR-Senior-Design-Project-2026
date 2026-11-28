@@ -83,7 +83,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **UI-16**: WCAG 2.1 AA, keyboard use and screen-reader state announcements.
 - [ ] **UI-17**: The usability review records each tester's satisfaction rating and an operator
   response time against a bar set before the test.
-- [ ] **UI-18**: A page shows values or an explicit state within 5 seconds, and a refresh within
+- [x] **UI-18**: A page shows values or an explicit state within 5 seconds, and a refresh within
   10 seconds (starting thresholds).
 - [ ] **UI-19**: A domain user reviews the overview design before the Phase 3 test; each finding is
   filed against a requirement ID.

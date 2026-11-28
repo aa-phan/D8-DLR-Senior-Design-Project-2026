@@ -138,7 +138,7 @@ Every field is always present. "Null" below means the key is there with the JSON
 | `age_text` | string | Fixed text shown in place of an age phrase. Set only when there is no row (`No rating received yet`) and for `data_unavailable` (`Can't show a rating for Austin right now. This page updates automatically when the rating is back.`). It never holds an age phrase such as `12 min ago`. | the city has a row (always null for `weather_based`, `below_normal`, `normal_in_use`, and for a late row) | none |
 | `age_line` | string | The whole age line as of the moment the server built the answer: `age_text` when that is set, otherwise `age_prefix`, a space and the age phrase (`Updated 12 min ago`). | no fixed text and no age: the page shows a dash with the hidden words "No data" | none |
 | `late_in_s` | integer | How many whole seconds remain until the rating reaches 90 minutes of effective age. 0 means it is already late. It is always 0 for `data_late` and `data_unavailable`. | never | seconds |
-| `current_until_display` | string | When the rating stops being current: 90 minutes after the row's `valid_time`. | the state is `data_late` or `data_unavailable`, or `valid_time` cannot be read | Central Time, 12-hour clock, `CST` or `CDT`, time of day only |
+| `current_until_display` | string | When the rating stops being current: 90 minutes after the row's `valid_time`. | the state is `data_late` or `data_unavailable`, or `valid_time` cannot be read or is outside the range a date can hold | Central Time, 12-hour clock, `CST` or `CDT`, time of day only |
 | `is_provisional` | boolean | True only when the row's `is_provisional` column is exactly true. | never; it is false for `data_unavailable` | none |
 | `announce` | string | The sentence a screen reader gets for the state as it was when the answer was built: city, label, headline and, when there is an age, the age in words, lower case and comma separated. | never | none |
 | `late` | object | What the card shows once it turns late. See the next table. | never | none |
@@ -149,7 +149,7 @@ The late variant is what the script swaps in when `late_in_s` runs out. For a ci
 
 | Field | Type | Meaning | Null when | Unit |
 |---|---|---|---|---|
-| `state` | string | `data_late`, or `data_unavailable` when the database was never reached or the normal rating is unknown. | never | none |
+| `state` | string | `data_unavailable` exactly when the city's own `state` is `data_unavailable` (the database was never reached, or a row the table cannot place has no usable normal rating). `data_late` otherwise, including a `normal_in_use` row with no normal rating, whose late variant then has a null `amps_line`. | never | none |
 | `role` | string | Always `caution`. | never | none |
 | `label` | string | `Data late` or `Data unavailable`. | never | none |
 | `headline` | string | Always `Use normal rating`. | never | none |
@@ -173,7 +173,7 @@ The late variant is what the script swaps in when `late_in_s` runs out. For a ci
 | `below_normal` | `caution` | Below normal | `N% below normal` | status `ok`, rounded percentage -1 or lower |
 | `normal_in_use` | `neutral` | Normal rating in use | `At normal rating` | status `fallback`, not late |
 | `data_late` | `caution` | Data late | `Use normal rating` | no row, a late rating, or a row the table cannot place |
-| `data_unavailable` | `caution` | Data unavailable | `Use normal rating` | the database was never reached, or the normal rating is unknown |
+| `data_unavailable` | `caution` | Data unavailable | `Use normal rating` | the database was never reached, or a row the table cannot place has no usable normal rating |
 
 ## Python interface
 
@@ -239,7 +239,7 @@ Cache rules (DATA-02, DATA-05), all in `dlrcore/datalayer.py` and the settings `
 
 ### dlrcore.states
 
-`decide_state(key, row, elapsed_s, *, never_had_data=False)` returns a `CityState`. It is pure, takes exactly one row (so combining cities is not possible by construction, DATA-06), never raises, reads only the columns it knows with `row.get`, and ignores every other column (DATA-08). The order of its rules is in `DASHBOARD-REQUIREMENTS.md` ch. 5.2; the code's own docstring lists it.
+`decide_state(key, row, elapsed_s, *, never_had_data=False)` returns a `CityState`. It is pure, takes exactly one row (so combining cities is not possible by construction, DATA-06), never raises, reads only the columns it knows with `row.get`, and ignores every other column (DATA-08). A number at or beyond `MAGNITUDE_LIMIT` (`10**9`, either sign; defined in `dlrcore.formatting`) counts as missing, so an extreme rating gives `data_late` with the normal rating, and an extreme normal rating gives `data_unavailable` (status `ok`) or `normal_in_use` without an amps line (status `fallback`). The order of its rules is in `DASHBOARD-REQUIREMENTS.md` ch. 5.2; the code's own docstring lists it.
 
 `CITIES` is the tuple of `(key, display name)` pairs in the fixed order. `LATE_AFTER_S` is 5400, the 90-minute budget; the script and Python share this one rule.
 
@@ -285,7 +285,7 @@ Every clock string is built by hand; no platform date-format directive is used (
 ### dlrcore.payload
 
 - `SCHEMA_VERSION` is 1.
-- `build_payload(result, *, now_utc=None)` builds the schema 1 dict from a `LatestRatings` (or any object with the same fields). `now_utc` exists for tests.
+- `build_payload(result, *, now_utc=None)` builds the schema 1 dict from a `LatestRatings` (or any object with the same fields). `now_utc` exists for tests. Each city is built on its own: an unexpected error for one city gives that city `decide_state(key, None, ...)` and logs one warning that names the exception type and the city key, never a row value, so one bad row cannot change another city's entry.
 - `build_unavailable_payload(now_utc=None)` returns the schema 1 payload for a read that never reached the database: `build_payload` over a `LatestRatings` with no rows, `db_ok` False, no last success, `never_had_data` True and `timed_out` False, so every city is `data_unavailable` with the server's own text. A live page passes it as `unavailable_payload`, so the script has a server-worded fallback when it holds no good payload and a fetch fails.
 - `banner_for(payload)` says which database banner a page shows: None when the database answered, `{"kind": "never", "time": None}` when no answer was ever received, `{"kind": "database", "time": <last_success_display>}` when the database failed after an earlier success. The script's own `server` banner (the browser cannot reach Django) replaces either; only the browser knows that.
 
