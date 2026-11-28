@@ -28,7 +28,7 @@ See: .planning/PROJECT.md and this workstream's
 **Core value:** A grid operator who does not know the system can tell, in five seconds, which
 city lines are rated above or below normal, which are on their normal rating, and which have late
 data, and a late or untrusted dynamic rating never looks current.
-**Current focus:** Phase 01 — Foundation and fail-safe
+**Current focus:** Phase 2 — Overview page
 
 ## Current Position
 
