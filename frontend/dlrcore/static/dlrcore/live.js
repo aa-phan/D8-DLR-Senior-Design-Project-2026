@@ -462,15 +462,19 @@
     }
     for (i = 0; i < unavailable.cities.length; i += 1) {
       entry = unavailable.cities[i];
-      panel = panelFor(entry.key);
-      if (!panel) {
-        continue;
-      }
-      before = (slot(panel, 'label') || {}).textContent;
-      showVariant(panel, entry);
-      writeAge(panel, entry, false, 0);
-      if (before !== entry.label) {
-        announce(entry.key, entry.announce);
+      try {
+        panel = panelFor(entry.key);
+        if (!panel) {
+          continue;
+        }
+        before = (slot(panel, 'label') || {}).textContent;
+        showVariant(panel, entry);
+        writeAge(panel, entry, false, 0);
+        if (before !== entry.label) {
+          announce(entry.key, entry.announce);
+        }
+      } catch (error) {
+        continue; // this card is skipped; the others still show their entry
       }
     }
   }
