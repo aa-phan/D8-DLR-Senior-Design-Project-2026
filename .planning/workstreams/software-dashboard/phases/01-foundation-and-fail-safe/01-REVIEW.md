@@ -1,247 +1,140 @@
 ---
 phase: 01-foundation-and-fail-safe
-reviewed: 2026-11-27T00:00:00Z
+reviewed: 2026-11-28T00:00:00Z
 depth: standard
-files_reviewed: 42
+files_reviewed: 18
 files_reviewed_list:
-  - .gitignore
-  - docs/integration/software-team-handoff.md
-  - frontend/README.md
-  - frontend/dlrcore/__init__.py
-  - frontend/dlrcore/datalayer.py
   - frontend/dlrcore/formatting.py
   - frontend/dlrcore/payload.py
   - frontend/dlrcore/states.py
   - frontend/dlrcore/static/dlrcore/live.js
   - frontend/dlrcore/supabase.py
-  - frontend/dlrcore/templates/dlrcore/_banner.html
-  - frontend/dlrcore/templates/dlrcore/_city_panel.html
   - frontend/dlrcore/templates/dlrcore/base.html
-  - frontend/dlrcore/views.py
-  - frontend/frontend/settings.py
-  - frontend/frontend/urls.py
-  - frontend/homepage/static/css/style.css
-  - frontend/homepage/templates/forecast.html
-  - frontend/homepage/templates/history.html
-  - frontend/homepage/templates/home.html
-  - frontend/homepage/views.py
-  - frontend/requirements.txt
-  - frontend/dlrcore/tests/__init__.py
-  - frontend/dlrcore/tests/age_phrase_vectors.json
-  - frontend/dlrcore/tests/browser.py
-  - frontend/dlrcore/tests/fixtures.py
-  - frontend/dlrcore/tests/test_api.py
-  - frontend/dlrcore/tests/test_datalayer.py
+  - frontend/dlrcore/tests/slow_db.py
   - frontend/dlrcore/tests/test_docs.py
-  - frontend/dlrcore/tests/test_formatting.py
-  - frontend/dlrcore/tests/test_hygiene.py
-  - frontend/dlrcore/tests/test_interface_doc.py
+  - frontend/dlrcore/tests/test_extreme_values.py
   - frontend/dlrcore/tests/test_live_browser.py
-  - frontend/dlrcore/tests/test_no_cross_city.py
-  - frontend/dlrcore/tests/test_no_secret_in_output.py
+  - frontend/dlrcore/tests/test_page_time_bound.py
   - frontend/dlrcore/tests/test_script_static.py
-  - frontend/dlrcore/tests/test_settings.py
-  - frontend/dlrcore/tests/test_states.py
   - frontend/dlrcore/tests/test_supabase.py
   - frontend/dlrcore/tests/test_traceability.py
-  - frontend/dlrcore/tests/test_wording.py
+  - frontend/frontend/settings.py
   - frontend/homepage/tests.py
+  - frontend/homepage/views.py
+  - frontend/README.md
 findings:
   critical: 0
-  warning: 4
-  info: 5
-  total: 9
+  warning: 2
+  info: 8
+  total: 10
 status: issues_found
 ---
 
-# Phase 1: Code Review Report
+# Phase 1: Code Review Report (re-review after gap closure 01-10, 01-11, 01-12)
 
-**Reviewed:** 2026-11-27
+**Reviewed:** 2026-11-28
 **Depth:** standard
-**Files Reviewed:** 42
+**Files Reviewed:** 18
 **Status:** issues_found
 
 ## Summary
 
-I read all the application source (data layer, Supabase client, state rules, payload, views, templates, settings, `live.js`) and the hygiene, settings, secret-leak, no-cross-city, script-static and page tests. The other test files (API, datalayer, formatting, supabase, traceability, wording, docs, interface-doc, browser) and the CSS got a skim only, not a line-by-line read. I ran three small read-only Python probes against `frontend/dlrcore`. I did not run the test suite.
+This is a re-review of the changes since `d8e3ec3` (plans 01-10 extreme-row containment, 01-11 total database deadline, 01-12 script fail-safe). I read every listed source file in full, read the diffs of the test files, ran the whole suite (`manage.py test`: 421 tests, OK, including the Chromium tests), and ran a probe against `decide_state`, `_entry` and the formatters with extreme numbers and timestamps.
 
-No security defect was found. The key travels only in the `apikey` header, `json_script` is used for the embedded payload, `live.js` writes only `textContent` and attributes, the `category` query value is whitelisted, and cache keys are fixed strings.
+**Status of the prior findings you asked about**
 
-The first safety rule has two weak spots:
+| Finding | Status | Evidence |
+|---|---|---|
+| WR-02 (ticker dies on one exception, payloads not validated) | RESOLVED | `scheduleTick` reschedules in `finally` (live.js 347-353), `tick` and `showAllLate` isolate each card, `validPayload` now also runs on the initial payload (616-619), requires a numeric `late_in_s`, a `late.state`, and an entry for every `[data-city]` card on the page (444-449), so `cities: []` is rejected. A residual of the same class remains in `applyPayload` and `fetchOnce`; see WR-05. |
+| WR-03 ("never raises" is false) | RESOLVED | `MAGNITUDE_LIMIT` (10**9) is applied in `_usable`, `_to_decimal`, `states._number` and `_outlook_rows`. `central_*_display` return None on `OverflowError`, `_current_until` guards the 90-minute addition, `whole_percent` catches `ArithmeticError`, `payload._city_entry` contains one city's failure. My probe (1e29, 1e300, 1e308, 10**400, `9999-12-31T23:59:59Z`, `0001-01-01T00:00:00+14:00`, `9999-12-31T23:59:59-14:00`, `1e-300`, `5e-324`, odd `fallback_gates`) raised nothing and every result was a safe state. The one remaining raise I found needs a non-finite `elapsed_s`, which comes from the server's monotonic clock and is not a row input. |
+| WR-04 (Loading card stays Loading when the first fetch fails) | RESOLVED | `showUnavailable()` (live.js 455-476) swaps in the server's own `data_unavailable` entries and the `never` banner when `payload === null` (546-549). Covered by `LoadingFailureTests` and `UI18RefreshTimeTests`. |
+| IN-04 (document says `data_unavailable`, code says `data_late`) | RESOLVED | `FOUNDATION-INTERFACE.md` line 152 now states the rule the code follows. |
 
-- **WR-01, sleep with a visible tab.** A rating can look current after a sleep that fires no `visibilitychange`. I could not confirm this in a browser.
-- **WR-02, ticker robustness.** Any exception in `tick()` permanently stops the "turn late" ticker.
+Still open from the previous review: WR-01, IN-01, IN-02, IN-03, IN-05 (each carried forward below, unchanged in the code). New in this pass: WR-05 and IN-06 to IN-08.
 
-The documented guarantee that the state rules "never raise for any input" is false for extreme numbers and timestamps. I reproduced this, and it is WR-03. WR-04 is the Loading state, which has no fail-safe exit when the first browser refresh fails.
+No security defect was found. The key still travels only in the `apikey` header, `json_script` encodes both embedded payloads, and the script writes `textContent` and attributes only.
 
 ## Warnings
 
-### WR-01: A failed refresh after sleep is only treated as late when `visibilitychange` or `pageshow` fires
+### WR-01: A failed refresh after sleep is only treated as late when `visibilitychange` or `pageshow` fires (CARRIED FORWARD, still open, owner decision pending)
 
-**File:** `frontend/dlrcore/static/dlrcore/live.js:482-495, 509-527, 538-542`
-**Issue:** The owner's sleep rule (`lateOnFail`) is set only inside `resume()`, which runs on `visibilitychange` to visible or on a persisted `pageshow`.
+**File:** `frontend/dlrcore/static/dlrcore/live.js:588-612`
+**Issue:** Unchanged since the last review. `lateOnFail` is set only inside `resume()`. A computer that suspends with the tab still visible fires no `visibilitychange`. The monotonic timer does not count the sleep, so a card can keep showing "Updated 5 min ago" and "Weather-based rating" for hours, and a failed refresh right after the wake shows only the server banner. `01-12-SUMMARY.md` records that this is deliberately left for the owner (01-VERIFICATION.md Human Verification item 4). The README's "Waking from sleep" limitation still describes only the hidden-then-visible case.
+**Fix:** One of: set `lateOnFail` for every failed refresh (`showAllLate()` in the catch branch); treat a 15 s tick that arrives much later than 15 s as a wake signal; or at minimum add the visible-tab case to the README's Known limitations and the owner decision record.
 
-On Linux and on macOS, a monotonic browser timer does not count suspended time. A computer can suspend with the tab still visible and wake without any `visibilitychange`. This is plausible for a control-room screen left on a foreground tab.
+### WR-05: One exception inside `applyPayload` or `showUnavailable` leaves a mixed screen, and an exception in the `.catch` handler of `fetchOnce` ends refreshing for good
 
-After such a wake:
+**File:** `frontend/dlrcore/static/dlrcore/live.js:455-512, 540-562`
+**Issue:** WR-02 was closed for `tick`, `showAllLate` and the ticker, but the same fail-safe principle was not applied to the other DOM-writing paths. Two linked problems:
 
-1. `performance.now()` has barely advanced, so a card showing "Updated 5 min ago" and "Weather-based rating" stays that way even though hours have passed.
-2. The next scheduled refresh often fails because the network is still coming back.
-3. `lateOnFail` is false on that path, so only the server banner appears and every card still looks current.
+1. `applyPayload` assigns `baseline = performance.now()` and `payload = p` (484-485) before it updates any card, and has no per-card containment. If `showVariant`, `showLate` or `writeAge` throws on city N, the cities after N keep their old text, but the baseline is already reset and `payload` already holds the new entries. From then on `tick` writes the new, young `age_s + elapsed` into those untouched cards, so an old rating's card reads "Updated 2 min ago" while still showing the old number. That is a late rating looking current, which is the first safety rule. `showUnavailable` has the same shape (no try/catch around its loop).
+2. In `fetchOnce` the cleanup (`clearTimeout(abortTimer); inFlight = null; lateOnFail = false`) is the last `.then` after the `.catch`. If the `.catch` callback itself throws (`showUnavailable`, `showBanner` or `showAllLate` raising), the cleanup is skipped. `inFlight` then stays as a rejected promise, every later `fetchOnce()` returns it, `fetchOnce().then(schedule)` never schedules again, and the page stops refreshing permanently while the ticker keeps running. The abort timer is also never cleared.
 
-`test_a_failed_scheduled_refresh_alone_does_not_mark_a_young_card_late` pins this behaviour, and the README's "Waking from sleep" limitation describes only the hidden-then-visible case. The visible-tab case is not documented. It violates the rule "a late or missing rating must never look current".
-
-**Fix:** Pick one of these and document it:
-
-- (a) Set `lateOnFail = true` for every failed refresh. This is the most conservative option and costs false "Data late" during real outages.
-- (b) Mark all cards late on the first failed refresh after any 15 s tick that arrives noticeably late. The page timer's own drift is the only sleep signal available without the wall clock.
-- (c) At minimum, add the visible-tab sleep case to the README's Known limitations and to the owner decision record, so the residual risk is explicit.
-
-```js
-.catch(function () {
-  showBanner('server', lastGenerated);
-  showAllLate();   // option (a): any failed refresh stops trusting the ageing
-  return false;
-})
-```
-
-### WR-02: One exception in `tick()` kills the ticker, and the initial and refreshed payloads are not fully validated
-
-**File:** `frontend/dlrcore/static/dlrcore/live.js:284-307, 336-339, 399-415, 546`
-**Issue:** There are three linked problems.
-
-1. `scheduleTick` calls `tick(); scheduleTick();` inside the timeout callback. If `tick()` throws, the next tick is never scheduled and no card ever turns late through the timer again.
-   - A throw is possible for any entry whose `late` is missing or malformed, because `entry.late.state` is dereferenced at line 300.
-   - It is also possible for any other TypeError.
-   - After that, ages freeze and a fresh-looking card stays current forever if refreshes fail.
-2. The initial payload (`readInitialPayload`) bypasses `validPayload` entirely. It only needs to parse as JSON.
-3. `validPayload` accepts `cities: []`. `applyPayload` then replaces `payload` and resets `baseline`, while `panelFor` finds no entry for the page's card. The visible card keeps its old state and is never aged or flipped, because `tick` iterates `payload.cities` only.
-
-The server currently always sends four well-formed entries, so this is a robustness gap, not a live defect. Even so, the fail-safe depends on this script surviving unexpected input.
+I did not reproduce a throw with the current server's output, so this is a robustness gap, not a live defect. The two reachable triggers are a future schema addition that omits a field the writers dereference, and a browser extension or DOM change.
 
 **Fix:**
-
 ```js
-tickTimer = setTimeout(function () {
-  try { tick(); } finally { scheduleTick(); }
-}, TICK_MS);
+// applyPayload: set payload/baseline only after the cards are written, and isolate each card
+for (i = 0; i < p.cities.length; i += 1) {
+  try { /* existing per-card body */ } catch (error) { showLateSafe(p.cities[i]); }
+}
+baseline = performance.now(); payload = p;   // after the loop, so a throw cannot pair new ages with old cards
+
+// fetchOnce: make cleanup unconditional
+inFlight = fetch(...).then(...).catch(...).finally(function () {
+  clearTimeout(abortTimer);
+  inFlight = null;
+  lateOnFail = false;
+}).then(function () { return ok; });   // or keep ok in a closure variable
 ```
-
-- Run `validPayload` on the initial payload as well.
-- Make `validPayload` require that every `[data-city]` panel on the page has an entry in `p.cities`, so a reply that omits a city fails and is handled as a failed refresh.
-- Consider wrapping each city's work inside `tick` in its own try/catch so one bad entry cannot stop the others.
-
-### WR-03: "Never raises" is false: absurd numbers or timestamps in one row give a 500 for the page, the JSON endpoint and the forecast
-
-**File:** `frontend/dlrcore/formatting.py:40-51`, `frontend/dlrcore/states.py:220-223, 251-252`, `frontend/dlrcore/payload.py:50-73`, `frontend/homepage/views.py:90-98`
-**Issue:** I reproduced each of these with `.venv/bin/python -I`:
-
-| Input | Where it fails | Exception |
-|---|---|---|
-| `rating_amps: 1e29` or `1e300` | `amps_display` and `whole_percent` call `Decimal.quantize` | `InvalidOperation` |
-| `age_minutes: 1e308` | `age_minutes * 60` overflows to `inf`, then `math.floor(inf)` | `OverflowError` |
-| `valid_time` near year 9999 | `valid_time + timedelta(seconds=LATE_AFTER_S)` (not reproduced, by inspection) | `OverflowError` |
-| `valid_time` at an extreme year | `central_time_display` conversion (not reproduced, by inspection) | `OverflowError` |
-| `forecast_amps: 1e30` | `_outlook_rows` calls `amps_display` | `InvalidOperation` |
-
-The first row's probe also confirmed that `decide_state` itself raises.
-
-The module docstring in `states.py` says `decide_state` "never raises for any input", and `datalayer` says "a read must never take a page down". Neither guarantee holds past this point.
-
-One poisoned row for one city takes down `/api/ratings/` and every city page, not only the bad city. `live.js` survives a failed refresh by showing the server banner, but a full-page load is a hard 500 with no banner and no normal-rating guidance.
-
-The bad value would have to come from the project's own database. Even so, the stated contract is violated and the blast radius is all cities.
-
-**Fix:** Contain failures per city, and make the numeric helpers total:
-
-```python
-# payload.py
-def _city_entry(key, name, result):
-    try:
-        state = decide_state(key, result.rows_by_city.get(key), result.elapsed_s,
-                             never_had_data=result.never_had_data)
-    except (ArithmeticError, ValueError, OverflowError):
-        state = decide_state(key, None, result.elapsed_s,
-                             never_had_data=result.never_had_data)   # falls to Data late
-    ...
-```
-
-- In `_number`, also reject magnitudes above a sane bound, for example `abs(value) < 1e9`. This removes the `quantize` overflow and the `inf` age.
-- Guard the `valid_time + timedelta` addition and `central_time_display(until)` with `try/except OverflowError`.
-- Apply the same containment in `_outlook_rows`, dropping or dashing a row whose values do not format.
-- Add tests with `1e300`, `1e308` and `9999-12-31T23:59:59Z`.
-
-### WR-04: A Loading card whose first browser refresh fails stays "Loading" indefinitely, under a banner that talks about "ratings below"
-
-**File:** `frontend/dlrcore/static/dlrcore/live.js:484-489, 546-554`, `frontend/dlrcore/templates/dlrcore/_banner.html:8`
-**Issue:** The server renders the Loading shell with no initial payload when the first database read times out. `payload` is `null`.
-
-If the first `fetchOnce()` then fails, only `showBanner('server', lastGenerated)` runs. These functions do nothing without a payload: `tick`, `showAllLate`, and the age writers.
-
-The card therefore stays "Loading" (with `aria-busy`) until some later poll succeeds. The server banner reads "Can't reach the dashboard server since <page time>. Ratings below are from the last successful update." No rating was ever shown, so that sentence is false.
-
-The operator sees a Loading placeholder and no "Use normal rating" instruction, while the server-rendered pages have an explicit Data unavailable fail-safe for the same situation (`data_unavailable`).
-
-**Fix:** When a fetch fails and `payload === null`, switch each Loading card to a server-rendered "Data unavailable" or "Data late" variant. Embed the unavailable variant in the Loading page, for example in a `<template>`, so the script only swaps it in. Use the `never` banner copy ("No ratings have been received yet") instead of the `server` copy in that state.
+Also wrap the body of `showUnavailable`'s loop in the same per-card try/catch used in `tick`.
 
 ## Info
 
-### IN-01: Late detection is up to about 25 s optimistic at the 90-minute boundary
+### IN-01: Late detection is up to about 25 s optimistic at the 90-minute boundary (CARRIED FORWARD, still open)
 
-**File:** `frontend/dlrcore/static/dlrcore/live.js:15, 339, 423`
-**Issue:** Two small effects both make a rating look fresher than the server rule says:
+**File:** `frontend/dlrcore/static/dlrcore/live.js:15, 484`
+**Issue:** Unchanged. A card flips only on the next 15 s tick, and `baseline` is reset when the response arrives rather than when the request started (up to the 10 s abort time lost).
+**Fix:** Take `performance.now()` before calling `fetch` and use it as the new baseline; optionally schedule one timeout for the earliest `late_in_s`.
 
-- A card turns late only on the next 15 s tick (`TICK_MS`), so it can stay current up to 15 s past `late_in_s`.
-- `baseline` is reset when the response is received, not when the request started. `age_s` was computed at server build time, so up to the request latency (bounded by `ABORT_MS`, 10 s) is lost.
+### IN-02: Supabase client hardening gaps (CARRIED FORWARD, still open)
 
-Both are small against 5400 s, and the contract defines the count as starting at receipt. They do work against the safe direction, though.
+**File:** `frontend/dlrcore/supabase.py:45-57`, `frontend/frontend/settings.py:30-31`
+**Issue:** Unchanged by plan 01-11. `session.get` still follows redirects (the `apikey` header is forwarded cross-host). `trust_env = False` still drops proxy and CA-bundle variables with no README note. `SUPABASE_URL` is still not normalised (trailing slash gives `//rest/v1/...`) and an `http://` URL is accepted.
+**Fix:** `allow_redirects=False`; `SUPABASE_URL.rstrip("/")` and require `https` outside tests; document the proxy and CA behaviour.
 
-**Fix:** Capture `performance.now()` before the `fetch` call and use that as the new baseline. Also schedule one extra timeout for the earliest `late_in_s - elapsed` instead of relying only on the 15 s grid.
+### IN-03: `current_until_display` and `late_in_s` use different clocks (CARRIED FORWARD, still open)
 
-### IN-02: Supabase client hardening gaps (redirects, proxy and CA environment, URL shape)
+**File:** `frontend/dlrcore/states.py:182-194, 270`, `frontend/dlrcore/payload.py:96`
+**Issue:** Unchanged. `current_until_display` is `valid_time + 90 min`; `late_in_s` counts from `age_minutes` plus held time. The two can disagree and a detail view would then show two answers to one question.
+**Fix:** Derive both from one effective age, or document the `valid_time` rule and add a test that compares them for a fresh row.
 
-**File:** `frontend/dlrcore/supabase.py:35-47`, `frontend/frontend/settings.py:29-30`
-**Issue:**
-
-- `session.get` follows redirects by default. `requests` strips `Authorization` on a cross-host redirect, but a custom `apikey` header is forwarded. A redirect to another host would carry the key. The risk is low because the key is publishable and read-only, but the module docstring claims it travels "nowhere else".
-- `trust_env = False` also drops `HTTPS_PROXY` and `REQUESTS_CA_BUNDLE`. Behind a corporate proxy or TLS-inspecting proxy every read fails and the dashboard sits permanently in the Data unavailable state. The README does not mention this.
-- `SUPABASE_URL` is not validated. A trailing slash produces `//rest/v1/...`, and an `http://` URL would send the key in clear text.
-
-**Fix:**
-
-- Pass `allow_redirects=False`.
-- Normalise the URL with `SUPABASE_URL.rstrip("/")` and require the `https` scheme outside tests.
-- Document the proxy and CA behaviour in the README, or set `trust_env` only for proxy and CA variables while still ignoring netrc.
-
-### IN-03: `current_until_display` and `late_in_s` use different clocks
-
-**File:** `frontend/dlrcore/states.py:222-224, 251-252`, `frontend/dlrcore/payload.py:73`
-**Issue:** `late_in_s` counts from the database age (`age_minutes`) plus the time held. `current_until_display` is `valid_time + 90 min`. Nothing guarantees the two agree. The database age may be floored to minutes, or measured from something other than `valid_time`.
-
-A consumer, such as the dashboard-detail workstream, that shows "current until 2:30 PM" next to a card that flips late at a different moment would show two inconsistent answers to the same question.
-
-**Fix:** Derive `current_until` from the same effective age, for example `now + late_in_s`, or document explicitly that it is the `valid_time` rule. Add one test that compares both values for a fresh row.
-
-### IN-04: A fallback row with no normal rating flips to "Data late", not the "Data unavailable" the contract describes
-
-**File:** `frontend/dlrcore/states.py:109-117, 233-236, 269`, `.planning/workstreams/software-dashboard/docs/FOUNDATION-INTERFACE.md:152`
-**Issue:** The contract says `late.state` is `data_unavailable` "when the normal rating is unknown". `_late_variant(row)` always returns `data_late`, even when `_normal_line` is `None`. For a fresh `normal_in_use` row with `static_rating_amps: null`, which `test_fallback_without_a_normal_rating_still_shows_normal_in_use` pins, the card flips to "Data late / Use normal rating" with no number. The document says "Data unavailable".
-
-The behaviour is safe. The document and code disagree, and the late card tells the operator to use a normal rating that is not shown.
-
-**Fix:** Either return `_unavailable_variant()` from `_late_variant` when `_normal_rating(row)` is `None`, or correct the document and its tests.
-
-### IN-05: `TESTING = "test" in sys.argv` is a fragile guard for "tests never see a real key"
+### IN-05: `TESTING = "test" in sys.argv` is a fragile guard (CARRIED FORWARD, still open)
 
 **File:** `frontend/frontend/settings.py:22, 32-35`
-**Issue:** The fake key and the unroutable URL are installed only when the literal argument `test` appears in `sys.argv`. Any other runner, such as pytest or an IDE runner that does not pass `test`, would use the developer's real `.env` credentials. A command line with an unrelated argument that happens to be `test` would silently swap in the fake key.
+**Issue:** Unchanged. Any runner that does not put the literal `test` in `sys.argv` (pytest, an IDE runner) uses the developer's real `.env` key and URL. The new `slow_db`/`test_page_time_bound` tests make this slightly worse: they override only `SUPABASE_URL` to a local server and so rely on the guard for the key as well.
+**Fix:** Select the runner explicitly (an environment variable) or assert at test start that `settings.SUPABASE_URL` ends in `.invalid` or is the local test server.
 
-The README's "no test can send a real key" guarantee relies on this guard.
+### IN-06: README says an abandoned database worker "ends ... when its own wait runs out"; a trickling server never makes that true
 
-**Fix:** Detect the runner explicitly, for example `os.getenv("DLR_TESTING") == "1"` set by a small wrapper. Alternatively add a startup assertion in test setup that `settings.SUPABASE_URL` ends with `.invalid`, and fail loudly if not.
+**File:** `frontend/dlrcore/supabase.py:79-104`, `frontend/README.md:140`
+**Issue:** The deadline fixes the page's wait, not the worker's. `fetch` abandons the daemon thread at 3.5 s, but the thread keeps going while bytes keep arriving, because `requests` applies its read timeout per receive. The test helper's own `trickle_body` mode is exactly that case, so a slow-but-alive database leaves one such thread and socket per endpoint per 60 s back-off with no upper bound until the server closes. The README states the opposite, and also says the back-off keeps this at "one per minute", which bounds the rate but not the total.
+**Fix:** Either state the real behaviour in the README, or bound the worker: `stream=True`, read with `iter_content` and stop when a shared `threading.Event` (set by `fetch` at the deadline) is set, then close the response.
+
+### IN-07: A rating at or below zero, or one that rounds to 0 A, is shown as a normal weather-based number
+
+**File:** `frontend/dlrcore/states.py:249-258`, `frontend/dlrcore/formatting.py:58-63`
+**Issue:** I probed `rating_amps: -5` with a normal of 1800: the result is `below_normal`, headline "100% below normal", amps line "-5 A per wire". `rating_amps: 1e-300` and `static_rating_amps: 1e-300` give "0 A per wire" (plan 01-10's summary records the second case as known). `_normal_rating` already requires a positive normal, but the rating itself is not checked. The magnitude bound removed the crashes but these values still reach the screen as a current rating. They are unlikely given the upstream G4 range check.
+**Fix:** Treat `rating <= 0` like an unplaceable rating (return `_late_state`), and in `amps_display` return None when the rounded value is 0 (or add a minimum believable magnitude) so a "0 A" line is never drawn.
+
+### IN-08: `validPayload` checks structure but not the fields that carry the wording
+
+**File:** `frontend/dlrcore/static/dlrcore/live.js:425-451`
+**Issue:** The check requires `key`, `state`, `label`, `late_in_s` and `late.state`, but not `headline`, `role`, `announce`, `late.label`, `late.headline` or `late.announce`. An answer missing `late.label` passes, and `showLate` then writes `undefined` into the label (an empty label under `data-state="data_late"`) and builds the announcement as `"undefined, ..."`. The server always sends them, so this only matters for a future schema change or a proxy that rewrites the body.
+**Fix:** Require `typeof === 'string'` for `label`, `headline`, `announce` and for `late.label`, `late.headline`, `late.announce` in `validPayload`, so a bad answer is a failed refresh.
 
 ---
 
-_Reviewed: 2026-11-27_
+_Reviewed: 2026-11-28_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
