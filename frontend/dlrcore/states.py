@@ -179,6 +179,20 @@ def _late_state(key, name, row, age_s):
     )
 
 
+def _current_until(valid_time):
+    """When the rating stops being current: the valid time plus 90 min, else None.
+
+    None for no valid time and for one so close to the end of the datetime range that the sum
+    overflows. valid_time decides this one value only, never the state (D-04).
+    """
+    if not valid_time:
+        return None
+    try:
+        return valid_time + timedelta(seconds=LATE_AFTER_S)
+    except OverflowError:
+        return None
+
+
 def _unavailable_state(key, name):
     """Data unavailable: the database was never reached, or the normal rating is unknown."""
     variant = _unavailable_variant()
@@ -242,6 +256,9 @@ def decide_state(key, row, elapsed_s, *, never_had_data=False):
         reasons = _reasons(row)
     elif status == "ok" and rating is not None and normal is not None:
         percent = whole_percent(rating, normal)
+        if percent is None:
+            # The table cannot place a rating whose change from normal cannot be shown.
+            return _late_state(key, name, row, age_s)
         headline = headline_for_percent(percent)
         amps_line = f"{amps_display(rating)} per wire{_SEPARATOR}normal {amps_display(normal)}"
         if percent <= -1:
@@ -254,8 +271,7 @@ def decide_state(key, row, elapsed_s, *, never_had_data=False):
     else:
         return _late_state(key, name, row, age_s)
 
-    valid_time = parse_timestamp(row.get("valid_time"))
-    current_until = valid_time + timedelta(seconds=LATE_AFTER_S) if valid_time else None
+    current_until = _current_until(parse_timestamp(row.get("valid_time")))
 
     return CityState(
         key=key,

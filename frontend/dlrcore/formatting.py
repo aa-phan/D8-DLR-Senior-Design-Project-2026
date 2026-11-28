@@ -48,12 +48,11 @@ def _to_decimal(value):
 
 
 def _whole(value):
-    """A finite number rounded down to a whole number, never below zero; else None."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    """A believable number rounded down to a whole number, never below zero; else None."""
+    usable = _usable(value)
+    if usable is None:
         return None
-    if not math.isfinite(value):
-        return None
-    return max(0, math.floor(value))
+    return max(0, math.floor(usable))
 
 
 def amps_display(value):
@@ -65,9 +64,22 @@ def amps_display(value):
 
 
 def whole_percent(rating, normal):
-    """Whole percent of ``rating`` above (positive) or below (negative) ``normal``."""
-    change = (Decimal(str(rating)) / Decimal(str(normal)) - 1) * 100
-    return int(change.quantize(_ONE, rounding=ROUND_HALF_UP))
+    """Whole percent of ``rating`` above (positive) or below (negative) ``normal``.
+
+    None when either value is unusable (not a believable number), when ``normal`` is zero, or
+    when the result is absurd (a magnitude at or beyond MAGNITUDE_LIMIT). It never raises.
+    """
+    rating_number = _to_decimal(rating)
+    normal_number = _to_decimal(normal)
+    if rating_number is None or normal_number is None or normal_number == 0:
+        return None
+    try:
+        change = (rating_number / normal_number - 1) * 100
+        if not -MAGNITUDE_LIMIT < change < MAGNITUDE_LIMIT:
+            return None
+        return int(change.quantize(_ONE, rounding=ROUND_HALF_UP))
+    except ArithmeticError:  # decimal.InvalidOperation is one
+        return None
 
 
 def headline_for_percent(percent):
@@ -106,13 +118,25 @@ def _clock(local):
 
 
 def central_time_display(dt):
-    """Central Time, 12-hour, e.g. "2:00 PM CST" (a naive datetime is taken as UTC)."""
-    return _clock(_central(dt))
+    """Central Time, 12-hour, e.g. "2:00 PM CST" (a naive datetime is taken as UTC).
+
+    None when the time cannot be shown in Central Time (either end of the datetime range).
+    """
+    try:
+        return _clock(_central(dt))
+    except OverflowError:
+        return None
 
 
 def central_datetime_display(dt):
-    """Central Time with the date, e.g. "Nov 27, 3:00 PM CST" (no zero before the day)."""
-    local = _central(dt)
+    """Central Time with the date, e.g. "Nov 27, 3:00 PM CST" (no zero before the day).
+
+    None when the time cannot be shown in Central Time (either end of the datetime range).
+    """
+    try:
+        local = _central(dt)
+    except OverflowError:
+        return None
     return f"{_MONTHS[local.month - 1]} {local.day}, {_clock(local)}"
 
 
