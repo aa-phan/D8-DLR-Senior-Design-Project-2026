@@ -12,7 +12,8 @@ Order (the first match wins):
 3. status "ok" and the rounded percentage is -1 or lower    -> Below normal
 4. status "ok" otherwise                                    -> Weather-based rating
 
-A late or unplaceable state never carries a weather-based value (STA-02, SW-NF1).
+A late or unplaceable state never carries a weather-based value (STA-02, SW-NF1). A number at
+or beyond MAGNITUDE_LIMIT (either sign) counts as missing.
 """
 
 import math
@@ -20,6 +21,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from .formatting import (
+    MAGNITUDE_LIMIT,
     amps_display,
     headline_for_percent,
     parse_timestamp,
@@ -89,10 +91,14 @@ class CityState:
 
 
 def _number(value):
-    """A finite number or None; bool and non-numbers do not count."""
+    """A believable number or None.
+
+    bool, non-numbers, NaN, infinity and a magnitude at or beyond MAGNITUDE_LIMIT do not count.
+    The range comparison is exact for a huge int, where ``math.isfinite`` would raise.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value if math.isfinite(value) else None
+    return value if -MAGNITUDE_LIMIT < value < MAGNITUDE_LIMIT else None
 
 
 def _normal_rating(row):

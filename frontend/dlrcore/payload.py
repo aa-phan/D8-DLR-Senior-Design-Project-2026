@@ -6,12 +6,15 @@ strings and seconds only: never a raw amps number and never the key. Every sente
 screen shows arrives here, so the browser script composes no state wording (DATA-07).
 """
 
+import logging
 from datetime import datetime, timezone
 
 from django.conf import settings
 
 from .formatting import age_phrase, age_words, central_time_display
 from .states import CITIES, decide_state
+
+logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 
@@ -48,12 +51,29 @@ def _late_announce(state):
 
 
 def _city_entry(key, name, result):
-    state = decide_state(
-        key,
-        result.rows_by_city.get(key),
-        result.elapsed_s,
-        never_had_data=result.never_had_data,
-    )
+    """One city's entry. A failure while building it stays with this city (SW-NF1).
+
+    The fallback is the state for a city with no row. The warning carries the exception type
+    and the city key only, never a row value.
+    """
+    try:
+        state = decide_state(
+            key,
+            result.rows_by_city.get(key),
+            result.elapsed_s,
+            never_had_data=result.never_had_data,
+        )
+        return _entry(state)
+    except Exception as error:  # one city's row must never take the other cities down
+        logger.warning("dlrcore: unexpected %s deciding %s", type(error).__name__, key)
+        fallback = decide_state(
+            key, None, result.elapsed_s, never_had_data=result.never_had_data
+        )
+        return _entry(fallback)
+
+
+def _entry(state):
+    """One city's schema 1 entry from its decided state."""
     late = state.late
     until = state.current_until_utc
     return {

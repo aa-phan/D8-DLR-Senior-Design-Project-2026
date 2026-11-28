@@ -17,15 +17,34 @@ from zoneinfo import ZoneInfo
 CENTRAL = ZoneInfo("America/Chicago")
 
 _ONE = Decimal("1")
+
+# A number at or beyond this size, either sign, is not a believable rating, age or lead time
+# and counts as missing; below it Decimal quantize (28 digits) and float arithmetic cannot overflow.
+MAGNITUDE_LIMIT = 10**9
+
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
-def _to_decimal(value):
-    """A finite Decimal for an int, float or Decimal, else None (bool is not a number)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+def _usable(value):
+    """The value when it is a non-bool int or float strictly inside the magnitude limit, else None.
+
+    The range comparison comes before any ``math.isfinite`` call or float conversion: a chained
+    comparison is exact for a huge int (``math.isfinite(10**400)`` raises OverflowError) and is
+    false for NaN and both infinities, so one comparison covers all of them.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    number = Decimal(str(value))
-    return number if number.is_finite() else None
+    return value if -MAGNITUDE_LIMIT < value < MAGNITUDE_LIMIT else None
+
+
+def _to_decimal(value):
+    """A finite, believable Decimal for an int, float or Decimal, else None (bool is not a number)."""
+    if isinstance(value, Decimal):
+        if not value.is_finite() or not -MAGNITUDE_LIMIT < value < MAGNITUDE_LIMIT:
+            return None
+        return value
+    usable = _usable(value)
+    return None if usable is None else Decimal(str(usable))
 
 
 def _whole(value):
