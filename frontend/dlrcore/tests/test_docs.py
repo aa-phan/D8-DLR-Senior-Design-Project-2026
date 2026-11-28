@@ -109,8 +109,41 @@ class RequirementsDocumentTests(SimpleTestCase):
             bullet,
         )
 
-    def test_ui_13_loading_needs_no_database_answer_and_about_five_seconds(self):
+    def test_ui_13_loading_names_the_page_database_wait(self):
         bullet = collapse(requirement_bullet(self.text, "UI-13"))
         self.assertIn("never had a database answer", bullet)
-        self.assertIn("about 5 seconds", bullet)
+        self.assertIn(f"{settings.SUPABASE_DEADLINE_S:g}-second database wait", bullet)
         self.assertIn('every card shows "Loading" and no digits', bullet)
+
+
+INTERFACE_PATH = WORKSTREAM / "docs" / "FOUNDATION-INTERFACE.md"
+README_PATH = Path(settings.BASE_DIR) / "README.md"
+
+
+class TimeoutDocumentTests(SimpleTestCase):
+    """UI-18: every document that states the database wait gives the figure settings.py holds."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.requirements = DOCUMENT_PATH.read_text(encoding="utf-8")
+        cls.interface = INTERFACE_PATH.read_text(encoding="utf-8")
+        cls.readme = README_PATH.read_text(encoding="utf-8")
+
+    def test_the_readme_states_the_total_wait_tied_to_the_setting(self):
+        wait = f"{settings.SUPABASE_DEADLINE_S:g} seconds"
+        self.assertIn("SUPABASE_DEADLINE_S", self.readme)
+        self.assertIn(wait, self.readme)
+        # The old limitation, written here only so a test can notice it coming back.
+        self.assertNotIn(
+            "A very slow trickle of data can take longer than 5 seconds in total.", self.readme
+        )
+
+    def test_the_interface_document_states_the_total_deadline_tied_to_the_setting(self):
+        self.assertIn("SUPABASE_DEADLINE_S", self.interface)
+        self.assertIn(f"{settings.SUPABASE_DEADLINE_S:g}-second total deadline", self.interface)
+
+    def test_ui_18_keeps_its_own_thresholds(self):
+        bullet = collapse(requirement_bullet(self.requirements, "UI-18"))
+        self.assertIn("within 5 seconds", bullet)
+        self.assertIn("within 10 seconds", bullet)

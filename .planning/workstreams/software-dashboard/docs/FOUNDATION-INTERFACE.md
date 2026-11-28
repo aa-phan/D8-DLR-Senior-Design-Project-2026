@@ -192,13 +192,13 @@ entry = next(e for e in payload["cities"] if e["key"] == "AUSTIN")
 
 ### dlrcore.supabase
 
-`dlrcore.supabase.fetch(table, params)` is the only database client. It sends `GET <SUPABASE_URL>/rest/v1/<table>` with the publishable key in the `apikey` header and an `Accept` header, nothing else, and returns the decoded list of row dicts. Only this module imports `requests` (a hygiene test enforces it). Tests replace it with `mock.patch("dlrcore.supabase.fetch")`; the data layer calls it as `supabase.fetch(...)`, so that patch reaches every read.
+`dlrcore.supabase.fetch(table, params)` is the only database client. It sends `GET <SUPABASE_URL>/rest/v1/<table>` with the publishable key in the `apikey` header and an `Accept` header, nothing else, and returns the decoded list of row dicts. Only this module imports `requests` (a hygiene test enforces it). Each call waits at most `SUPABASE_DEADLINE_S` in total: the request runs in a short-lived background thread that is abandoned at the deadline, so a database that trickles data or a stalled name lookup cannot hold a page past it (UI-18). Tests replace it with `mock.patch("dlrcore.supabase.fetch")`; the data layer calls it as `supabase.fetch(...)`, so that patch reaches every read.
 
 `UpstreamError` is raised for any failure. Its `kind` is one of five strings, and its message is the kind only, never a URL, a header or the key:
 
 | `kind` | Meaning |
 |---|---|
-| `timeout` | The connect wait (3.05 s) or the read wait (5.0 s) ran out. |
+| `timeout` | The 3.5-second total deadline (`SUPABASE_DEADLINE_S`) passed, or the connect wait (3.05 s) or a read wait (3.0 s) ran out. |
 | `connection` | The request could not be made or the connection broke. |
 | `http` | The database answered with an error status. |
 | `decode` | The body was not JSON. |
@@ -226,7 +226,7 @@ entry = next(e for e in payload["cities"] if e["key"] == "AUSTIN")
 
 `timed_out` decides the first render of a page. A page renders its Loading shell (no payload, `aria-busy`, placeholders; the script then asks for values at once) only when `never_had_data and timed_out`. Any other `never_had_data` is the Data unavailable state with the "never" banner.
 
-Cache rules (DATA-02, DATA-05), all in `dlrcore/datalayer.py` and the settings `DLR_CACHE_TTL_S` (120), `DLR_BACKOFF_S` (60) and `SUPABASE_TIMEOUT`:
+Cache rules (DATA-02, DATA-05), all in `dlrcore/datalayer.py` and the settings `DLR_CACHE_TTL_S` (120), `DLR_BACKOFF_S` (60), `SUPABASE_TIMEOUT` and `SUPABASE_DEADLINE_S` (3.5):
 
 - One request per endpoint reads all four cities. Every viewer shares the answer.
 - An answer is reused while it is younger than 2 minutes.

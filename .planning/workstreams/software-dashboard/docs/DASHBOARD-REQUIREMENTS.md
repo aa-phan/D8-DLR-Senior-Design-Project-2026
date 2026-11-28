@@ -359,7 +359,7 @@ The detail view is for one city. It opens with the same state, headline and fres
 
 ### 6.8 Loading, error and empty states
 
-- **UI-13** The Loading state appears only when Django has never had a database answer and the first one does not arrive within about 5 seconds. The page then shows its layout with a "Loading" label and no numbers, and the script asks again at once.
+- **UI-13** The Loading state appears only when Django has never had a database answer and the first one does not arrive within the page's 3.5-second database wait, so the page itself answers within the 5 seconds of UI-18. The page then shows its layout with a "Loading" label and no numbers, and the script asks again at once.
   *Done when:* with the first database request held open past that budget, every card shows "Loading" and no digits.
 - **UI-14** Two red banners cover a failed refresh, and a third covers a database that has never answered. "Can't reach the rating database since 2:05 PM CST. Ratings below are from the last successful update." shows when Django cannot reach the database. "Can't reach the dashboard server since 2:05 PM CST. Ratings below are from the last successful update." shows when the browser cannot reach Django. When Django has never had an answer, the banner reads "Can't reach the rating database. No ratings have been received yet." The cards keep their last values and keep ageing, so they turn to **Data late** on time (FRESH-02).
   *Done when:* blocking the database's address shows the database banner within one refresh interval, blocking Django's address shows the server banner within one refresh interval, and the cards stay visible.
