@@ -28,23 +28,42 @@ note: Owner chose fix. applyPayload and showUnavailable contain each card, paylo
 
 ### 3. Layout backstops E1, E6, E7 (UI-SPEC)
 expected: Banner moves nothing at 1024 and wider; Forecast table scrolls inside its wrapper with vertical page scroll only; a third reason line extends the panel downward only
-result: [pending]
+result: pass
+note: Measured by LayoutBackstopTests (test_live_browser.py), now permanent. E1 at 1366 and 1024: card and banner-slot boxes identical before and after the database banner. E6 at 390x844: no sideways page scroll, wrapper overflow-x auto. E7: 1 vs 3 reasons, card x/y/width and label box unchanged, height grows. Screenshots in 01-UAT-screenshots/. Side note: at 390 the table caption is cut at the wrapper edge and needs a sideways scroll to read.
 
 ### 4. DATA-06 and DATA-07 code review (no cross-city combination, no rating arithmetic beyond whole percent and amps display)
 expected: None found
-result: [pending]
+result: pass
+note: Read states.py, payload.py, formatting.py, homepage/views.py and live.js. Only rating arithmetic is whole_percent(rating, normal); forecast amps are formatted only; all other math is on seconds and minutes; the one cross-city access selects a single entry by key.
 
 ### 5. FOUNDATION-INTERFACE.md sufficiency for a dashboard-detail reader
 expected: Nothing is missing
-result: [pending]
+result: issue
+reported: "A fresh reader given only the document raised 11 questions and found 3 contradictions"
+severity: major
 
 ## Summary
 
 total: 5
-passed: 2
-issues: 0
-pending: 3
+passed: 4
+issues: 1
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
+
+- truth: "Someone from the dashboard-detail workstream can build one call against FOUNDATION-INTERFACE.md without asking questions"
+  status: failed
+  reason: "Cold read 2026-11-28 by an agent given only the document: 11 questions, 3 contradictions."
+  severity: major
+  test: 5
+  artifacts: [.planning/workstreams/software-dashboard/docs/FOUNDATION-INTERFACE.md]
+  missing:
+    - "Loading shell wiring (step 3 of Opting a page in): say that build_payload is always called and, for a Loading shell, its result is passed as unavailable_payload, not payload; generated_display and city come from it. Code: homepage/views.py _city_page. Questions 1-4."
+    - "Show the _city_page worked example, or state URL, unknown-city and template conventions for a new app (questions 5, 6)."
+    - "State whether build_payload, banner_for and build_unavailable_payload can raise (question 8)."
+    - "State what a single-flight waiter gets for timed_out and its worst-case wait (question 7)."
+    - "Resolve test ownership: Page-wide guards say a new page edits test_wording.py and test_no_cross_city.py, while Files dlrcore owns says detail does not edit dlrcore (question 9, contradiction 2)."
+    - "Fix the age_text null rule versus data_unavailable for a row with no usable normal rating (contradiction 3)."
+    - "Say where data-api-url comes from and whether page views use require_GET (questions 10, 11)."
