@@ -6,6 +6,7 @@ each due timer at most once, so the tests jump, wait for the page to settle and 
 """
 
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -20,7 +21,7 @@ from dlrcore.payload import build_payload
 from dlrcore.supabase import UpstreamError
 
 from .browser import PlaywrightTestCase
-from .fixtures import CITY_KEYS, ROW_FALLBACK_G4, row
+from .fixtures import CITY_KEYS, ROW_FALLBACK_G4, day_ahead_row, row
 
 START = datetime(2026, 11, 26, 20, 0, tzinfo=timezone.utc)
 AUSTIN = "AUSTIN"
@@ -933,3 +934,79 @@ class SleepChoiceTests(LiveTestCase):
         self.jump(page, "02:00")
         self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "server")
         self.assertEqual(self.label(page), "Weather-based rating")
+
+
+def box(page, selector):
+    return page.locator(selector).first.bounding_box()
+
+
+@tag("browser")
+class LayoutBackstopTests(LiveTestCase):
+    """UI-SPEC backstops E1, E6 and E7, measured instead of judged by eye. Set
+    DLR_SCREENSHOT_DIR to also save a screenshot of each case."""
+
+    PANEL = "[data-city='AUSTIN']"
+
+    def shot(self, page, name):
+        folder = os.environ.get("DLR_SCREENSHOT_DIR")
+        if folder:
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(Path(folder) / f"{name}.png"), full_page=True)
+
+    def test_e1_the_database_banner_moves_nothing_at_1024_and_wider(self):
+        for width in (1366, 1024):
+            with self.subTest(width=width):
+                cache.clear()
+                self.stub_fetch([row()])
+                page = self.load(width=width, height=768)
+                before = (box(page, self.PANEL), box(page, "[data-slot='banner']"))
+                self.ttl_zero()
+                self.fetch.side_effect = UpstreamError("connection")
+                self.poll(page)
+                expect(self.banners(page)).to_have_count(1)
+                self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
+                after = (box(page, self.PANEL), box(page, "[data-slot='banner']"))
+                self.assertEqual(before, after)
+                banner = self.banners(page).first.bounding_box()
+                self.assertLessEqual(banner["height"], after[1]["height"])
+                self.shot(page, f"e1-database-banner-{width}")
+
+    def test_e6_the_forecast_table_scrolls_inside_its_wrapper_at_390(self):
+        rows = [
+            day_ahead_row("AUSTIN", f"2026-11-27T2{h}:00:00+00:00", lead_minutes=60 * (h + 1))
+            for h in range(4)
+        ]
+        self.stub_fetch(rows)
+        page = self.new_page(width=390, height=844)
+        page.goto(f"{self.live_server_url}/forecast/?category=Austin")
+        expect(page.locator(".data-table tbody tr")).to_have_count(4)
+        widths = page.evaluate(
+            """() => ({
+              page: document.documentElement.scrollWidth,
+              viewport: document.documentElement.clientWidth,
+              wrap: document.querySelector('.table-wrap').clientWidth,
+              overflow: getComputedStyle(document.querySelector('.table-wrap')).overflowX,
+            })"""
+        )
+        self.assertLessEqual(widths["page"], widths["viewport"])  # no sideways page scroll
+        self.assertLessEqual(widths["wrap"], widths["viewport"])
+        self.assertEqual(widths["overflow"], "auto")
+        self.shot(page, "e6-forecast-390x844")
+
+    def reason_layout(self, gates):
+        cache.clear()
+        self.stub_fetch([row(status="fallback", fallback_gates=gates, rating_amps=1825)])
+        page = self.load()
+        reasons = page.locator(f"{self.PANEL} [data-slot='reason']:visible")
+        return page, reasons.count(), box(page, self.PANEL), box(page, f"{self.PANEL} [data-slot='label']")
+
+    def test_e7_a_third_reason_line_extends_the_panel_downward_only(self):
+        _, one, panel_1, label_1 = self.reason_layout(["G4"])
+        page, three, panel_3, label_3 = self.reason_layout(["G1", "G4", "G9"])
+        self.assertEqual(one, 1)
+        self.assertEqual(three, 3)
+        for key in ("x", "y", "width"):
+            self.assertEqual(panel_1[key], panel_3[key], key)
+        self.assertEqual(label_1, label_3)
+        self.assertGreater(panel_3["height"], panel_1["height"])
+        self.shot(page, "e7-three-reasons-1366")
