@@ -67,6 +67,18 @@ class LiveScriptSourceTests(SimpleTestCase):
     def test_the_script_is_small(self):
         self.assertLess(len(SCRIPT.read_bytes()), MAX_BYTES)
 
+    def test_ui_18_the_refresh_abort_is_at_most_10_s(self):
+        # UI-18: a refresh shows its values or an explicit state within 10 seconds.
+        match = re.search(r"\bABORT_MS\s*=\s*(\d+)\s*;", self.source)
+        self.assertIsNotNone(match, "live.js must define ABORT_MS as a number of milliseconds")
+        self.assertLessEqual(int(match.group(1)), 10000)
+
+    def test_the_tick_timer_reschedules_in_a_finally_block(self):
+        # FRESH-02, WR-02: a tick that throws must not end the ticker.
+        match = re.search(r"function scheduleTick\(\) \{(.*?)\n  \}\n", self.source, re.S)
+        self.assertIsNotNone(match, "scheduleTick not found")
+        self.assertRegex(match.group(1), r"finally\s*\{\s*scheduleTick\(\)")
+
     def test_banner_copy_is_cloned_from_server_templates(self):
         # The script holds template ids, never the banner sentences themselves.
         self.assertIn("dlr-banner-server", self.source)

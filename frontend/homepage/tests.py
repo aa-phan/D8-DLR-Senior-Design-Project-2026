@@ -11,7 +11,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from dlrcore.datalayer import get_latest_ratings
-from dlrcore.payload import build_payload
+from dlrcore.payload import build_payload, build_unavailable_payload
 from dlrcore.supabase import UpstreamError
 from dlrcore.tests.fixtures import (
     ROW_AGE_NULL,
@@ -617,6 +617,40 @@ class LiveHooksTests(PageTestCase):
         self.assertTrue(
             all(bar.has("hidden") and bar.get("aria-hidden") == "true" for bar in placeholders)
         )
+
+
+class UnavailablePayloadTests(PageTestCase):
+    """Every live page carries the server's own Data unavailable entries (WR-02, WR-04), so a
+    card the script cannot fill still shows the server's words."""
+
+    def test_a_healthy_page_embeds_the_unavailable_payload(self):
+        _, root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        script = root.one("script", id="dlr-unavailable-payload")
+        self.assertEqual(script.get("type"), "application/json")
+        embedded = json.loads(script.raw_text())
+        self.assertEqual(len(embedded["cities"]), 4)
+        self.assertEqual({entry["state"] for entry in embedded["cities"]}, {"data_unavailable"})
+        self.assertEqual(embedded["cities"], build_unavailable_payload()["cities"])
+        # D-01: the schema 1 payload gains no key.
+        self.assertEqual(
+            set(embedded),
+            {"schema", "refresh_after_s", "generated_display", "database", "cities"},
+        )
+
+    def test_the_loading_page_embeds_it_and_still_shows_only_loading(self):
+        _, root, _ = self.render_error("/?category=Austin", "timeout")
+        text = panel_of(root).text()
+        self.assertEqual(text, "Austin Loading")
+        self.assertFalse(any(ch.isdigit() for ch in text))
+        self.assertEqual(root.find_all(id="dlr-initial-payload"), [])
+        script = root.one("script", id="dlr-unavailable-payload")
+        self.assertEqual(script.get("type"), "application/json")
+        cities = json.loads(script.raw_text())["cities"]
+        self.assertEqual({entry["state"] for entry in cities}, {"data_unavailable"})
+
+    def test_the_forecast_page_embeds_none(self):
+        _, root, _ = self.render("/forecast/?category=Austin", [])
+        self.assertEqual(root.find_all(id="dlr-unavailable-payload"), [])
 
 
 # ---------------------------------------------------------------------------

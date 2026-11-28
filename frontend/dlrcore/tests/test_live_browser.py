@@ -585,6 +585,54 @@ class TickerRobustnessTests(LiveTestCase):
 
 
 @tag("browser")
+class UI18RefreshTimeTests(LiveTestCase):
+    """UI-18 refresh half, DASHBOARD-REQUIREMENTS.md ch. 6.8: a refresh shows its values or an
+    explicit state within 10 seconds."""
+
+    def test_ui_18_a_refresh_with_no_answer_shows_the_server_banner_by_10_s(self):
+        self.stub_fetch([row()])
+        page = self.load()
+        label, headline = self.label(page), self.panel_text(page, AUSTIN, "headline")
+        initial = self.generated_display(page)
+        held = []
+        page.route(API, lambda route: held.append(route))  # never answered
+        self.jump(page, "02:00")  # the scheduled refresh starts and gets no answer
+        self.assertEqual(self.api_count(page), 1)
+        self.jump(page, "00:09")
+        self.assertEqual(self.banners(page).count(), 0)
+        self.assertEqual(self.label(page), label)
+        self.assertEqual(self.panel_text(page, AUSTIN, "headline"), headline)
+        self.assertEqual(self.generated_display(page), initial)
+        self.jump(page, "00:01")
+        # No auto-waiting expect here: the banner must be there 250 ms after the 10 s mark.
+        self.assertEqual(self.banners(page).count(), 1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "server")
+        self.assertEqual(self.banner_text(page), SERVER_BANNER.format(time=initial))
+        page.unroute_all(behavior="ignoreErrors")
+
+    def test_ui_18_a_loading_page_whose_first_fetch_gets_no_answer_shows_data_unavailable_by_10_s(
+        self,
+    ):
+        self.stub_fetch(error=UpstreamError("timeout"))
+        page = self.new_page()
+        page.clock.install(time=START)
+        held = []
+        page.route(API, lambda route: held.append(route))  # never answered
+        page.goto(f"{self.live_server_url}/?category=Austin")
+        self.assertEqual(self.label(page), "Loading")
+        self.jump(page, "00:09")
+        self.assertEqual(self.label(page), "Loading")
+        self.assertEqual(self.banners(page).count(), 0)
+        self.jump(page, "00:01")
+        # No auto-waiting expect here: the state must be there 250 ms after the 10 s mark.
+        self.assertEqual(self.label(page), "Data unavailable")
+        self.assertEqual(self.banners(page).count(), 1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "never")
+        self.assertEqual(self.banner_text(page), NEVER_BANNER)
+        page.unroute_all(behavior="ignoreErrors")
+
+
+@tag("browser")
 class PayloadCheckTests(LiveTestCase):
     """WR-02: the initial payload and every answer pass one check."""
 
