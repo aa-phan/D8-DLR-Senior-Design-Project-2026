@@ -608,6 +608,20 @@ THROW_ONCE_IN_AUSTIN = """() => {
     return original.apply(this, arguments);
   };
 }"""
+# The AUSTIN card's next two label lookups throw (the apply and its late fallback).
+THROW_TWICE_IN_AUSTIN = """() => {
+  const el = document.querySelector("[data-city='AUSTIN']");
+  const original = Element.prototype.querySelector;
+  let left = 2;
+  el.querySelector = function (selector) {
+    if (selector.indexOf('label') !== -1 && left > 0) {
+      left -= 1;
+      if (left === 0) { delete el.querySelector; }
+      throw new Error('this card fails twice');
+    }
+    return original.apply(this, arguments);
+  };
+}"""
 # The next lookup of the server banner template throws once.
 THROW_ONCE_ON_SERVER_BANNER = """() => {
   const original = document.getElementById;
@@ -642,6 +656,19 @@ class ApplyRobustnessTests(LiveTestCase):
         self.assertEqual(self.label(page, "MIDLAND"), "Weather-based rating")
         expect(self.banners(page)).to_have_count(0)
         # The card that failed shows no current-looking text it could not refresh.
+        self.assertEqual(self.label(page), "Data late")
+
+    def test_a_card_that_fails_twice_while_applying_still_turns_late(self):
+        """WR-06: a card whose apply and late fallback both throw is never left looking
+        current; it turns late on the next tick."""
+        self.stub_fetch([row()])
+        page = self.load()
+        self.assertEqual(self.label(page), "Weather-based rating")
+        crafted = self.api_json()
+        page.route(API, lambda route: self.fulfill_json(route, crafted))
+        page.evaluate(THROW_TWICE_IN_AUSTIN)
+        self.poll(page)
+        self.jump(page, "00:15")  # the next tick
         self.assertEqual(self.label(page), "Data late")
 
     def test_a_failure_handler_that_throws_does_not_end_refreshing(self):
