@@ -50,7 +50,15 @@ if _missing:
     )
 
 # Database client and cache budget (seconds). A tuple timeout is (connect, read).
-SUPABASE_TIMEOUT = (3.05, 5.0)
+# SUPABASE_DEADLINE_S is the total wall-clock limit on one database read as a page sees it.
+# UI-18 asks a page to answer within 5 s and 3.5 s leaves 1.5 s for rendering and the
+# network. The per-receive read timeout alone cannot bound a server that trickles bytes, and
+# the connect timeout does not cover the name lookup, so only a deadline on the whole call
+# bounds the page. Each SUPABASE_TIMEOUT wait stays at or under the deadline, so a silent
+# server ends the request by itself (connect 3.05 s keeps the margin over the 3 s TCP
+# retransmission that requests recommends).
+SUPABASE_TIMEOUT = (3.05, 3.0)
+SUPABASE_DEADLINE_S = 3.5
 DLR_CACHE_TTL_S = 120
 DLR_BACKOFF_S = 60
 DLR_REFRESH_S = 120
