@@ -36,7 +36,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 
 ## Phases
 
-- [ ] **Phase 1: Foundation and fail-safe** - One data layer, the city-state rules, the browser script for live age and Data late, the crashes and contract breaches fixed, and the ISO 9241 traceability list
+- [x] **Phase 1: Foundation and fail-safe** - One data layer, the city-state rules, the browser script for live age and Data late, the crashes and contract breaches fixed, and the ISO 9241 traceability list (completed 2026-11-28)
 - [ ] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds
 - [ ] **Phase 3: Integration and usability review** - The course test plan run end to end, including the ISO 9241 usability review, with results for the Test and Evaluation Report
 
@@ -56,7 +56,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
   6. The History and Forecast crashes are fixed, the debug output is gone, and the settings hold no committed secret.
   7. The ISO 9241 traceability list exists and maps each principle the team applies to the requirement IDs that carry it, and the requirements document's ch. 7 states the server-plus-script design (OD-2) in place of browser polling.
 
-**Plans:** 12/12 plans executed
+**Plans:** 12/12 plans complete
 
 Plans:
 **Wave 1**
@@ -116,6 +116,6 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation and fail-safe | 12/12 | In Progress | - |
+| 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
 | 2. Overview page | 0/TBD | Not started | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |

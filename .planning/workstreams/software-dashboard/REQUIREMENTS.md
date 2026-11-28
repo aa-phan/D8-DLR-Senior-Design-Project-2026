@@ -37,7 +37,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **STA-01**: Each state is shown in words and an icon, not colour alone.
 - [x] **STA-02**: Data late (no row, or older than 90 minutes) shows the normal rating, never the
   old dynamic value.
-- [ ] **STA-03**: Normal rating in use shows the plain reason (rules for several, unknown or
+- [x] **STA-03**: Normal rating in use shows the plain reason (rules for several, unknown or
   missing codes) and is not styled as an error.
 - [ ] **STA-04**: Below normal (rounded percentage -1% or lower) is visibly distinct from
   Weather-based rating and uses the caution style.
@@ -67,7 +67,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **UI-01**: Desk monitor first; fits 1366 by 768 without scrolling; stacks cleanly when narrow.
 - [ ] **UI-02**: Card hierarchy: state and headline, then amps, then freshness, then label.
 - [ ] **UI-03**: Passes the five-second test with non-technical testers.
-- [ ] **UI-04**: Updates in place; no layout shift, reordering or counting animation.
+- [x] **UI-04**: Updates in place; no layout shift, reordering or counting animation.
 - [ ] **UI-05**: Four status roles (blue for weather-based, grey, amber, red for unreachable only);
   WCAG AA contrast.
 - [ ] **UI-06**: Number and unit formatting.
@@ -79,7 +79,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [ ] **UI-12**: No sound, pop-ups or acknowledgement in v1.
 - [x] **UI-13**: Loading state with no numbers.
 - [x] **UI-14**: Database-unreachable banner; cards keep ageing.
-- [ ] **UI-15**: A city with no row shows Data late with "No rating received yet".
+- [x] **UI-15**: A city with no row shows Data late with "No rating received yet".
 - [ ] **UI-16**: WCAG 2.1 AA, keyboard use and screen-reader state announcements.
 - [ ] **UI-17**: The usability review records each tester's satisfaction rating and an operator
   response time against a bar set before the test.
@@ -90,16 +90,16 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 
 ### Data access (ch. 7)
 
-- [ ] **DATA-01**: Publishable key only, in the `apikey` header.
-- [ ] **DATA-02**: Overview reads selected `latest_rating` columns every 2 minutes.
+- [x] **DATA-01**: Publishable key only, in the `apikey` header.
+- [x] **DATA-02**: Overview reads selected `latest_rating` columns every 2 minutes.
 - [ ] **DATA-03**: Detail view reads the city's `city_rating` window every 10 minutes and when a
   newer hour arrives.
 - [ ] **DATA-04**: Detail view reads `day_ahead_upcoming` and `day_ahead_status`.
-- [ ] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
-- [ ] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
+- [x] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
+- [x] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
   allowed.
 - [x] **DATA-07**: No rating calculation beyond the named display arithmetic.
-- [ ] **DATA-08**: Ignores unknown columns.
+- [x] **DATA-08**: Ignores unknown columns.
 
 ## Deferred
 
