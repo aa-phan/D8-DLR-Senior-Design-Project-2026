@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-11-PLAN.md
-last_updated: "2026-11-28T06:40:26.862Z"
+stopped_at: Completed 01-12-PLAN.md
+last_updated: "2026-11-28T06:53:16.688Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 01 execution started
-state_head: ef0d07362cb7d4d020b5f2d4c623ef27a9c77d35
+state_head: e38cf83bef442fa04836f6cf3ed232da3ef2fa1c
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 12
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 11 of 12 complete (next: 01-12)
+Plan: 12 of 12 complete (next: 01-12)
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -86,6 +86,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: 01-10: failures are contained where they happen: payload._city_entry falls back to decide_state(key, None, ...) for one city and _outlook_rows drops one forecast row; each logs one warning with the exception type and city key only, never a row value — SW-NF1: one bad row must not change another city's status, state or display strings; T-01-27 forbids row values in logs
 - [Phase 01]: Total 3.5 s deadline (SUPABASE_DEADLINE_S) via a daemon worker joined with a timeout in supabase.fetch, not a tighter timeout tuple; SUPABASE_TIMEOUT is (3.05, 3.0) — requests applies its read timeout per receive and its connect timeout skips the name lookup, so only a deadline on the whole call bounds a page to UI-18's 5 s; abandoned workers touch no state and the 60 s back-off limits them to one new request per endpoint per minute
 - [Phase 01]: UI-13 wording now names the page's 3.5-second database wait; UI-18's 5 s page and 10 s refresh thresholds are unchanged — Orchestrator gap decision 2: enforce the threshold in code, do not restate it
+- [Phase 01]: 01-12: a Loading card whose first fetch fails shows the server's Data unavailable entry (dlr-unavailable-payload, embedded on every live page) under the existing never-had-data banner, never the last-successful-update banner — WR-04: the page never showed a rating, so no earlier update can be claimed; no new banner copy keeps UI-14 text unchanged
+- [Phase 01]: 01-12: live.js reschedules its ticker in finally, skips one failing card per pass, and runs the initial payload and every answer through one validPayload check that also requires an entry for every card on the page; a rejected initial payload means an immediate fetch — WR-02, FRESH-02: one exception or malformed payload must never leave a stale card looking current
 
 ### Blockers/Concerns
 
@@ -95,8 +97,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-28T06:40:26.845Z
-**Stopped at:** Completed 01-11-PLAN.md
+**Last session:** 2026-11-28T06:53:16.672Z
+**Stopped at:** Completed 01-12-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -114,3 +116,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P09 | 11 min | 3 tasks | 4 files |
 | Phase 01 P10 | 25 min | 3 tasks | 5 files |
 | Phase 01 P11 | 30 min | 3 tasks | 9 files |
+| Phase 01 P12 | 11 min | 3 tasks | 9 files |
