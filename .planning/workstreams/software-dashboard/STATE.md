@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation and fail-safe
 status: executing
-stopped_at: Completed 01-10-PLAN.md
-last_updated: "2026-11-28T06:30:45.029Z"
+stopped_at: Completed 01-11-PLAN.md
+last_updated: "2026-11-28T06:40:26.862Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 01 execution started
-state_head: 157af02b5d73529a707eb9c0ea13e9afb56070d2
+state_head: ef0d07362cb7d4d020b5f2d4c623ef27a9c77d35
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 12
-  completed_plans: 10
+  completed_plans: 11
   percent: 0
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 01 (Foundation and fail-safe) — EXECUTING
-Plan: 2 of 12
+Plan: 11 of 12 complete (next: 01-12)
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 01 execution started
 pattern map and 9 plans, plan checker passed.
@@ -84,6 +84,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 01]: base.html has no head block; the interface document records the stop-gap (a link element at the top of the content block) and that an additive head block is requested through software-dashboard, instead of editing base.html in a documentation plan — dashboard-detail needs a second stylesheet and the shell does not offer a place for one
 - [Phase 01]: 01-10: MAGNITUDE_LIMIT is 10**9 (either sign); a number at or beyond it counts as missing in the state rules and formatters, so an extreme rating gives Data late with the normal rating and an extreme normal rating gives Data unavailable (ok) or Normal rating in use (fallback) — Gap truth 8 (WR-03): below the limit Decimal quantize at 28 digits and float arithmetic cannot overflow; 999,999,999 A still formats
 - [Phase 01]: 01-10: failures are contained where they happen: payload._city_entry falls back to decide_state(key, None, ...) for one city and _outlook_rows drops one forecast row; each logs one warning with the exception type and city key only, never a row value — SW-NF1: one bad row must not change another city's status, state or display strings; T-01-27 forbids row values in logs
+- [Phase 01]: Total 3.5 s deadline (SUPABASE_DEADLINE_S) via a daemon worker joined with a timeout in supabase.fetch, not a tighter timeout tuple; SUPABASE_TIMEOUT is (3.05, 3.0) — requests applies its read timeout per receive and its connect timeout skips the name lookup, so only a deadline on the whole call bounds a page to UI-18's 5 s; abandoned workers touch no state and the 60 s back-off limits them to one new request per endpoint per minute
+- [Phase 01]: UI-13 wording now names the page's 3.5-second database wait; UI-18's 5 s page and 10 s refresh thresholds are unchanged — Orchestrator gap decision 2: enforce the threshold in code, do not restate it
 
 ### Blockers/Concerns
 
@@ -93,8 +95,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session
 
-**Last session:** 2026-11-28T06:30:45.012Z
-**Stopped at:** Completed 01-10-PLAN.md
+**Last session:** 2026-11-28T06:40:26.845Z
+**Stopped at:** Completed 01-11-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -111,3 +113,4 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P08 | 5min | 3 tasks | 6 files |
 | Phase 01 P09 | 11 min | 3 tasks | 4 files |
 | Phase 01 P10 | 25 min | 3 tasks | 5 files |
+| Phase 01 P11 | 30 min | 3 tasks | 9 files |
