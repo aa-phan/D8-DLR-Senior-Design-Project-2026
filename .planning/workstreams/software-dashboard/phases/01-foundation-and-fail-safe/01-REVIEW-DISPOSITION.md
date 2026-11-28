@@ -55,8 +55,20 @@ findings:
     severity: info
     disposition: open
     title: "`validPayload` checks structure but not the fields that carry the wording"
-open: 7
-total: 13
+  - id: WR-06
+    severity: warning
+    disposition: fixed
+    title: "A card that fails both the normal write and the late fallback is dropped from `payload.cities`, so it is never aged and never turned late"
+  - id: IN-09
+    severity: info
+    disposition: fixed
+    title: "`panel` is function-scoped in `applyPayload`, so the fallback can write one card's late text into the previous card's panel"
+  - id: IN-10
+    severity: info
+    disposition: open
+    title: "`bannerForPayload` and the `lastGenerated` update run outside the per-card containment, so a banner failure reports a successful apply as a failed refresh"
+open: 8
+total: 16
 recorded: 2026-11-28T07:02:00Z
 ---
 
@@ -77,6 +89,9 @@ recorded: 2026-11-28T07:02:00Z
 | IN-06 | info | open | new in re-review 2026-11-28 |
 | IN-07 | info | open | new in re-review 2026-11-28 |
 | IN-08 | info | open | new in re-review 2026-11-28 |
+| WR-06 | warning | fixed | introduced by the WR-05 fix; 698aede (RED), 2135e21; ApplyRobustnessTests |
+| IN-09 | info | fixed | 2135e21 (panel reset per iteration) |
+| IN-10 | info | open | new in incremental re-review 2026-11-28; fails in the safe direction |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
