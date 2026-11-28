@@ -20,7 +20,7 @@ from dlrcore.formatting import (
 from dlrcore.payload import build_payload
 from dlrcore.states import decide_state
 from dlrcore.tests import fixtures as fx
-from homepage.tests import panel_of, parse, slot
+from homepage.tests import outlook_cells, panel_of, parse, slot
 
 BAD_CITY = "MIDLAND"
 
@@ -289,6 +289,123 @@ class DecideStateExtremeTests(SimpleTestCase):
         self.assertEqual(midland_state(age_minutes=-1).code, "weather_based")
         self.assertEqual(midland_state(age_minutes=-1).age_s, 0)
         self.assertEqual(midland_state(rating_amps=1824).headline, "Same as normal")
+
+
+def midland_outlook(valid_time, **overrides):
+    """A MIDLAND day-ahead row valid at ``valid_time``."""
+    return fx.day_ahead_row(BAD_CITY, valid_time, **overrides)
+
+
+ORDINARY_MIDLAND = midland_outlook("2026-11-27T14:00:00+00:00", lead_minutes=120)
+
+
+def forecast_rows(*midland_rows):
+    """One ordinary row each for AUSTIN, CORPUS_CHRISTI and EL_PASO, plus the given MIDLAND rows."""
+    others = [
+        fx.day_ahead_row(key, "2026-11-27T21:00:00+00:00", lead_minutes=390)
+        for key in ("AUSTIN", "CORPUS_CHRISTI", "EL_PASO")
+    ]
+    return [*others, *midland_rows]
+
+
+class ForecastExtremeTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def get(self, display, rows):
+        cache.clear()
+        with mock.patch("dlrcore.supabase.fetch", return_value=rows):
+            response = self.client.get("/forecast/", {"category": display})
+        self.assertEqual(response.status_code, 200, display)
+        return parse(response.content.decode())
+
+    def check_other_cities(self, rows):
+        for display in ("Austin", "Corpus Christi", "El Paso"):
+            with self.subTest(city=display):
+                cells = outlook_cells(self.get(display, rows))
+                self.assertEqual(len(cells), 1)
+                self.assertEqual(cells[0][1].text(), "2,000 A")
+
+    def assert_no_garbage(self, root):
+        text = root.one("main").text()
+        for bad in ("e+", "inf", "None"):
+            self.assertNotIn(bad, text)
+
+    def test_an_extreme_forecast_amount_shows_the_dash(self):
+        for value in (1e29, 1e300, 1e308, 10**400):
+            with self.subTest(value=value):
+                bad = midland_outlook(
+                    "2026-11-27T16:00:00+00:00",
+                    forecast_amps=value,
+                    low=value,
+                    high=value,
+                )
+                rows = forecast_rows(ORDINARY_MIDLAND, bad)
+                root = self.get("Midland", rows)
+                cells = outlook_cells(root)
+                self.assertEqual(len(cells), 2)
+                for cell in cells[1][1:4]:
+                    self.assertEqual(cell.one(class_="missing").get("title"), "No data")
+                self.assertEqual(cells[0][1].text(), "2,000 A")
+                self.assert_no_garbage(root)
+                self.check_other_cities(rows)
+
+    def test_a_row_with_an_unusable_lead_time_is_dropped(self):
+        for value in (1e308, 10**400):
+            with self.subTest(value=value):
+                bad = midland_outlook("2026-11-27T17:00:00+00:00", lead_minutes=value)
+                rows = forecast_rows(ORDINARY_MIDLAND, bad)
+                root = self.get("Midland", rows)
+                cells = outlook_cells(root)
+                self.assertEqual([c[4].text() for c in cells], ["in 2 h"])
+                self.assert_no_garbage(root)
+                self.check_other_cities(rows)
+
+    def test_an_extreme_valid_time_shows_the_dash_when_it_cannot_be_shown(self):
+        # 9999-12-31T23:59:59Z is still 5:59 PM Central on Dec 31, so only the other two overflow.
+        shown = {
+            "9999-12-31T23:59:59Z": 0,
+            "9999-12-31T23:59:59-12:00": 1,
+            "0001-01-01T00:00:00Z": 1,
+        }
+        for value in EXTREME_TIMES:
+            with self.subTest(value=value):
+                bad = midland_outlook(value, lead_minutes=180)
+                rows = forecast_rows(ORDINARY_MIDLAND, bad)
+                root = self.get("Midland", rows)
+                cells = outlook_cells(root)
+                self.assertEqual(len(cells), 2)
+                dashes = [c[0].find_all(class_="missing") for c in cells]
+                self.assertEqual(sum(len(found) for found in dashes), shown[value])
+                for found in dashes:
+                    for node in found:
+                        self.assertEqual(node.get("title"), "No data")
+                self.assert_no_garbage(root)
+                self.check_other_cities(rows)
+
+    def test_an_unexpected_failure_drops_that_row_only(self):
+        poisoned = datetime(2026, 11, 27, 15, tzinfo=timezone.utc)
+        real = central_datetime_display
+
+        def wrapper(moment):
+            if moment == poisoned:
+                raise RuntimeError("boom 2000 2026-11-27")
+            return real(moment)
+
+        rows = forecast_rows(
+            ORDINARY_MIDLAND,
+            midland_outlook("2026-11-27T15:00:00+00:00", lead_minutes=150),
+            midland_outlook("2026-11-27T16:00:00+00:00", lead_minutes=180),
+        )
+        with mock.patch("homepage.views.central_datetime_display", side_effect=wrapper):
+            with self.assertLogs("homepage.views", "WARNING") as logs:
+                root = self.get("Midland", rows)
+        self.assertEqual([c[4].text() for c in outlook_cells(root)], ["in 2 h", "in 3 h"])
+        self.assertEqual(len(logs.records), 1)
+        message = logs.records[0].getMessage()
+        self.assertIn("RuntimeError", message)
+        self.assertNotIn("2000", message)
+        self.assertNotIn("2026", message)
 
 
 class ApiMatrixExtremeTests(TestCase):
