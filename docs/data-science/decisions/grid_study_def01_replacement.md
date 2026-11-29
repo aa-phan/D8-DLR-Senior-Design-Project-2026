@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Not handed over yet |
-| **Applied live** | {{APPLY_DATE}} |
+| **Status** | Handed over: committed on `feature/dashboard` as 6993d7c, 2026-11-28 |
+| **Applied live** | 2026-11-28 |
 | **From** | the Data Science owner, pandapower-solver workstream (phase 6, VIEW-03) |
 | **To** | the dashboard owner (Aaron Phan), software-dashboard workstream, branch `feature/dashboard` |
-| **Hand over after** | the owner applies `supabase/migrations/20261126200000_latest_grid_study_per_solver.sql` to the live project after the Phase 5 soak and the three read-only checks return 6, 7 and 37, all ok; then `{{APPLY_DATE}}` is replaced by that date (UTC) |
+| **Hand over after** | the owner applies `supabase/migrations/20261126200000_latest_grid_study_per_solver.sql` to the live project after the Phase 5 soak and the three read-only checks return 6, 7 and 37, all ok; then the apply-date placeholder is replaced by that date (UTC) |
 | **Written against** | `origin/feature/dashboard` at commit 1f531f8 (2026-11-25) |
 
 Scope: three statements about DEF-01 (grid-study results) in the software-dashboard workstream that go out of date when the per-solver view is applied. Nothing else in those files changes. The view itself, its columns and its checks are recorded in the migration header and in `docs/integration/rest-api.md`.
@@ -15,7 +15,7 @@ Scope: three statements about DEF-01 (grid-study results) in the software-dashbo
 
 1. Re-read the three files on `feature/dashboard` first. The blocks below were written against the commit named in the header table; if a file has changed since, match the current text by meaning and tell the Data Science owner.
 2. In each of Blocks A and C, replace the exact text under "Current text" with the text under "Replacement text". In Block B, keep the 2026-11-16 line and add the new line directly after it.
-3. Do this only after the Status row above reads `Ready to hand over` and `{{APPLY_DATE}}` no longer appears in this document. Until then the replacement texts would claim figures that are not readable yet.
+3. Do this only after the Status row above reads `Ready to hand over` and the apply-date placeholder no longer appears in this document. Until then the replacement texts would claim figures that are not readable yet.
 4. Commit on `feature/dashboard` with your usual message. VIEW-03 of the pandapower-solver workstream closes only when that commit is on the branch.
 
 This repository never edits `feature/dashboard`: it only reads the branch to check the quoted texts (see "Confirmation").
@@ -34,7 +34,7 @@ This repository never edits `feature/dashboard`: it only reads the branch to che
 
 ```text
 - **DEF-01**: Grid-study results (usable share of the rating and its limiting factor) per city.
-  Blockers cleared on {{APPLY_DATE}}: the dashboard's key can read the view `latest_grid_study`
+  Blockers cleared on 2026-11-28: the dashboard's key can read the view `latest_grid_study`
   (migration `20261126200000_latest_grid_study_per_solver.sql`) and nothing else of the result
   tables, which stay private; since then the study also runs hourly on pandapower, next to PSS/E.
   The view returns one row per city per solver (at most 8 rows), so a reader must filter on
@@ -60,7 +60,7 @@ This repository never edits `feature/dashboard`: it only reads the branch to che
 **Add this line directly after it:**
 
 ```text
-- {{APPLY_DATE}}: DEF-01 blockers cleared for both solvers. The Data Science owner replaced the view `latest_grid_study` (migration `20261126200000_latest_grid_study_per_solver.sql`); it returns the newest complete result per city per solver (`psse` and `pandapower`, at most 8 rows), so a reader filters on `solver`. pandapower rows refresh hourly; PSS/E rows are stale while that job is paused. Still deferred from the first release; values are preliminary.
+- 2026-11-28: DEF-01 blockers cleared for both solvers. The Data Science owner replaced the view `latest_grid_study` (migration `20261126200000_latest_grid_study_per_solver.sql`); it returns the newest complete result per city per solver (`psse` and `pandapower`, at most 8 rows), so a reader filters on `solver`. pandapower rows refresh hourly; PSS/E rows are stale while that job is paused. Still deferred from the first release; values are preliminary.
 ```
 
 ## Block C: `.planning/workstreams/software-dashboard/docs/DASHBOARD-REQUIREMENTS.md`, chapter 10
@@ -78,7 +78,7 @@ What to read: `GET /rest/v1/latest_grid_study`, up to one row per city per solve
 **Replacement text:**
 
 ```text
-**Unblocked on 2026-11-16; one row per city per solver since {{APPLY_DATE}}.** Both blockers are cleared. First, the Data Science owner opened read access: the view `latest_grid_study` (migration `20261116200000_expose_latest_grid_study.sql`) is readable with the dashboard's key, while the four result tables stay private. Second, the study job has run on real PSS/E: 19 runs were written on 2026-11-11 and 2026-11-12, on the public IEEE 39-bus test case scaled per city. Since {{APPLY_DATE}}, migration `20261126200000_latest_grid_study_per_solver.sql` has replaced the view so that it returns each solver's newest complete result, and pandapower runs the same study every hour.
+**Unblocked on 2026-11-16; one row per city per solver since 2026-11-28.** Both blockers are cleared. First, the Data Science owner opened read access: the view `latest_grid_study` (migration `20261116200000_expose_latest_grid_study.sql`) is readable with the dashboard's key, while the four result tables stay private. Second, the study job has run on real PSS/E: 19 runs were written on 2026-11-11 and 2026-11-12, on the public IEEE 39-bus test case scaled per city. Since 2026-11-28, migration `20261126200000_latest_grid_study_per_solver.sql` has replaced the view so that it returns each solver's newest complete result, and pandapower runs the same study every hour.
 
 What to read: `GET /rest/v1/latest_grid_study`, one row per city per solver (at most 8 rows), each from that solver's newest complete run, with `usable_pct`, `limiting_factor`, `dispatched_amps_per_conductor`, `applied_amps_per_conductor`, `slot_time`, `age_minutes` and `is_stale` among its 20 columns. The column table and the display rules are in the "Grid-study results (preliminary)" section of [`rest-api.md`](../../../../docs/integration/rest-api.md). Three things to design for: every value is preliminary (show the label the contract gives); rows of both solvers are told apart by `solver` (`psse` or `pandapower`), so filter on it rather than assume one row per city; and a row is stale when its hour is more than 90 minutes old, so PSS/E rows stay stale while that job is paused, while pandapower rows refresh hourly (show the study time and a "Study not current" state). Nothing is built for it in the first release, and the layout does not reserve space for it; the Software team decides when to take it up.
 ```

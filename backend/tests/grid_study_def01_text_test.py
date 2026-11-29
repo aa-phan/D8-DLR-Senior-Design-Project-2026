@@ -243,7 +243,11 @@ def test_the_apply_date_is_a_placeholder_or_one_real_date():
     today = datetime.datetime.now(datetime.timezone.utc).date()
     assert _apply_date_problems(doc, today) == []
 
-    # teeth, on edited copies of the real document
+    # teeth, on edited copies of the real document. After the owner's live apply the real document
+    # holds the date, so the placeholder form the teeth need is rebuilt from it.
+    header = _header(doc)
+    if header.get("Applied live") != PLACEHOLDER:
+        doc = doc.replace(header["Status"], "Not handed over yet").replace(header["Applied live"], PLACEHOLDER)
     fixed = datetime.date(2026, 12, 1)
     filled = doc.replace(PLACEHOLDER, "2026-11-28").replace("Not handed over yet", "Ready to hand over")
     assert _apply_date_problems(filled, fixed) == []

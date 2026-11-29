@@ -77,8 +77,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: PandapowerApi and Study Engine** - The unchanged study code runs a full four-city study on pandapower through one factory argument, with no live data (completed 2026-11-23)
 - [x] **Phase 3: Solver Tag, Migration and Per-Solver Gaps** (completed 2026-11-25) - One additive migration and a tagged writer path so both solvers' runs live side by side and gaps are reported per solver
 - [x] **Phase 4: Replay and Agreement Check** - A read-only replay of recorded PSS/E runs through pandapower, with an honest report that can fail; the go-live gate
-- [ ] **Phase 5: Hourly Workflow, Dry Run and Live Soak** - The hourly GitHub Actions job runs as a dry run, then writes live for 24 consecutive hours
-- [ ] **Phase 6: Dashboard Read Access and DEF-01** - One read-only view of the newest result per city and solver, and the dashboard requirements updated to say the blockers are cleared
+- [x] **Phase 5: Hourly Workflow, Dry Run and Live Soak** - The hourly GitHub Actions job runs as a dry run, then writes live for 24 consecutive hours
+- [x] **Phase 6: Dashboard Read Access and DEF-01** - One read-only view of the newest result per city and solver, and the dashboard requirements updated to say the blockers are cleared
 
 ## Phase Details
 
@@ -212,7 +212,7 @@ Plans:
   4. A written retention decision for the permanent result rows (about 24 row sets a day) exists before the first live write.
   5. The per-solver gap check shows a pandapower result for 24 consecutive hourly slots.
 
-**Plans**: 6/8 plans executed
+**Plans**: 8/8 plans executed
 
 Plans:
 **Wave 1**
@@ -230,10 +230,10 @@ Plans:
 - [x] 05-06-PLAN.md — Subprocess rehearsal of the workflow's commands, the owner runbook and its agreement test, the Proposed live-write decision record (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 05-07-PLAN.md — Hand-off check, then the owner's merge, secrets, dispatches, cron job, three green dry runs, real-log scan, Linux comparison and go-live decision (wave 5, checkpoints)
+- [x] 05-07-PLAN.md — Hand-off check, then the owner's merge, secrets, dispatches, cron job, three green dry runs, real-log scan, Linux comparison and go-live decision (wave 5, checkpoints)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 05-08-PLAN.md — Record the decision and retention limit, the owner's flip and 24-hour soak, the counts-only soak record (wave 6, checkpoints)
+- [x] 05-08-PLAN.md — Record the decision and retention limit, the owner's flip and 24-hour soak, the counts-only soak record (wave 6, checkpoints)
 
 ### Phase 6: Dashboard Read Access and DEF-01
 
@@ -247,7 +247,7 @@ Plans:
   4. With the same key, reading any of the four result tables is refused, and the exposure checks (`verify_exposure.sql` and its test) are updated and pass.
   5. The DEF-01 section of the software-dashboard workstream's requirements says the blockers are cleared and names the view and its columns.
 
-**Plans**: 3/5 plans executed
+**Plans**: 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -258,10 +258,10 @@ Plans:
 - [x] 06-03-PLAN.md — Tracked DEF-01 hand-over text (three blocks, apply-date placeholder) with its branch check, and the REST doc per solver (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 06-04-PLAN.md — Hand-off check, then the owner's live apply after the Phase 5 soak and the three read-only checks, counts-only record (wave 3, checkpoint)
+- [x] 06-04-PLAN.md — Hand-off check, then the owner's live apply after the Phase 5 soak and the three read-only checks, counts-only record (wave 3, checkpoint)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 06-05-PLAN.md — Branch drift check, the dashboard owner's DEF-01 commit on feature/dashboard, read back and recorded (wave 4, checkpoint)
+- [x] 06-05-PLAN.md — Branch drift check, the dashboard owner's DEF-01 commit on feature/dashboard, read back and recorded (wave 4, checkpoint)
 
 ## Progress
 
@@ -274,5 +274,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6. Phases 2 and 3
 | 2. PandapowerApi and Study Engine | 7/7 | Complete (verified, passed with limits) | 2026-11-23 |
 | 3. Solver Tag, Migration and Per-Solver Gaps | 5/5 | Complete (live apply and checks confirmed by owner 2026-11-25) | 2026-11-25 |
 | 4. Replay and Agreement Check | 4/4 | Complete (verified, passed with limits) | 2026-11-21 |
-| 5. Hourly Workflow, Dry Run and Live Soak | 6/8 | In Progress | - |
-| 6. Dashboard Read Access and DEF-01 | 3/5 | In Progress | - |
+| 5. Hourly Workflow, Dry Run and Live Soak | 8/8 | Complete | 2026-11-28 |
+| 6. Dashboard Read Access and DEF-01 | 5/5 | Complete | 2026-11-28 |
