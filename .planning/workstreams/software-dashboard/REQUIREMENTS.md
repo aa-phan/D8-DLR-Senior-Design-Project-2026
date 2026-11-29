@@ -30,7 +30,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [x] **OVR-01**: Four city cards, side by side, fixed order, no selector and no combined card.
 - [x] **OVR-02**: A summary line counts cities per state and names late and below-normal cities;
   it never combines cities' ratings.
-- [ ] **OVR-03**: A card opens its city's detail view by mouse and keyboard.
+- [x] **OVR-03**: A card opens its city's detail view by mouse and keyboard.
 
 ### City states (ch. 5.2)
 
