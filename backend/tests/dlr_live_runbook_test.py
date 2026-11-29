@@ -242,7 +242,7 @@ def test_permission_recheck_states_the_day_ahead_surface():
     permission_list = " ".join(body["Database permission list"])
     for name in ("city_rating", "latest_rating", "day_ahead_forecast", "day_ahead_upcoming", "day_ahead_status"):
         assert name in permission_list, name
-    assert "29" in permission_list and "assert_fresh" in permission_list
+    assert "37 rows" in permission_list and "latest_grid_study" in permission_list and "assert_fresh" in permission_list
 
     writes = " ".join(body["Writes"])
     assert "city_rating" in writes and "latest_rating" in writes and "day-ahead check" in writes
