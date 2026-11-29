@@ -13,6 +13,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from dlrcore.datalayer import get_latest_ratings
 from dlrcore.payload import build_payload, build_unavailable_payload
 from dlrcore.supabase import UpstreamError
+from dlrcore.tests.browser import ONE_CARD_URL, one_card_path
 from dlrcore.tests.fixtures import (
     ROW_AGE_NULL,
     ROW_EXTRA_COLUMN,
@@ -190,23 +191,24 @@ class HomePageTest(TestCase):
         self.assertTemplateUsed(response, "home.html")
 
 
-class HomeTracerTests(TestCase):
-    """One city's panel is filled by Django from the shared payload inside the shared shell."""
+class OneCardTracerTests(TestCase):
+    """The one-card page: one city's panel is filled by Django from the shared payload inside
+    the shared shell."""
 
     def setUp(self):
         cache.clear()
 
     def test_austin_panel_renders_inside_the_shared_shell(self):
         with mock.patch("dlrcore.supabase.fetch", return_value=[ROW_WEATHER_BASED]):
-            response = self.client.get("/?category=Austin")
+            response = self.client.get(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "home.html")
+        self.assertTemplateUsed(response, "history.html")
         self.assertTemplateUsed(response, "dlrcore/base.html")
         body = response.content.decode()
         self.assertTrue(body.startswith("<!DOCTYPE html>"))
         self.assertIn('<html lang="en">', body)
-        self.assertIn("<title>Line ratings</title>", body)
+        self.assertIn("<title>Rating history - Line ratings</title>", body)
         self.assertIn('data-city="AUSTIN"', body)
         self.assertIn("Weather-based rating", body)
         self.assertIn("+18% above normal", body)
@@ -217,7 +219,7 @@ class HomeTracerTests(TestCase):
     def test_five_page_views_make_one_database_request(self):
         with mock.patch("dlrcore.supabase.fetch", return_value=[ROW_WEATHER_BASED]) as fetch:
             for _ in range(5):
-                self.assertEqual(self.client.get("/?category=Austin").status_code, 200)
+                self.assertEqual(self.client.get(one_card_path("Austin")).status_code, 200)
         self.assertEqual(fetch.call_count, 1)
 
 
@@ -230,7 +232,7 @@ class LoadingStateTests(PageTestCase):
     """UI-13: a first answer that times out gives the Loading shell and no initial payload."""
 
     def test_first_answer_timing_out_shows_loading(self):
-        _, root, _ = self.render_error("/?category=Austin", "timeout")
+        _, root, _ = self.render_error(one_card_path("Austin"), "timeout")
         panel = panel_of(root)
         self.assertEqual(panel.get("data-state"), "loading")
         self.assertEqual(panel.get("data-role"), "neutral")
@@ -243,14 +245,14 @@ class LoadingStateTests(PageTestCase):
         self.assertEqual(root.find_all(id="dlr-initial-payload"), [])
 
     def test_loading_panel_text_is_only_the_name_and_loading(self):
-        _, root, _ = self.render_error("/?category=Austin", "timeout")
+        _, root, _ = self.render_error(one_card_path("Austin"), "timeout")
         text = panel_of(root).text()
         self.assertEqual(text, "Austin Loading")
         # EDGE UI-13 encoding: isdigit() also catches full-width and other Unicode digits.
         self.assertFalse(any(ch.isdigit() for ch in text))
 
     def test_fast_failure_is_not_loading(self):
-        _, root, _ = self.render_error("/?category=Austin", "connection")
+        _, root, _ = self.render_error(one_card_path("Austin"), "connection")
         self.assertEqual(panel_of(root).get("data-state"), "data_unavailable")
         self.assertFalse(panel_of(root).has("aria-busy"))
 
@@ -259,7 +261,7 @@ class DataUnavailableTests(PageTestCase):
     """The database was never reached and failed fast: an explicit, calm state."""
 
     def test_panel_shows_data_unavailable_with_the_sentence(self):
-        _, root, _ = self.render_error("/?category=Austin", "connection")
+        _, root, _ = self.render_error(one_card_path("Austin"), "connection")
         panel = panel_of(root)
         self.assertEqual(slot(panel, "label").text(), "Data unavailable")
         self.assertEqual(slot(panel, "headline").text(), "Use normal rating")
@@ -275,7 +277,7 @@ class DataUnavailableTests(PageTestCase):
         self.assertTrue(slot(panel, "amps").hidden())
 
     def test_banner_says_no_ratings_have_been_received(self):
-        _, root, _ = self.render_error("/?category=Austin", "connection")
+        _, root, _ = self.render_error(one_card_path("Austin"), "connection")
         (banner,) = banners_in_slot(root)
         self.assertEqual(banner.get("data-banner"), "never")
         self.assertEqual(
@@ -288,7 +290,7 @@ class DatabaseBannerTests(PageTestCase):
     """UI-14, D-05, D-07: the last values, aged, under the database banner."""
 
     def test_healthy_database_has_the_slot_but_no_banner(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         slot_element = root.one(class_="banner-slot")
         self.assertEqual(slot_element.get("data-slot"), "banner")
         self.assertEqual(slot_element.get("role"), "status")
@@ -298,9 +300,9 @@ class DatabaseBannerTests(PageTestCase):
     def test_failure_after_success_keeps_values_under_the_database_banner(self):
         success_time = datetime(2026, 11, 26, 20, 5, tzinfo=timezone.utc)
         with mock.patch("dlrcore.datalayer._utcnow", return_value=success_time):
-            _, before, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+            _, before, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         with override_settings(DLR_CACHE_TTL_S=0):
-            _, after, _ = self.render_error("/?category=Austin", "connection")
+            _, after, _ = self.render_error(one_card_path("Austin"), "connection")
 
         self.assertEqual(banners_in_slot(before), [])
         (banner,) = banners_in_slot(after)
@@ -319,7 +321,7 @@ class DatabaseBannerTests(PageTestCase):
         self.assertGreaterEqual(minutes(after), minutes(before))
 
     def test_the_banner_never_closes(self):
-        _, root, _ = self.render_error("/?category=Austin", "connection")
+        _, root, _ = self.render_error(one_card_path("Austin"), "connection")
         (banner,) = banners_in_slot(root)
         self.assertEqual(banner.find_all("button"), [])
         self.assertEqual(banner.find_all("a"), [])
@@ -327,7 +329,7 @@ class DatabaseBannerTests(PageTestCase):
 
 class MissingCityTests(PageTestCase):
     def test_city_with_no_row_shows_data_late_and_no_rating_yet(self):
-        _, root, _ = self.render("/?category=El Paso", rows_three_cities())
+        _, root, _ = self.render(one_card_path("El Paso"), rows_three_cities())
         panel = panel_of(root)
         self.assertEqual(slot(panel, "label").text(), "Data late")
         self.assertEqual(slot(panel, "headline").text(), "Use normal rating")
@@ -338,7 +340,7 @@ class MissingCityTests(PageTestCase):
 
 class LatePageTests(PageTestCase):
     def test_a_91_minute_row_shows_only_the_normal_rating(self):
-        response, root, _ = self.render("/?category=Austin", [ROW_LATE_91])
+        response, root, _ = self.render(one_card_path("Austin"), [ROW_LATE_91])
         panel = panel_of(root)
         self.assertEqual(slot(panel, "label").text(), "Data late")
         self.assertEqual(slot(panel, "headline").text(), "Use normal rating")
@@ -349,7 +351,7 @@ class LatePageTests(PageTestCase):
         self.assertNotIn("2150", response.content.decode())
 
     def test_late_is_the_caution_role_not_an_error(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_LATE_91])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_LATE_91])
         self.assertEqual(panel_of(root).get("data-role"), "caution")
         self.assertEqual(banners_in_slot(root), [])
 
@@ -358,7 +360,7 @@ class FallbackPageTests(PageTestCase):
     """STA-03: Normal rating in use is the safe outcome and is never styled as a problem."""
 
     def test_fallback_shows_normal_rating_in_use_with_its_reason(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_G4])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_G4])
         panel = panel_of(root)
         self.assertEqual(slot(panel, "label").text(), "Normal rating in use")
         self.assertEqual(slot(panel, "headline").text(), "At normal rating")
@@ -370,7 +372,7 @@ class FallbackPageTests(PageTestCase):
         )
 
     def test_fallback_is_neutral_and_never_an_error(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_G4])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_G4])
         panel = panel_of(root)
         self.assertEqual(panel.get("data-role"), "neutral")
         self.assertEqual(slot(panel, "badge").get("data-role"), "neutral")
@@ -383,13 +385,13 @@ class FallbackPageTests(PageTestCase):
         self.assertEqual(visible_icons, ["equal"])
 
     def test_fallback_row_that_is_not_late_has_no_banner(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_G4])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_G4])
         self.assertEqual(banners_in_slot(root), [])
 
 
 class ReasonBlockTests(PageTestCase):
     def test_two_codes_show_two_lines_in_check_order(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_G4_G1])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_G4_G1])
         self.assertEqual(
             visible_reasons(panel_of(root)),
             [
@@ -399,11 +401,11 @@ class ReasonBlockTests(PageTestCase):
         )
 
     def test_empty_gates_say_reason_not_recorded(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_EMPTY])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_EMPTY])
         self.assertEqual(visible_reasons(panel_of(root)), ["Reason not recorded"])
 
     def test_exhausted_shows_only_the_station_line(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_EXHAUSTED_G4])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_EXHAUSTED_G4])
         self.assertEqual(
             visible_reasons(panel_of(root)), ["No weather station could be reached"]
         )
@@ -412,12 +414,12 @@ class ReasonBlockTests(PageTestCase):
         for row_ in (ROW_FALLBACK_G4, ROW_FALLBACK_G4_G1, ROW_FALLBACK_EMPTY, ROW_WEATHER_BASED):
             cache.clear()
             with self.subTest(status=row_["status"], gates=row_["fallback_gates"]):
-                _, root, _ = self.render("/?category=Austin", [row_])
+                _, root, _ = self.render(one_card_path("Austin"), [row_])
                 slots = panel_of(root).find_all("li", data_slot="reason")
                 self.assertGreaterEqual(len(slots), 6)
 
     def test_weather_based_hides_the_reason_label_and_list(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         panel = panel_of(root)
         self.assertTrue(slot(panel, "reasons-label").hidden())
         self.assertTrue(slot(panel, "reason-list").hidden())
@@ -426,7 +428,7 @@ class ReasonBlockTests(PageTestCase):
 
 class MissingValueTests(PageTestCase):
     def test_a_missing_age_shows_the_dash_and_never_none(self):
-        response, root, _ = self.render("/?category=Austin", [ROW_AGE_NULL])
+        response, root, _ = self.render(one_card_path("Austin"), [ROW_AGE_NULL])
         panel = panel_of(root)
         dash = slot(panel, "age-missing")
         self.assertFalse(dash.hidden())
@@ -436,7 +438,7 @@ class MissingValueTests(PageTestCase):
         self.assertNotIn("None", response.content.decode())
 
     def test_a_missing_normal_rating_shows_the_dash_and_never_zero(self):
-        response, root, _ = self.render("/?category=Austin", [ROW_FALLBACK_NO_STATIC])
+        response, root, _ = self.render(one_card_path("Austin"), [ROW_FALLBACK_NO_STATIC])
         panel = panel_of(root)
         self.assertFalse(slot(panel, "amps-missing").hidden())
         self.assertTrue(slot(panel, "amps").hidden())
@@ -444,7 +446,7 @@ class MissingValueTests(PageTestCase):
         self.assertNotIn("None", response.content.decode())
 
     def test_a_present_value_hides_the_dash(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         panel = panel_of(root)
         self.assertTrue(slot(panel, "amps-missing").hidden())
         self.assertTrue(slot(panel, "age-missing").hidden())
@@ -456,16 +458,16 @@ class MissingValueTests(PageTestCase):
 
 class UnknownColumnTests(PageTestCase):
     def test_extra_columns_leave_the_panel_byte_identical(self):
-        plain, _, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        plain, _, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         cache.clear()
-        extra, _, _ = self.render("/?category=Austin", [ROW_EXTRA_COLUMN])
+        extra, _, _ = self.render(one_card_path("Austin"), [ROW_EXTRA_COLUMN])
         self.assertEqual(panel_html(extra.content.decode()), panel_html(plain.content.decode()))
 
 
 class FailureMatrixTests(PageTestCase):
     """SW-NF1, success criterion 3: every page and city answers 200 for every failure."""
 
-    URLS = ("/", "/history/", "/?category=Austin", "/history/?category=El Paso")
+    URLS = ("/", "/history/", one_card_path("Austin"), "/history/?category=El Paso")
 
     def _each_url(self, **patch_kwargs):
         for url in self.URLS:
@@ -500,7 +502,7 @@ class FailureMatrixTests(PageTestCase):
 
 class EmptyStateTests(PageTestCase):
     def test_no_category_shows_the_empty_state(self):
-        _, root, fetch = self.render("/", [ROW_WEATHER_BASED])
+        _, root, fetch = self.render(ONE_CARD_URL, [ROW_WEATHER_BASED])
         empty = root.one(class_="empty-state")
         self.assertEqual(empty.one("h2").text(), "Choose a city")
         self.assertEqual(
@@ -513,20 +515,20 @@ class EmptyStateTests(PageTestCase):
         for value in ("Atlantis", "AUSTIN", "austin", "Austin%20", "'%20OR%201=1%20--", ""):
             cache.clear()
             with self.subTest(value=value):
-                _, root, fetch = self.render(f"/?category={value}", [ROW_WEATHER_BASED])
+                _, root, fetch = self.render(one_card_path(value), [ROW_WEATHER_BASED])
                 self.assertEqual(root.one(class_="empty-state").one("h2").text(), "Choose a city")
                 self.assertEqual(root.find_all("section", class_="city-panel"), [])
                 self.assertEqual(fetch.call_count, 0)
 
     def test_placeholder_is_disabled_and_selected_when_nothing_is_chosen(self):
-        _, root, _ = self.render("/?category=Atlantis", [])
+        _, root, _ = self.render(one_card_path("Atlantis"), [])
         option = root.one("select").find_all("option")[0]
         self.assertTrue(option.has("disabled"))
         self.assertTrue(option.has("selected"))
         self.assertEqual(option.text(), "Choose a city")
 
     def test_city_form_is_a_plain_get_form(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         form = root.one("form")
         self.assertEqual(form.get("method"), "get")
         label = form.one("label")
@@ -549,7 +551,7 @@ class LiveHooksTests(PageTestCase):
 
     def _healthy(self):
         with mock.patch("dlrcore.datalayer._monotonic", return_value=1000.0):
-            return self.render("/?category=Austin", [ROW_WEATHER_BASED])
+            return self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
 
     def test_main_carries_the_live_attributes(self):
         _, root, _ = self._healthy()
@@ -624,21 +626,18 @@ class UnavailablePayloadTests(PageTestCase):
     card the script cannot fill still shows the server's words."""
 
     def test_a_healthy_page_embeds_the_unavailable_payload(self):
-        _, root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
+        _, root, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         script = root.one("script", id="dlr-unavailable-payload")
         self.assertEqual(script.get("type"), "application/json")
         embedded = json.loads(script.raw_text())
         self.assertEqual(len(embedded["cities"]), 4)
         self.assertEqual({entry["state"] for entry in embedded["cities"]}, {"data_unavailable"})
         self.assertEqual(embedded["cities"], build_unavailable_payload()["cities"])
-        # D-01: the schema 1 payload gains no key.
-        self.assertEqual(
-            set(embedded),
-            {"schema", "refresh_after_s", "generated_display", "database", "cities"},
-        )
+        # D-14: keys are only added; the page embeds exactly what build_unavailable_payload builds.
+        self.assertEqual(set(embedded), set(build_unavailable_payload()))
 
     def test_the_loading_page_embeds_it_and_still_shows_only_loading(self):
-        _, root, _ = self.render_error("/?category=Austin", "timeout")
+        _, root, _ = self.render_error(one_card_path("Austin"), "timeout")
         text = panel_of(root).text()
         self.assertEqual(text, "Austin Loading")
         self.assertFalse(any(ch.isdigit() for ch in text))
@@ -661,13 +660,10 @@ class UnavailablePayloadTests(PageTestCase):
 class HistoryTests(PageTestCase):
     """History no longer crashes (X1) and shows the rating it reads (X2)."""
 
-    def test_history_renders_the_same_panel_as_home(self):
-        home, home_root, _ = self.render("/?category=Austin", [ROW_WEATHER_BASED])
-        cache.clear()
-        history, root, _ = self.render("/history/?category=Austin", [ROW_WEATHER_BASED])
+    def test_history_renders_the_shared_panel(self):
+        history, root, _ = self.render(one_card_path("Austin"), [ROW_WEATHER_BASED])
         self.assertTemplateUsed(history, "history.html")
         self.assertTemplateUsed(history, "dlrcore/_city_panel.html")
-        self.assertEqual(panel_html(history.content.decode()), panel_html(home.content.decode()))
         panel = panel_of(root)
         self.assertEqual(slot(panel, "label").text(), "Weather-based rating")
         self.assertEqual(slot(panel, "headline").text(), "+18% above normal")

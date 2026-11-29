@@ -20,6 +20,7 @@ from dlrcore.formatting import (
 from dlrcore.payload import build_payload
 from dlrcore.states import decide_state
 from dlrcore.tests import fixtures as fx
+from dlrcore.tests.browser import ONE_CARD_URL
 from homepage.tests import outlook_cells, panel_of, parse, slot
 
 BAD_CITY = "MIDLAND"
@@ -98,7 +99,7 @@ class HomePageExtremeTests(TestCase):
                     "dlrcore.supabase.fetch",
                     return_value=rows_with_bad_midland(rating_amps=1e29),
                 ):
-                    response = self.client.get("/", {"category": display})
+                    response = self.client.get(ONE_CARD_URL, {"category": display})
                 self.assertEqual(response.status_code, 200)
                 panel = panel_of(parse(response.content.decode()))
                 if key == BAD_CITY:
@@ -435,7 +436,7 @@ class HomeMatrixExtremeTests(TestCase):
                         "dlrcore.supabase.fetch",
                         return_value=rows_with_bad_midland(**overrides),
                     ):
-                        response = self.client.get("/", {"category": display})
+                        response = self.client.get(ONE_CARD_URL, {"category": display})
                     self.assertEqual(response.status_code, 200)
                     panel = panel_of(parse(response.content.decode()))
                     if key == BAD_CITY:

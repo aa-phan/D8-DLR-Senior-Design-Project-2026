@@ -16,6 +16,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from homepage.tests import banners_in_slot, panel_of, parse, slot
 
+from .browser import one_card_path
 from .fixtures import CITY_KEYS, rows_all_four
 from .slow_db import use_slow_database
 
@@ -40,10 +41,10 @@ class _TimedPageCase(TestCase):
 class UI18PageTimeTests(_TimedPageCase):
     """UI-18: with production settings, a page answers in under 5 s whatever the database does."""
 
-    def test_ui_18_home_page_answers_within_5_s_while_the_database_trickles_its_body(self):
+    def test_ui_18_one_card_page_answers_within_5_s_while_the_database_trickles_its_body(self):
         server = use_slow_database(self, "trickle_body")
 
-        response, elapsed = self.get_timed("/?category=Austin")
+        response, elapsed = self.get_timed(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 5.0)
@@ -51,19 +52,19 @@ class UI18PageTimeTests(_TimedPageCase):
         self.assert_loading(response)
         self.assertEqual(server.requests_seen, 1)
 
-    def test_ui_18_home_page_answers_within_5_s_when_the_database_says_nothing_for_7_s(self):
+    def test_ui_18_one_card_page_answers_within_5_s_when_the_database_says_nothing_for_7_s(self):
         use_slow_database(self, "silent", hold_s=7.0)
 
-        response, elapsed = self.get_timed("/?category=Austin")
+        response, elapsed = self.get_timed(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 5.0)
         self.assert_loading(response)
 
-    def test_ui_18_home_page_answers_within_5_s_while_the_database_trickles_its_headers(self):
+    def test_ui_18_one_card_page_answers_within_5_s_while_the_database_trickles_its_headers(self):
         use_slow_database(self, "trickle_headers")
 
-        response, elapsed = self.get_timed("/?category=Austin")
+        response, elapsed = self.get_timed(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 5.0)
@@ -116,13 +117,13 @@ class UI18PageDeadlineTests(_TimedPageCase):
 
     def test_ui_18_cached_values_show_under_the_database_banner_while_the_database_trickles(self):
         server = use_slow_database(self, "ok", body=json.dumps(rows_all_four()).encode())
-        first, _ = self.get_timed("/?category=Austin")
+        first, _ = self.get_timed(one_card_path("Austin"))
         self.assertEqual(first.status_code, 200)
         self.assertEqual(banners_in_slot(parse(first.content.decode())), [])
         server.mode = "trickle_body"
 
         with self.settings(DLR_CACHE_TTL_S=0):
-            response, elapsed = self.get_timed("/?category=Austin")
+            response, elapsed = self.get_timed(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 2.0)
@@ -145,7 +146,7 @@ class UI18PageDeadlineTests(_TimedPageCase):
 
         threads = [
             threading.Thread(target=view, args=(url,))
-            for url in ("/?category=Austin", "/?category=Midland")
+            for url in (one_card_path("Austin"), one_card_path("Midland"))
         ]
         for thread in threads:
             thread.start()
@@ -160,10 +161,10 @@ class UI18PageDeadlineTests(_TimedPageCase):
 
     def test_ui_18_a_read_inside_the_back_off_answers_at_once(self):
         server = use_slow_database(self, "trickle_body")
-        first, _ = self.get_timed("/?category=Austin")
+        first, _ = self.get_timed(one_card_path("Austin"))
         self.assert_loading(first)
 
-        response, elapsed = self.get_timed("/?category=Austin")
+        response, elapsed = self.get_timed(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 1.0)
