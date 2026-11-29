@@ -5,15 +5,15 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "Card height reservations fail at four-column widths below about 1300 px, so a state change resizes the cards (UI-04)"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "The stability and overflow tests cannot see WR-01"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "A single \"Data unavailable\" city is counted but never named in the summary"
   - id: WR-04
     severity: warning
@@ -51,4 +51,4 @@ findings:
 
 # Phase 2 - Code review dispositions
 
-IN-07 is fixed by recording the owner's checkpoint approval of the source change on D-19 in 02-CONTEXT.md. Every other finding is open.
+IN-07 is fixed by recording the owner's checkpoint approval of the source change on D-19 in 02-CONTEXT.md. WR-01, WR-02 and WR-03 are skipped: the owner accepted them as known limits at Phase 2 UAT on 2026-11-29 (02-UAT.md tests 2 and 3), against the orchestrator's recommendation to fix them. Every other finding is open.
