@@ -8,6 +8,7 @@ overview under Playwright's fake clock with the database stubbed, the way the fo
 """
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -40,6 +41,7 @@ SUMMARY_VECTORS = (
     Path(__file__).resolve().parents[1] / "dlrcore" / "tests" / "summary_vectors.json"
 )
 DOT = "·"
+LOG = logging.getLogger(__name__)
 
 
 def shot(page, name):
@@ -1072,7 +1074,7 @@ class AccessibilityTests(OverviewLiveTestCase):
             with self.subTest(state=state):
                 findings = axe_findings(self.state_page(state))
                 self.assertGreater(findings["passes"], 0, f"axe did not run in {state}")
-                print(f"AXE_INCOMPLETE {state}: {sorted(set(findings['incomplete']))}")
+                LOG.info("axe incomplete rules in %s: %s", state, sorted(set(findings["incomplete"])))
 
     def link_names(self, page, key):
         """A function: text -> locator that resolves to this card's link when its accessible
