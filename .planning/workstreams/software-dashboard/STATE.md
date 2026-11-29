@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Overview page
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-11-29T00:43:10.246Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-11-29T00:53:43.714Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 2 execution started
-state_head: 20ff6dccf67b6e660e1c3b3ea4ea7fe146ce8b1c
+state_head: 174ba8d7b0b754f664d28c0eb81a720e4d3d7b54
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 19
-  completed_plans: 15
+  completed_plans: 16
   percent: 33
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 2 (Overview page) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 2 execution started
 pattern map and 9 plans, plan checker passed.
@@ -92,6 +92,7 @@ Progress: [███░░░░░░░] 33%
 - [Phase 02]: 02-02: axe-core 4.14.1 vendored from the npm registry tarball, hash-checked against sri-history.json at GitHub tag v4.14.1 (release has no asset); owner approved (D-19)
 - [Phase 02]: 02-03: summary block holds orders and words as data in payload.SUMMARY (fresh lists per payload); summary_lines counts with Counter and returns two empty lines for a malformed summary
 - [Phase 02]: 02-03: CITY_SLUGS, slug_for_key and key_for_slug in dlrcore.states are the one slug map (D-01); the badge lives in _state_badge.html shared by panel and overview card
+- [Phase 2]: 02-04: city_redirect is a function view answering 302 for every slug (unknown goes to /), so a bad slug never yields 404 or 410
 
 ### Blockers/Concerns
 
@@ -101,8 +102,8 @@ Progress: [███░░░░░░░] 33%
 
 ## Session
 
-**Last session:** 2026-11-29T00:43:10.063Z
-**Stopped at:** Completed 02-03-PLAN.md
+**Last session:** 2026-11-29T00:53:43.386Z
+**Stopped at:** Completed 02-04-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -124,3 +125,4 @@ Progress: [███░░░░░░░] 33%
 | Phase 02 P01 | 15 min | 2 tasks | 5 files |
 | Phase 02 P02 | 8min | 3 tasks | 6 files |
 | Phase 02 P03 | 25 min | 3 tasks | 11 files |
+| Phase 2 P02-04 | 40min | 3 tasks | 8 files |
