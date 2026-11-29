@@ -37,7 +37,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 ## Phases
 
 - [x] **Phase 1: Foundation and fail-safe** - One data layer, the city-state rules, the browser script for live age and Data late, the crashes and contract breaches fixed, and the ISO 9241 traceability list (completed 2026-11-28)
-- [ ] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds
+- [x] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds (completed 2026-11-29)
 - [ ] **Phase 3: Integration and usability review** - The course test plan run end to end, including the ISO 9241 usability review, with results for the Test and Evaluation Report
 
 ## Phase Details
@@ -97,7 +97,7 @@ Plans:
   4. Each card opens its city's detail view by mouse and by keyboard.
   5. The overview passes the ISO 9241 items assigned to it in the Phase 1 traceability list.
 
-**Plans:** 7/7 plans executed
+**Plans:** 7/7 plans complete
 
 Plans:
 **Wave 1**
@@ -135,5 +135,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
-| 2. Overview page | 7/7 | In Progress | - |
+| 2. Overview page | 7/7 | Complete    | 2026-11-29 |
 | 3. Integration and usability review | 0/TBD | Not started | - |

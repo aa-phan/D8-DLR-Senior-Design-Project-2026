@@ -89,6 +89,7 @@ ethical commitment, not a nice-to-have).
 - ✓ COND-01, COND-02, SEL-01..SEL-04, REVAL-01: Per-city production conductor configs with a source per value (AUSTIN on Drake ACSR at 100 °C), frozen Drake shadow path proven byte-identical, signed protocol v4 with two FRESH reads (both no winner), NO-GO blockers B1/B2/B4/B5 closed and a signed GO that lifts the provisional label on rows written after the promotion push — production-pipeline Phase 7 (verification 9/9, UAT 2/2, 41/41 threats closed)
 - ✓ DAY-01..DAY-09: A day-ahead (24 h) `ml_cooling_corrected` forecast per city at 00/06/12/18 UTC, labelled `day-ahead-24h; engineering-selection; not-validated` with its own 5-95% band, issued by a separate post-ratings stage that never changes the live rating or the 60-minute G6 `ml` forecast; stored in `day_ahead_forecast`, exposed read-only through `day_ahead_upcoming` and `day_ahead_status`, covered by the `assert_fresh` alarm, documented for the software and PSS/E teams — production-pipeline Phase 8 (verification 5/5, UAT 53/53, 46/46 threats closed)
 - ✓ DATA-01, DATA-02, DATA-05..DATA-08, STA-02, STA-03, FRESH-02, UI-04, UI-13..UI-15, UI-18 (software-dashboard workstream): one Django data layer over the Supabase consumer contract (publishable key in `apikey` only, 2-minute shared cache, 60 s back-off, 3.5 s total database deadline), one set of city-state rules that never raises on any row, and a browser script that keeps ages and Data late correct between server responses on the monotonic clock; `docs/FOUNDATION-INTERFACE.md` is the contract for the dashboard-detail workstream — software-dashboard Phase 1 (verification 9/9, UAT 5/5, 34/34 threats closed, 427 tests)
+- ✓ OVR-01..OVR-03, STA-01, STA-04, STA-05, HEAD-01, FRESH-01, LBL-01, UI-01, UI-02, UI-05..UI-08, UI-11, UI-12, UI-16 (software-dashboard workstream): the four-card overview at `/` in fixed order with a state summary that only counts cities, the percentage headline split into figure and words, "Current until", the Provisional badge and the fixed estimate label; cards link to `/city/<slug>/` (redirected to History until dashboard-detail takes the route over); live updates recount the summary from each card's own state; fits 1366 by 768 and passes axe-core with no violations in six states — software-dashboard Phase 2 (verification passed, UAT 5/5, 18/18 threats closed, 559 tests)
 
 ### Active
 
@@ -188,6 +189,7 @@ ethical commitment, not a nice-to-have).
 | Re-validation GO lifts the provisional label going forward only | Stored rows were computed without the B2/B5 fixes, so relabelling them would claim more than was validated | ✓ Resolved 2026-11-02, re-confirmed after read 2 on 2026-11-08 — production-pipeline Phase 7; ROADMAP SC5 / REVAL-01 reworded to match |
 | Known guard weaknesses CR-01 (one-shot read bypass via `--evidence-root`), WR-01 (read-2 precondition process-only), WR-04 (Drake-parity load without hash check) | They had no effect on the spent v4 reads | Deferred 2026-11-08: must be fixed before any new signed protocol or FRESH read (`07-SECURITY.md`) |
 | Dashboard browser sleep rule (software-dashboard): when a page becomes visible again and its immediate refresh fails, every card shows Data late until a refresh succeeds; the visible-tab sleep case (no wake signal) is accepted as is | The browser's monotonic timer may not count sleep, so no old rating may look current; marking every failed refresh late would show Data late on every network blip | ✓ Resolved — option-conservative 2026-11-26 (plan 01-03); WR-01 visible-tab case accepted 2026-11-28; recorded in `ISO-9241-TRACEABILITY.md` Residual risks |
+| Dashboard overview limits (software-dashboard): cards may grow taller when a city's state changes (they never move position), and a Data unavailable city is counted in the summary but not named | Both found by Phase 2 code review (WR-01 to WR-03); no card is ever shown as current when it is late, and the fix was weighed against Phase 3 | ✓ Accepted by the owner at Phase 2 UAT 2026-11-29; recorded in `02-REVIEW-DISPOSITION.md` and on D-17 |
 
 ## Evolution
 
@@ -207,4 +209,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-28 after software-dashboard Phase 1*
+*Last updated: 2026-11-29 after software-dashboard Phase 2*

@@ -71,7 +71,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [x] **UI-05**: Four status roles (blue for weather-based, grey, amber, red for unreachable only);
   WCAG AA contrast.
 - [x] **UI-06**: Number and unit formatting.
-- [ ] **UI-07**: Central Time, labelled CST or CDT; relative ages.
+- [x] **UI-07**: Central Time, labelled CST or CDT; relative ages.
 - [x] **UI-08**: Missing values show a dash, never 0.
 - [ ] **UI-09**: History chart rules: normal-rating line, shading, gaps, settings-change markers.
 - [ ] **UI-10**: Day-ahead outlook kept separate from the history chart.

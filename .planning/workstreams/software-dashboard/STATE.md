@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 2
-current_phase_name: Overview page
-status: verifying
-stopped_at: Completed 02-07-PLAN.md
-last_updated: "2026-11-29T22:41:32.978Z"
-last_activity: 2026-11-28
-last_activity_desc: Phase 2 execution started
-state_head: b0b3cebb72ad5e80dd060a30d6d2cdeb23e9bbab
+current_phase: 3
+current_phase_name: Integration and usability review
+status: planning
+stopped_at: Phase 2 complete, ready to plan Phase 3
+last_updated: "2026-11-29T23:48:24.716Z"
+last_activity: 2026-11-29
+last_activity_desc: Phase 2 complete, transitioned to Phase 3
+state_head: 8e7ad942559b7c0137d2a3940e5641d59467503b
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 19
   completed_plans: 19
-  percent: 33
+  percent: 67
 milestone_name: Operator Dashboard
 milestone: null
 ---
@@ -28,17 +28,16 @@ See: .planning/PROJECT.md and this workstream's
 **Core value:** A grid operator who does not know the system can tell, in five seconds, which
 city lines are rated above or below normal, which are on their normal rating, and which have late
 data, and a late or untrusted dynamic rating never looks current.
-**Current focus:** Phase 2 — Overview page
+**Current focus:** Phase 3 — Integration and usability review
 
 ## Current Position
 
-Phase: 2 (Overview page) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
-Last activity: 2026-11-28 — Phase 2 execution started
-pattern map and 9 plans, plan checker passed.
+Phase: 3 — Integration and usability review
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-29 — Phase 2 complete, transitioned to Phase 3
 
-Progress: [███░░░░░░░] 33%
+Progress: [███████░░░] 67%
 
 ## Accumulated Context
 
@@ -101,13 +100,19 @@ Progress: [███░░░░░░░] 33%
 ### Blockers/Concerns
 
 - Open questions Q1 to Q9 in docs/DASHBOARD-REQUIREMENTS.md ch. 11; Q1 (short estimate label)
-  and Q9 (store the percentage as a column) need the Data Science owner before the card design
-  is final.
+  and Q9 (store the percentage as a column) need the Data Science owner. Phase 2 shipped the
+  fixed estimate label (D-10) and the browser-side percentage regardless; a "no" on Q1 swaps
+  `ESTIMATE_LABEL` for an expandable full text.
+- [Phase 2] Accepted limits a Phase 3 tester could notice: cards grow taller when a state changes
+  at 1100 to 1366 px (WR-01/02), and a Data unavailable city is counted but not named (WR-03).
+- [Phase 2] `live.js` is 25.3 kB against its 26 kB cap; any new script feature must trim or raise
+  the cap.
+- [Phase 2] Code review WR-04 (untested Phase 1 guard for `late_in_s` 0) is still open.
 
 ## Session
 
 **Last session:** 2026-11-29T22:41:32.456Z
-**Stopped at:** Completed 02-07-PLAN.md
+**Stopped at:** Phase 2 complete, ready to plan Phase 3
 **Resume file:** None
 
 ## Performance Metrics
