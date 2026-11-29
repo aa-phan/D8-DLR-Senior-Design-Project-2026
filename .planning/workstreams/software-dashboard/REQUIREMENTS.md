@@ -28,7 +28,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 ### Overview page (ch. 5.1)
 
 - [x] **OVR-01**: Four city cards, side by side, fixed order, no selector and no combined card.
-- [ ] **OVR-02**: A summary line counts cities per state and names late and below-normal cities;
+- [x] **OVR-02**: A summary line counts cities per state and names late and below-normal cities;
   it never combines cities' ratings.
 - [ ] **OVR-03**: A card opens its city's detail view by mouse and keyboard.
 
@@ -41,13 +41,13 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
   missing codes) and is not styled as an error.
 - [x] **STA-04**: Below normal (rounded percentage -1% or lower) is visibly distinct from
   Weather-based rating and uses the caution style.
-- [ ] **STA-05**: A "Provisional" badge appears when `is_provisional` is true.
+- [x] **STA-05**: A "Provisional" badge appears when `is_provisional` is true.
 
 ### Headline, freshness and label (ch. 5.3 to 5.5)
 
-- [ ] **HEAD-01**: The headline is the whole-percent difference from the normal rating, with amps
+- [x] **HEAD-01**: The headline is the whole-percent difference from the normal rating, with amps
   beneath (a named exception to the earlier PRD's SW-NF4, ch. 5.3).
-- [ ] **FRESH-01**: "Updated X min ago" and, unless late, "Current until" (90 minutes after the
+- [x] **FRESH-01**: "Updated X min ago" and, unless late, "Current until" (90 minutes after the
   rating's hour).
 - [x] **FRESH-02**: Age keeps counting from the last poll without trusting the desktop clock, and
   the state turns to Data late on time, even offline.
@@ -80,7 +80,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [x] **UI-13**: Loading state with no numbers.
 - [x] **UI-14**: Database-unreachable banner; cards keep ageing.
 - [x] **UI-15**: A city with no row shows Data late with "No rating received yet".
-- [ ] **UI-16**: WCAG 2.1 AA, keyboard use and screen-reader state announcements.
+- [x] **UI-16**: WCAG 2.1 AA, keyboard use and screen-reader state announcements.
 - [ ] **UI-17**: The usability review records each tester's satisfaction rating and an operator
   response time against a bar set before the test.
 - [x] **UI-18**: A page shows values or an explicit state within 5 seconds, and a refresh within

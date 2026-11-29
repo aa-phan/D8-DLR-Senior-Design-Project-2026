@@ -97,7 +97,7 @@ Plans:
   4. Each card opens its city's detail view by mouse and by keyboard.
   5. The overview passes the ISO 9241 items assigned to it in the Phase 1 traceability list.
 
-**Plans:** 4/7 plans executed
+**Plans:** 5/7 plans executed
 
 Plans:
 **Wave 1**
@@ -111,7 +111,7 @@ Plans:
 - [x] 02-04-PLAN.md - The overview at /: four card links, /city/slug/ redirect, summary line, card contents, layout, band, hover, Overview nav (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-05-PLAN.md - Browser script: split headline, Current until and Provisional writes, summary recount offline, stability and no-alarm tests (wave 4)
+- [x] 02-05-PLAN.md - Browser script: split headline, Current until and Provisional writes, summary recount offline, stability and no-alarm tests (wave 4)
 - [ ] 02-06-PLAN.md - Guards on the overview: UI-18 page bound, secret scan on redirects, extreme values; README and handoff URLs (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
@@ -135,5 +135,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
-| 2. Overview page | 4/7 | In Progress | - |
+| 2. Overview page | 5/7 | In Progress | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
