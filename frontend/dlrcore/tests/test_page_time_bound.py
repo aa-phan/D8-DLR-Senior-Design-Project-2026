@@ -37,6 +37,17 @@ class _TimedPageCase(TestCase):
         self.assertEqual(panel.get("data-state"), "loading")
         self.assertEqual(slot(panel, "label").text(), "Loading")
 
+    def overview_cards(self, response):
+        return parse(response.content.decode()).find_all("section", class_="city-card")
+
+    def assert_overview_loading(self, response):
+        """The overview shows four cards, each in the Loading state with the label Loading."""
+        cards = self.overview_cards(response)
+        self.assertEqual([card.get("data-city") for card in cards], list(CITY_KEYS))
+        for card in cards:
+            self.assertEqual(card.get("data-state"), "loading", card.get("data-city"))
+            self.assertEqual(slot(card, "label").text(), "Loading", card.get("data-city"))
+
 
 class UI18PageTimeTests(_TimedPageCase):
     """UI-18: with production settings, a page answers in under 5 s whatever the database does."""
@@ -60,6 +71,27 @@ class UI18PageTimeTests(_TimedPageCase):
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 5.0)
         self.assert_loading(response)
+
+    def test_ui_18_overview_answers_within_5_s_while_the_database_trickles_its_body(self):
+        server = use_slow_database(self, "trickle_body")
+
+        response, elapsed = self.get_timed("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(elapsed, 5.0)
+        self.assertLess(elapsed, settings.SUPABASE_DEADLINE_S + 1.0)
+        self.assert_overview_loading(response)
+        self.assertEqual(server.requests_seen, 1)
+
+    def test_ui_18_overview_answers_within_5_s_when_the_database_says_nothing_for_7_s(self):
+        use_slow_database(self, "silent", hold_s=7.0)
+
+        response, elapsed = self.get_timed("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(elapsed, 5.0)
+        self.assertLess(elapsed, settings.SUPABASE_DEADLINE_S + 1.0)
+        self.assert_overview_loading(response)
 
     def test_ui_18_one_card_page_answers_within_5_s_while_the_database_trickles_its_headers(self):
         use_slow_database(self, "trickle_headers")
@@ -131,6 +163,40 @@ class UI18PageDeadlineTests(_TimedPageCase):
         self.assertIn("Weather-based rating", body)
         (banner,) = banners_in_slot(parse(body))
         self.assertEqual(banner.get("data-banner"), "database")
+
+    def test_ui_18_overview_shows_cached_cards_under_the_database_banner_while_the_database_trickles(
+        self,
+    ):
+        server = use_slow_database(self, "ok", body=json.dumps(rows_all_four()).encode())
+        first, _ = self.get_timed("/")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(banners_in_slot(parse(first.content.decode())), [])
+        fresh_states = [card.get("data-state") for card in self.overview_cards(first)]
+        self.assertNotIn("loading", fresh_states)
+        server.mode = "trickle_body"
+
+        with self.settings(DLR_CACHE_TTL_S=0):
+            response, elapsed = self.get_timed("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(elapsed, 2.0)
+        root = parse(response.content.decode())
+        cards = root.find_all("section", class_="city-card")
+        self.assertEqual([card.get("data-city") for card in cards], list(CITY_KEYS))
+        self.assertEqual([card.get("data-state") for card in cards], fresh_states)
+        (banner,) = banners_in_slot(root)
+        self.assertEqual(banner.get("data-banner"), "database")
+
+    def test_ui_18_redirects_answer_without_a_database_read(self):
+        server = use_slow_database(self, "trickle_body")
+
+        for url in ("/?category=Austin", "/city/austin/", "/city/atlantis/"):
+            with self.subTest(url=url):
+                response, elapsed = self.get_timed(url)
+
+                self.assertEqual(response.status_code, 302)
+                self.assertLess(elapsed, 1.0)
+        self.assertEqual(server.requests_seen, 0)
 
     def test_ui_18_two_viewers_during_one_slow_read_both_answer_in_time(self):
         server = use_slow_database(self, "trickle_body")
