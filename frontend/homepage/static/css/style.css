@@ -356,6 +356,148 @@ button:focus-visible {
     padding-left: var(--space-lg);
 }
 
+/* Overview: summary lines and the four city cards (Phase 2, D-01 to D-18) */
+
+.overview-summary {
+    margin-bottom: var(--space-md);
+}
+
+.overview-summary p {
+    margin: 0;
+    min-height: 24px;
+}
+
+.summary-count {
+    font-weight: var(--weight-semibold);
+}
+
+.summary-named {
+    font-weight: var(--weight-regular);
+}
+
+/* Row-major, so the fixed order holds at every width. Four columns from 1100 px. */
+
+.city-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-lg);
+    align-items: stretch;
+}
+
+@media (max-width: 1099px) {
+    .city-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    .city-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.city-card {
+    display: flex;
+    min-width: 0;
+}
+
+/* The link is the visual card: a click anywhere on it opens the city (D-02). The top band
+   takes the role's edge colour (D-09); the background is the surface for every role. */
+
+.city-link {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--space-lg);
+    border: 1px solid var(--color-border);
+    border-top: 4px solid var(--neutral-edge);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.city-card[data-role="info"] .city-link {
+    border-top-color: var(--info-edge);
+}
+
+.city-card[data-role="neutral"] .city-link {
+    border-top-color: var(--neutral-edge);
+}
+
+.city-card[data-role="caution"] .city-link {
+    border-top-color: var(--caution-edge);
+}
+
+/* Hover changes the side and bottom borders only, so the band keeps its colour (D-11). */
+
+.city-link:hover {
+    border-left-color: var(--color-text);
+    border-right-color: var(--color-text);
+    border-bottom-color: var(--color-text);
+    cursor: pointer;
+}
+
+.city-link > * {
+    margin: 0;
+}
+
+.city-link > * + * {
+    margin-top: var(--space-md);
+}
+
+.city-link > .amps-line + .age-line,
+.city-link > .age-line + .until-line {
+    margin-top: var(--space-xs);
+}
+
+.city-link > .estimate-label {
+    margin-top: auto;
+    padding-top: var(--space-md);
+    color: var(--color-text-muted);
+}
+
+.card-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    min-height: 32px;
+}
+
+.provisional-badge {
+    flex: none;
+    padding: 0 var(--space-xs);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    font-size: var(--text-body);
+    font-weight: var(--weight-semibold);
+    line-height: 1.5;
+}
+
+.city-link .headline {
+    min-height: calc(var(--text-headline) * 1.2 * 2);
+}
+
+.headline-figure {
+    display: block;
+    font-size: var(--text-headline);
+}
+
+.headline-words {
+    display: block;
+    font-size: var(--text-heading);
+    line-height: 1.2;
+}
+
+.until-line {
+    min-height: 24px;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Empty state, notes and helpers */
 
 .empty-state {

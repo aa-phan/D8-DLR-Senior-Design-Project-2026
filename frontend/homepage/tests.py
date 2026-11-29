@@ -680,7 +680,7 @@ class HistoryTests(PageTestCase):
         self.assertEqual(nav.get("aria-label"), "Pages")
         current = [a.text() for a in nav.find_all("a") if a.get("aria-current") == "page"]
         self.assertEqual(current, ["History"])
-        self.assertEqual([a.text() for a in nav.find_all("a")], ["Ratings", "History", "Forecast"])
+        self.assertEqual([a.text() for a in nav.find_all("a")], ["Overview", "History", "Forecast"])
         self.assertEqual(
             root.one(class_="note").text(), "Rating history is not available on this page yet."
         )
@@ -697,10 +697,10 @@ class HistoryTests(PageTestCase):
         self.assertEqual(root.one(class_="empty-state").one("h2").text(), "Choose a city")
         self.assertEqual(fetch.call_count, 0)
 
-    def test_home_marks_ratings_as_the_current_page(self):
+    def test_overview_marks_overview_as_the_current_page(self):
         _, root, _ = self.render("/", [])
         current = [a.text() for a in root.one("nav").find_all("a") if a.has("aria-current")]
-        self.assertEqual(current, ["Ratings"])
+        self.assertEqual(current, ["Overview"])
 
     def test_history_shows_data_unavailable_instead_of_crashing_on_a_failed_read(self):
         _, root, _ = self.render_error("/history/?category=El Paso", "connection")

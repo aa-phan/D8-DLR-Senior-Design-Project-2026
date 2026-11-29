@@ -10,6 +10,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.core.cache import cache
+from django.test import SimpleTestCase
 
 from dlrcore.states import REASON_TEXT, REASON_NOT_RECORDED, STATION_UNREACHABLE, UNKNOWN_CHECK
 from dlrcore.supabase import UpstreamError
@@ -496,3 +497,156 @@ class EstimateLabelTests(PageTestCase):
                 count = path.read_text(encoding="utf-8").count(self.LABEL)
                 found.extend([relative.as_posix()] * count)
         self.assertEqual(found, ["homepage/views.py"])
+
+
+# ---------------------------------------------------------------------------
+# Task 3: layout, band, hover, nav and the absence of controls
+# ---------------------------------------------------------------------------
+
+# Selectors of the rules this phase adds; their spacing values are checked.
+_NEW_RULE_WORDS = (
+    "city-grid",
+    "city-card",
+    "city-link",
+    "overview-summary",
+    "summary-count",
+    "summary-named",
+    "card-name-row",
+    "provisional-badge",
+    "headline-figure",
+    "headline-words",
+    "until-line",
+)
+_SPACING_PROPERTIES = re.compile(r"^(margin|padding|gap|row-gap|column-gap)(-[a-z]+)?$")
+_SPACE_VALUE = re.compile(r"^(0|auto|var\(--space-[a-z0-9]+\))$")
+
+
+class OverviewStylesheetTests(SimpleTestCase):
+    """UI-01, UI-11, D-09, D-11: the overview rules add no colour, size or spacing value."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        path = Path(settings.BASE_DIR) / "homepage" / "static" / "css" / "style.css"
+        cls.source = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+        cls.rules = [
+            (selector.strip(), body)
+            for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", cls.source)
+        ]
+
+    def declarations(self, body):
+        found = {}
+        for chunk in body.split(";"):
+            if ":" in chunk:
+                name, value = chunk.split(":", 1)
+                found[name.strip()] = " ".join(value.split())
+        return found
+
+    def rules_for(self, selector):
+        """The declarations of each rule whose selector list names exactly ``selector``."""
+        return [
+            self.declarations(body)
+            for text, body in self.rules
+            if selector in [part.strip() for part in text.split(",")]
+        ]
+
+    def rule_for(self, selector):
+        merged = {}
+        for declarations in self.rules_for(selector):
+            merged.update(declarations)
+        return merged
+
+    def test_the_grid_and_its_two_breakpoints(self):
+        base, medium, small = [r["grid-template-columns"] for r in self.rules_for(".city-grid")]
+        self.assertEqual(base, "repeat(4, minmax(0, 1fr))")
+        self.assertEqual(medium, "repeat(2, minmax(0, 1fr))")
+        self.assertEqual(small, "minmax(0, 1fr)")
+        self.assertIn("@media (max-width: 1099px)", self.source)
+        self.assertIn("@media (max-width: 767px)", self.source)
+        self.assertEqual(self.rule_for(".city-grid").get("display"), "grid")
+
+    def test_each_band_rule_uses_only_its_roles_edge_token(self):
+        for role, token in (
+            ("info", "--info-edge"),
+            ("neutral", "--neutral-edge"),
+            ("caution", "--caution-edge"),
+        ):
+            with self.subTest(role=role):
+                rule = self.rule_for(f'.city-card[data-role="{role}"] .city-link')
+                self.assertEqual(rule, {"border-top-color": f"var({token})"})
+
+    def test_hover_changes_the_sides_and_bottom_only(self):
+        hover = self.rule_for(".city-link:hover")
+        for side in ("border-left-color", "border-right-color", "border-bottom-color"):
+            self.assertEqual(hover.get(side), "var(--color-text)", side)
+        self.assertNotIn("border-top-color", hover)
+        self.assertNotIn("border-color", hover)
+        self.assertEqual(hover.get("cursor"), "pointer")
+
+    def test_the_card_has_a_four_pixel_band_and_a_surface_background(self):
+        link = self.rule_for(".city-link")
+        self.assertTrue(link["border-top"].startswith("4px solid"))
+        self.assertEqual(link["background"], "var(--color-surface)")
+
+    def test_no_card_rule_uses_a_tint(self):
+        for text, body in self.rules:
+            if "city-link" in text or "city-card" in text:
+                with self.subTest(selector=text):
+                    self.assertNotIn("-bg", body)
+
+    def test_no_colour_size_or_shadow_outside_the_tokens(self):
+        outside_root = re.sub(r":root\s*\{[^}]*\}", "", self.source)
+        self.assertEqual(re.findall(r"#[0-9A-Fa-f]{3,8}\b", outside_root), [])
+        for value in re.findall(r"font-size:\s*([^;]+);", self.source):
+            self.assertTrue(value.startswith("var(--text-"), value)
+        self.assertNotIn("box-shadow", self.source)
+
+    def test_spacing_of_the_new_rules_uses_only_space_tokens_zero_or_auto(self):
+        checked = 0
+        for text, body in self.rules:
+            if not any(word in text for word in _NEW_RULE_WORDS):
+                continue
+            for name, value in self.declarations(body).items():
+                if _SPACING_PROPERTIES.match(name):
+                    checked += 1
+                    for part in value.split():
+                        self.assertRegex(part, _SPACE_VALUE, f"{text} {name}: {value}")
+        self.assertGreater(checked, 8)
+
+    def test_reserved_rows(self):
+        self.assertEqual(self.rule_for(".overview-summary p").get("min-height"), "24px")
+        self.assertEqual(self.rule_for(".until-line").get("min-height"), "24px")
+        self.assertEqual(self.rule_for(".card-name-row").get("min-height"), "32px")
+        self.assertEqual(
+            self.rule_for(".city-link .headline").get("min-height"),
+            "calc(var(--text-headline) * 1.2 * 2)",
+        )
+
+
+class NavTests(PageTestCase):
+    """D-06 and D-03: Overview, History, Forecast on every page, with the way back."""
+
+    def test_the_nav_reads_overview_history_forecast_everywhere(self):
+        for url in ("/", "/history/", "/forecast/"):
+            with self.subTest(url=url):
+                _, root, _ = self.render(url, all_cities())
+                links = root.one("nav").find_all("a")
+                self.assertEqual([a.text() for a in links], ["Overview", "History", "Forecast"])
+                self.assertEqual(links[0].get("href"), "/")
+
+    def test_the_overview_link_is_current_on_the_overview(self):
+        _, root, _ = self.render("/", all_cities())
+        current = [a for a in root.one("nav").find_all("a") if a.has("aria-current")]
+        self.assertEqual([a.text() for a in current], ["Overview"])
+        self.assertEqual(current[0].get("aria-current"), "page")
+
+
+class NoControlsTests(PageTestCase):
+    """UI-12: the overview has nothing to press, type into or play."""
+
+    def test_no_control_elements(self):
+        for kwargs in (dict(rows=all_cities()), dict(error="timeout"), dict(error="connection")):
+            with self.subTest(kwargs=kwargs):
+                _, root, _ = get_overview(self, **kwargs)
+                for tag in ("button", "form", "select", "input", "textarea", "dialog", "audio", "video"):
+                    self.assertEqual(root.find_all(tag), [], tag)
