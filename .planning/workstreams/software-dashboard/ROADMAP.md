@@ -97,7 +97,23 @@ Plans:
   4. Each card opens its city's detail view by mouse and by keyboard.
   5. The overview passes the ISO 9241 items assigned to it in the Phase 1 traceability list.
 
-**Plans**: TBD
+**Plans:** 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md - Retarget the ~87 one-card tests to /history/ behind ONE_CARD_URL, so D-05 breaks nothing (wave 1)
+- [ ] 02-02-PLAN.md - UI-05 contrast check and the vendored axe-core 4.14.1, hash-checked, behind the owner's checkpoint (wave 1, checkpoint)
+- [ ] 02-03-PLAN.md - Foundation contract: headline split, summary block and composer with shared vectors, city slugs, shared badge partial (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-04-PLAN.md - The overview at /: four card links, /city/slug/ redirect, summary line, card contents, layout, band, hover, Overview nav (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-05-PLAN.md - Browser script: split headline, Current until and Provisional writes, summary recount offline, stability and no-alarm tests (wave 3)
+- [ ] 02-06-PLAN.md - Guards on the overview: UI-18 page bound, secret scan on redirects, extreme values; README and handoff URLs (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-07-PLAN.md - Browser evidence: 1366x768 fit, greyscale cues, hierarchy, mouse and keyboard navigation, axe scan in every state, reduced motion (wave 4)
 
 ### Phase 3: Integration and usability review
 
@@ -117,5 +133,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
-| 2. Overview page | 0/TBD | Not started | - |
+| 2. Overview page | 0/7 | Not started | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
