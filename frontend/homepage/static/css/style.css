@@ -359,7 +359,7 @@ button:focus-visible {
 /* Overview: summary lines and the four city cards (Phase 2, D-01 to D-18) */
 
 .overview-summary {
-    margin-bottom: var(--space-md);
+    margin-bottom: var(--space-sm);
 }
 
 .overview-summary p {
@@ -410,7 +410,8 @@ button:focus-visible {
     flex: 1;
     box-sizing: border-box;
     min-width: 0;
-    padding: var(--space-lg);
+    padding-block: var(--space-md);
+    padding-inline: var(--space-lg);
     border: 1px solid var(--color-border);
     border-top: 4px solid var(--neutral-edge);
     border-radius: var(--radius);
@@ -453,9 +454,17 @@ button:focus-visible {
     margin-top: var(--space-xs);
 }
 
+/* The name and its badge read as one group, and the reasons follow the freshness lines closely:
+   this keeps the tallest card (Data unavailable) inside a 768 px viewport (OVR-01, UI-01). */
+
+.city-link > .card-name-row + .state-badge,
+.city-link > .until-line + .reasons {
+    margin-top: var(--space-sm);
+}
+
 .city-link > .estimate-label {
     margin-top: auto;
-    padding-top: var(--space-md);
+    padding-top: var(--space-sm);
     color: var(--color-text-muted);
 }
 

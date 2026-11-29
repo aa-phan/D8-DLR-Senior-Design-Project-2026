@@ -8,8 +8,10 @@ overview under Playwright's fake clock with the database stubbed, the way the fo
 """
 
 import json
+import os
 from pathlib import Path
 
+from django.core.cache import cache
 from django.test import tag
 from playwright.sync_api import expect
 
@@ -36,6 +38,21 @@ SUMMARY_VECTORS = (
     Path(__file__).resolve().parents[1] / "dlrcore" / "tests" / "summary_vectors.json"
 )
 DOT = "·"
+
+
+def shot(page, name):
+    """Save a full-page screenshot when DLR_SCREENSHOT_DIR is set (the manual review reads them)."""
+    folder = os.environ.get("DLR_SCREENSHOT_DIR")
+    if folder:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        page.bring_to_front()
+        page.screenshot(path=str(Path(folder) / f"{name}.png"), full_page=True, timeout=60000)
+
+
+def worst_case_rows():
+    """Every card at its longest content: Austin provisional, Corpus Christi below normal, Midland
+    on the normal rating with the G6 reason (the longest, two lines on a card), El Paso late."""
+    return rows_all_states(midland_gates=("G6",))
 
 
 def weather_based_rows():
@@ -449,3 +466,235 @@ class StabilityTests(OverviewLiveTestCase):
         self.jump(page, "05:00")
         self.jump(page, "05:00")
         self.assert_fixed_order(page)
+
+
+# Elements inside a card that are wider than their own box, or that stick out of the card link.
+OVERFLOWING_IN_CARDS = """() => {
+  const found = [];
+  for (const link of document.querySelectorAll('section.city-card a.city-link')) {
+    const edge = link.getBoundingClientRect().right;
+    for (const el of link.querySelectorAll('*')) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || el.closest('[hidden]') || el.classList.contains('sr-only')) continue;
+      const inside = el.closest('.sr-only') === null;
+      if (inside && rect.right > edge + 0.5) {
+        found.push(el.tagName + '.' + el.className + ' sticks out ' + (rect.right - edge));
+      }
+      if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth) {
+        found.push(el.tagName + '.' + el.className + ' ' + el.scrollWidth + '>' + el.clientWidth);
+      }
+    }
+  }
+  return found;
+}"""
+PAGE_WIDTHS = """() => ({
+  scroll: document.documentElement.scrollWidth,
+  client: document.documentElement.clientWidth,
+})"""
+BADGE_WIDTHS = """() => [...document.querySelectorAll('p.state-badge')].map(
+  el => ({scroll: el.scrollWidth, client: el.clientWidth}))"""
+
+
+@tag("browser")
+class OverviewLayoutTests(OverviewLiveTestCase):
+    """OVR-01, UI-01 and the UI-SPEC layout considerations E1, E2, E3, E5, E7, measured as
+    bounding boxes and widths, not by eye. Set DLR_SCREENSHOT_DIR to save the screenshots."""
+
+    def open(self, rows, **viewport):
+        """Load the overview with the database stubbed to these rows, on a clean cache."""
+        cache.clear()
+        if hasattr(self, "fetch"):
+            self.fetch.side_effect = None
+            self.fetch.return_value = rows
+        else:
+            self.stub_fetch(rows)
+        return self.load_overview(**viewport)
+
+    def assert_no_horizontal_overflow(self, page):
+        widths = page.evaluate(PAGE_WIDTHS)
+        self.assertLessEqual(widths["scroll"], widths["client"], widths)
+
+    def assert_four_in_view(self, page, width, height):
+        """The four cards side by side in the fixed order, each box and the summary inside."""
+        self.assert_fixed_order(page)
+        *cards, summary = page.evaluate(
+            """(keys) => [...keys.map(k => `[data-city='${k}']`), 'div.overview-summary'].map(
+              s => { const r = document.querySelector(s).getBoundingClientRect();
+                     return {x: r.x, y: r.y, width: r.width, height: r.height}; })""",
+            list(CITY_KEYS),
+        )
+        self.assertEqual({round(card["y"], 1) for card in cards}, {round(cards[0]["y"], 1)})
+        xs = [card["x"] for card in cards]
+        self.assertEqual(xs, sorted(xs))
+        self.assertEqual(len(set(xs)), 4)
+        for card in cards:
+            self.assertGreaterEqual(card["x"], 0)
+            self.assertLessEqual(card["x"] + card["width"], width)
+            self.assertGreaterEqual(card["y"], 0)
+            self.assertLessEqual(card["y"] + card["height"], height, card)
+        self.assertLessEqual(summary["y"] + summary["height"], height)
+        self.assertEqual(page.locator("section.city-card").count(), 4)
+        self.assertEqual(page.locator("select").count(), 0)  # OVR-01: no selector
+        self.assert_no_horizontal_overflow(page)
+        return max(card["y"] + card["height"] for card in cards)
+
+    def test_four_cards_fit_1366_by_768(self):
+        """OVR-01, UI-01: with every card at its longest content, all four sit side by side in
+        the fixed order inside the 1366 by 768 viewport. A vertical scrollbar that only shows the
+        page's empty bottom padding does not fail this (02-RESEARCH Pitfall 2)."""
+        for name, rows, shot_name in (
+            ("all states", rows_all_states(), "overview-1366x768"),
+            ("worst case", worst_case_rows(), "overview-worst-1366x768"),
+        ):
+            with self.subTest(fixture=name):
+                page = self.open(rows, width=1366, height=768)
+                self.assertEqual(self.card_text(page, "MIDLAND", "label"), "Normal rating in use")
+                self.assert_four_in_view(page, 1366, 768)
+                shot(page, shot_name)
+
+    def test_four_cards_fit_1920_by_1080(self):
+        """UI-01: the same checks on the larger desk monitor."""
+        page = self.open(worst_case_rows(), width=1920, height=1080)
+        self.assert_four_in_view(page, 1920, 1080)
+        shot(page, "overview-1920x1080")
+
+    def test_one_column_at_390_by_844(self):
+        """UI-01: on a phone the cards stack in the fixed order, one column, vertical scroll only."""
+        page = self.open(worst_case_rows(), width=390, height=844)
+        self.assert_fixed_order(page)
+        cards = self.boxes(page)[:4]
+        self.assertEqual({round(card["x"], 1) for card in cards}, {round(cards[0]["x"], 1)})
+        ys = [card["y"] for card in cards]
+        self.assertEqual(ys, sorted(ys))
+        self.assertEqual(len(set(ys)), 4)
+        for card in cards:
+            self.assertGreaterEqual(card["x"], 0)
+            self.assertLessEqual(card["x"] + card["width"], 390)
+        self.assert_no_horizontal_overflow(page)
+        shot(page, "overview-390x844")
+
+    def test_no_horizontal_overflow_from_320_to_1920(self):
+        """UI-01, E2, E3: nothing overflows sideways, no state label is clipped, and no element
+        inside a card is wider than its box or sticks out of the card."""
+        page = self.open(worst_case_rows(), width=1366, height=768)
+        for width in (320, 768, 1024, 1280, 1366, 1920):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": 768})
+                page.wait_for_timeout(100)
+                self.assert_no_horizontal_overflow(page)
+                for badge in page.evaluate(BADGE_WIDTHS):
+                    self.assertLessEqual(badge["scroll"], badge["client"], badge)
+                self.assertEqual(page.evaluate(OVERFLOWING_IN_CARDS), [])
+
+    def test_e1_a_database_banner_moves_no_card(self):
+        """E1 (overflow, backstop): at 1366 and 1024 px wide a database banner on the overview is
+        one line inside the 48 px slot and moves no card. Screenshots are saved for the review."""
+        for width in (1366, 1024):
+            with self.subTest(width=width):
+                page = self.open(rows_all_states(), width=width, height=768)
+                slot = "div.banner-slot"
+                before = (self.boxes(page), page.locator(slot).bounding_box())
+                self.ttl_zero()
+                self.fetch.side_effect = UpstreamError("connection")
+                self.poll(page)
+                expect(self.banners(page)).to_have_count(1)
+                self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
+                after = (self.boxes(page), page.locator(slot).bounding_box())
+                self.assertEqual(before, after)
+                banner = self.banners(page).first.bounding_box()
+                self.assertLessEqual(banner["height"], after[1]["height"])
+                self.assertEqual(
+                    self.card_text(page, "AUSTIN", "label"), "Weather-based rating"
+                )  # cached values stay
+                self.assert_no_horizontal_overflow(page)
+                if width == 1366:
+                    shot(page, "overview-e1-1366")
+        # Below 1024 px a wrapped banner may grow the slot once (owner-accepted 2026-11-26).
+        page = self.open(rows_all_states(), width=768, height=1024)
+        self.ttl_zero()
+        self.fetch.side_effect = UpstreamError("connection")
+        self.poll(page)
+        expect(self.banners(page)).to_have_count(1)
+        self.assert_no_horizontal_overflow(page)
+        shot(page, "overview-e1-768")
+
+    def test_banner_text_wraps_inside_the_banner_e1_long_text(self):
+        """E1 (long-text, covered): the banner text on the overview is never truncated or clipped."""
+        page = self.open(rows_all_states(), width=320, height=768)
+        self.ttl_zero()
+        self.fetch.side_effect = UpstreamError("connection")
+        self.poll(page)
+        expect(self.banners(page)).to_have_count(1)
+        banner = self.banners(page).first
+        box, text = banner.bounding_box(), banner.locator("p").bounding_box()
+        self.assertLessEqual(text["x"] + text["width"], box["x"] + box["width"] + 0.5)
+        self.assertLessEqual(text["y"] + text["height"], box["y"] + box["height"] + 0.5)
+        fit = banner.evaluate("el => ({s: el.scrollWidth, c: el.clientWidth, h: el.scrollHeight, k: el.clientHeight})")
+        self.assertLessEqual(fit["s"], fit["c"], fit)
+        self.assertLessEqual(fit["h"], fit["k"], fit)
+
+    def test_e3_a_third_reason_line_moves_nothing_above_it(self):
+        """E3 (long-text, covered): a synthetic third reason extends the card downward and moves
+        nothing above it."""
+        parts = ".card-name-row", "p.state-badge", ".headline-row", ".amps-line", ".age-line"
+        found = {}
+        for name, gates in (("one", ("G4",)), ("three", ("G4", "G1", "G6"))):
+            page = self.open(rows_all_states(midland_gates=gates), width=1366, height=768)
+            card = "[data-city='MIDLAND']"
+            found[name] = {
+                "reasons": page.locator(f"{card} li[data-slot='reason']:visible").count(),
+                "card": page.locator(card).bounding_box(),
+                "parts": [page.locator(f"{card} {part}").first.bounding_box() for part in parts],
+            }
+        self.assertEqual(found["one"]["reasons"], 1)
+        self.assertEqual(found["three"]["reasons"], 3)
+        self.assertEqual(found["one"]["parts"], found["three"]["parts"])
+        self.assertGreater(found["three"]["card"]["height"], found["one"]["card"]["height"])
+        self.assertEqual(found["one"]["card"]["y"], found["three"]["card"]["y"])
+
+    def test_e5_nav_links_wrap_at_320(self):
+        """E5 (overflow, covered): at 320 px the three nav links wrap to a second row, none is
+        hidden or overlaps."""
+        page = self.open(rows_all_states(), width=320, height=568)
+        links = page.locator("nav.site-nav a")
+        self.assertEqual(links.count(), 3)
+        boxes = []
+        for index in range(3):
+            self.assertTrue(links.nth(index).is_visible())
+            box = links.nth(index).bounding_box()
+            self.assertGreaterEqual(box["x"], 0)
+            self.assertLessEqual(box["x"] + box["width"], 320)
+            boxes.append(box)
+        for first in range(3):
+            for second in range(first + 1, 3):
+                a, b = boxes[first], boxes[second]
+                apart = (
+                    a["x"] + a["width"] <= b["x"]
+                    or b["x"] + b["width"] <= a["x"]
+                    or a["y"] + a["height"] <= b["y"]
+                    or b["y"] + b["height"] <= a["y"]
+                )
+                self.assertTrue(apart, (a, b))
+
+    def test_e7_longest_reason_at_200_percent_zoom(self):
+        """E7 (long-text, backstop): the longest reason wraps within a card; at 200% zoom on a
+        1366 px window (a 683 px wide layout) there is no horizontal scroll (WCAG 1.4.4)."""
+        page = self.open(worst_case_rows(), width=683, height=384)
+        self.assertEqual(
+            self.card_text(page, "MIDLAND", "reason"),
+            "An automatic check found the reading unusual, or could not run",
+        )
+        self.assert_no_horizontal_overflow(page)
+        self.assertEqual(page.evaluate(OVERFLOWING_IN_CARDS), [])
+        shot(page, "overview-e7-zoom200")
+
+    def test_e9_data_unavailable_cards_fit_1366_by_768(self):
+        """E9 (overflow, backstop): the Data unavailable sentence is the tallest card content; with
+        the never-had-data fixture every card's bottom is inside the viewport."""
+        page, _ = self.open_loading(lambda route: route.abort())
+        expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+            "Data unavailable"
+        )
+        self.assertEqual(self.summary(page), ("4 data unavailable", ""))
+        self.assert_four_in_view(page, 1366, 768)
+        shot(page, "overview-e9-unavailable-1366x768")
