@@ -40,7 +40,7 @@ Overview layout (Phase 2 addition):
 |----------|-------|
 | Container | the shared `.page` container: `max-width: 1440px`, centred, side padding 32px (xl) |
 | Order, top to bottom | header, banner slot (48px minimum, inherited), summary block, card grid |
-| Summary block | two lines, each `min-height: 24px`, 16px (md) below the block |
+| Summary block | two lines, each `min-height: 24px`, 8px (sm) below the block |
 | Card grid | CSS grid, row-major so the fixed order Austin, Corpus Christi, Midland, El Paso holds at every width; gap 24px (lg); cards in a row stretch to equal height |
 | 1100px and wider | four equal columns. At 1920 the content width is 1376px and each card is about 326px; at 1366 it is 1302px and each card is about 307px (01-UI-SPEC lock) |
 | 768px to 1099px | two equal columns (as-built choice inside CONTEXT Claude's Discretion) |
@@ -53,7 +53,6 @@ Card internals (Phase 2 addition):
 |----------|-------|
 | Card padding | 16px (md) top and bottom, 24px (lg) left and right |
 | Gap between row groups | 16px (md); 8px (sm) from name row to state badge and from "Current until" to the reasons |
-| Gap below the summary lines | 8px (sm) |
 | Gap inside the freshness group | 4px (xs) between amps and age lines and between age and "Current until" lines |
 | Estimate label | pushed to the card bottom (`margin-top: auto`) with 8px (sm) above it |
 | Name row | `min-height: 32px`, 8px (sm) gap between name and Provisional badge |
