@@ -91,6 +91,22 @@ def headline_for_percent(percent):
     return "Same as normal"
 
 
+def split_headline(headline):
+    """Split a headline into ``(figure, words)``: "+18% above normal" -> ("+18%", "above normal").
+
+    D-08: the split is the server's, so the browser never cuts a phrase.
+    ``headline_for_percent`` stays the one writer of the wording. A headline whose first token
+    is not a percentage ("Same as normal", "At normal rating", "Use normal rating") is word
+    only: it comes back whole with ``None`` as the words. It never raises, for any input.
+    """
+    if not isinstance(headline, str):
+        return (headline, None)
+    figure, separator, words = headline.partition(" ")
+    if separator and figure.endswith("%") and words:
+        return (figure, words)
+    return (headline, None)
+
+
 def parse_timestamp(value):
     """An aware datetime from an ISO 8601 string, or None.
 

@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
 from dlrcore.datalayer import LATEST_SELECT, LatestRatings
-from dlrcore.payload import banner_for, build_payload
+from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
 from dlrcore.states import CITIES
 from dlrcore.supabase import UpstreamError
 from dlrcore.tests import fixtures as fx
@@ -70,7 +70,7 @@ class ApiTracerTests(TestCase):
 
         self.assertEqual(
             set(payload),
-            {"schema", "refresh_after_s", "generated_display", "database", "cities"},
+            {"schema", "refresh_after_s", "generated_display", "database", "cities", "summary"},
         )
         self.assertEqual(
             set(payload["database"]), {"reachable", "never_had_data", "last_success_display"}
@@ -78,15 +78,23 @@ class ApiTracerTests(TestCase):
         self.assertEqual(
             set(payload["cities"][0]),
             {
-                "key", "name", "state", "role", "label", "headline", "amps_line", "reasons",
+                "key", "name", "state", "role", "label", "headline", "headline_figure",
+                "headline_words", "amps_line", "reasons",
                 "age_prefix", "age_s", "age_text", "age_line", "late_in_s",
                 "current_until_display", "is_provisional", "announce", "late",
             },
         )
         self.assertEqual(
             set(payload["cities"][0]["late"]),
-            {"state", "role", "label", "headline", "amps_line", "age_prefix", "announce"},
+            {
+                "state", "role", "label", "headline", "headline_figure", "headline_words",
+                "amps_line", "age_prefix", "announce",
+            },
         )
+        self.assertEqual(set(payload["summary"]), {"count", "named"})
+        for group in payload["summary"].values():
+            for item in group:
+                self.assertEqual(set(item), {"state", "label"})
 
     def test_post_is_not_allowed(self):
         response = self.client.post("/api/ratings/")
@@ -432,3 +440,80 @@ class PayloadThroughTheEndpointTests(TestCase):
             payload = self.client.get("/api/ratings/").json()
         self.assertEqual({c["state"] for c in payload["cities"]}, {"data_unavailable"})
         self.assertEqual(banner_for(payload), {"kind": "never", "time": None})
+
+
+class OverviewContractThroughTheEndpointTests(TestCase):
+    """D-08, D-14, D-17: the headline split and the summary block reach the JSON (schema 1)."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _payload(self, rows):
+        with mock.patch("dlrcore.supabase.fetch") as fetch:
+            fetch.return_value = rows
+            return self.client.get("/api/ratings/").json()
+
+    def test_headline_split_for_each_state(self):
+        cities = self._payload(fx.rows_all_states())["cities"]
+        self.assertEqual(
+            [(c["state"], c["headline_figure"], c["headline_words"]) for c in cities],
+            [
+                ("weather_based", "+18%", "above normal"),
+                ("below_normal", "18%", "below normal"),
+                ("normal_in_use", "At normal rating", None),
+                ("data_late", "Use normal rating", None),
+            ],
+        )
+        for city in cities:
+            with self.subTest(city=city["key"]):
+                self.assertEqual(city["late"]["headline_figure"], "Use normal rating")
+                self.assertIsNone(city["late"]["headline_words"])
+
+    def test_same_as_normal_is_word_only(self):
+        rows = [fx.row("AUSTIN", rating_amps=1824)]
+        austin = self._payload(rows)["cities"][0]
+        self.assertEqual(austin["headline"], "Same as normal")
+        self.assertEqual(austin["headline_figure"], "Same as normal")
+        self.assertIsNone(austin["headline_words"])
+
+    def test_the_summary_block_is_the_d17_order(self):
+        summary = self._payload(fx.rows_all_states())["summary"]
+        self.assertEqual(
+            summary["count"],
+            [
+                {"state": "weather_based", "label": "weather-based"},
+                {"state": "below_normal", "label": "below normal"},
+                {"state": "normal_in_use", "label": "normal rating in use"},
+                {"state": "data_late", "label": "data late"},
+                {"state": "data_unavailable", "label": "data unavailable"},
+            ],
+        )
+        self.assertEqual(
+            summary["named"],
+            [
+                {"state": "data_late", "label": "Data late"},
+                {"state": "below_normal", "label": "Below normal"},
+            ],
+        )
+
+    def test_the_summary_block_carries_no_number(self):
+        summary = self._payload(fx.rows_all_states())["summary"]
+        self.assertNotRegex(json.dumps(summary), r"\d")
+
+    def test_a_caller_that_changes_its_payload_cannot_change_the_next_one(self):
+        first = build_unavailable_payload()
+        first["summary"]["count"].clear()
+        first["summary"]["named"][0]["label"] = "changed"
+        again = build_unavailable_payload()
+        self.assertEqual(len(again["summary"]["count"]), 5)
+        self.assertEqual(again["summary"]["named"][0]["label"], "Data late")
+
+    def test_the_unavailable_payload_carries_the_new_keys(self):
+        payload = build_unavailable_payload()
+        self.assertEqual(set(payload["summary"]), {"count", "named"})
+        for entry in payload["cities"]:
+            with self.subTest(city=entry["key"]):
+                self.assertIn("headline_figure", entry)
+                self.assertIn("headline_words", entry)
+                self.assertIn("headline_figure", entry["late"])
+                self.assertIn("headline_words", entry["late"])

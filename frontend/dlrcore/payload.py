@@ -12,12 +12,29 @@ from datetime import datetime, timezone
 from django.conf import settings
 
 from .datalayer import LatestRatings
-from .formatting import age_phrase, age_words, central_time_display
+from .formatting import age_phrase, age_words, central_time_display, split_headline
 from .states import CITIES, decide_state
 
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
+
+# The summary block's words and orders as data (D-14, D-17). "count" is the order of the count
+# line, "named" the order of the second line that names cities. Changing an order, or adding a
+# group, is a one-line edit here. States and words only, never a rating value (DATA-06).
+SUMMARY = {
+    "count": (
+        ("weather_based", "weather-based"),
+        ("below_normal", "below normal"),
+        ("normal_in_use", "normal rating in use"),
+        ("data_late", "data late"),
+        ("data_unavailable", "data unavailable"),
+    ),
+    "named": (
+        ("data_late", "Data late"),
+        ("below_normal", "Below normal"),
+    ),
+}
 
 
 def _spoken_headline(headline):
@@ -77,6 +94,8 @@ def _entry(state):
     """One city's schema 1 entry from its decided state."""
     late = state.late
     until = state.current_until_utc
+    headline_figure, headline_words = split_headline(state.headline)
+    late_figure, late_words = split_headline(late.headline)
     return {
         "key": state.key,
         "name": state.name,
@@ -84,6 +103,8 @@ def _entry(state):
         "role": state.role,
         "label": state.label,
         "headline": state.headline,
+        "headline_figure": headline_figure,
+        "headline_words": headline_words,
         "amps_line": state.amps_line,
         "reasons": list(state.reasons),
         "age_prefix": state.age_prefix,
@@ -99,10 +120,20 @@ def _entry(state):
             "role": late.role,
             "label": late.label,
             "headline": late.headline,
+            "headline_figure": late_figure,
+            "headline_words": late_words,
             "amps_line": late.amps_line,
             "age_prefix": late.age_prefix,
             "announce": _late_announce(state),
         },
+    }
+
+
+def _summary_block():
+    """A fresh copy of SUMMARY as lists of {state, label}, so a caller cannot change the constant."""
+    return {
+        group: [{"state": state, "label": label} for state, label in items]
+        for group, items in SUMMARY.items()
     }
 
 
@@ -122,6 +153,7 @@ def build_payload(result, *, now_utc=None):
             ),
         },
         "cities": [_city_entry(key, name, result) for key, name in CITIES],
+        "summary": _summary_block(),
     }
 
 

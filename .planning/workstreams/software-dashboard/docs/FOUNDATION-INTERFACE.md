@@ -43,6 +43,8 @@ A real `build_payload` run on the fixture `ROW_WEATHER_BASED` (Austin, 2,150 A a
       "role": "info",
       "label": "Weather-based rating",
       "headline": "+18% above normal",
+      "headline_figure": "+18%",
+      "headline_words": "above normal",
       "amps_line": "2,150 A per wire · normal 1,825 A",
       "reasons": [],
       "age_prefix": "Updated",
@@ -58,12 +60,27 @@ A real `build_payload` run on the fixture `ROW_WEATHER_BASED` (Austin, 2,150 A a
         "role": "caution",
         "label": "Data late",
         "headline": "Use normal rating",
+        "headline_figure": "Use normal rating",
+        "headline_words": null,
         "amps_line": "1,825 A per wire",
         "age_prefix": "Last updated",
         "announce": "Austin, data late, use normal rating"
       }
     }
-  ]
+  ],
+  "summary": {
+    "count": [
+      {"state": "weather_based", "label": "weather-based"},
+      {"state": "below_normal", "label": "below normal"},
+      {"state": "normal_in_use", "label": "normal rating in use"},
+      {"state": "data_late", "label": "data late"},
+      {"state": "data_unavailable", "label": "data unavailable"}
+    ],
+    "named": [
+      {"state": "data_late", "label": "Data late"},
+      {"state": "below_normal", "label": "Below normal"}
+    ]
+  }
 }
 ```
 
@@ -77,6 +94,8 @@ The same run for a city that has no row (El Paso), which shows the null rules at
   "role": "caution",
   "label": "Data late",
   "headline": "Use normal rating",
+  "headline_figure": "Use normal rating",
+  "headline_words": null,
   "amps_line": null,
   "reasons": [],
   "age_prefix": "Last updated",
@@ -92,6 +111,8 @@ The same run for a city that has no row (El Paso), which shows the null rules at
     "role": "caution",
     "label": "Data late",
     "headline": "Use normal rating",
+    "headline_figure": "Use normal rating",
+    "headline_words": null,
     "amps_line": null,
     "age_prefix": "Last updated",
     "announce": "El Paso, data late, use normal rating"
@@ -112,6 +133,7 @@ Every field is always present. "Null" below means the key is there with the JSON
 | `generated_display` | string | When the server built this answer, for example `2:02 PM CST`. The page uses it as the time in the "Can't reach the dashboard server since" banner. | never | Central Time, 12-hour clock, `CST` or `CDT`, time of day only |
 | `database` | object | How the last database read went. See the next table. | never | none |
 | `cities` | array of objects | Always four entries, in the fixed order `AUSTIN`, `CORPUS_CHRISTI`, `MIDLAND`, `EL_PASO`, even when a city has no row. Each entry is built from that city's row alone. | never | none |
+| `summary` | object | The label words and the two orders the overview's summary line uses. See the `summary` table below. It holds state codes and words only, never a number. | never | none |
 
 #### database
 
@@ -131,6 +153,8 @@ Every field is always present. "Null" below means the key is there with the JSON
 | `role` | string | The colour role of the state: `info`, `neutral` or `caution`. | never | none |
 | `label` | string | The state name the card shows, for example `Weather-based rating`. | never | none |
 | `headline` | string | The line under the label: `+18% above normal`, `Same as normal`, `12% below normal`, `At normal rating` or `Use normal rating`. | never | none |
+| `headline_figure` | string | The figure part of the headline, split by the server: `+18%` from `+18% above normal`, `12%` from `12% below normal`. For a word-only headline (`Same as normal`, `At normal rating`, `Use normal rating`) it is the whole headline. | never | none |
+| `headline_words` | string | The words part of the headline: `above normal` or `below normal`. | the headline is word-only, so there is no words part | none |
 | `amps_line` | string | The current on each wire. For `weather_based` and `below_normal` it is the rating and the normal rating, `2,150 A per wire · normal 1,825 A` (the separator is a middle dot, U+00B7). For `normal_in_use` and `data_late` it is the normal rating only, `1,825 A per wire`. A late card never carries a weather-based figure. | the city has no row, its normal rating is missing or not above zero, or the state is `data_unavailable` | whole amps, thousands separator, "A per wire" |
 | `reasons` | array of strings | Plain-language reasons the rating fell back to normal, in the fixed order of the safety checks. At most six lines. Never a check code. | never; it is an empty array unless `state` is `normal_in_use` | none |
 | `age_prefix` | string | The words before the age: `Updated` for a current rating, `Last updated` for `data_late`. | the state is `data_unavailable` | none |
@@ -153,9 +177,20 @@ The late variant is what the script swaps in when `late_in_s` runs out. For a ci
 | `role` | string | Always `caution`. | never | none |
 | `label` | string | `Data late` or `Data unavailable`. | never | none |
 | `headline` | string | Always `Use normal rating`. | never | none |
+| `headline_figure` | string | The figure part of the late headline. The late headline is word-only, so it is `Use normal rating`. | never | none |
+| `headline_words` | string | The words part of the late headline. The late headline is word-only, so it is always null. | always null today | none |
 | `amps_line` | string | The normal rating only, for example `1,825 A per wire`. | the normal rating is unknown, or `state` is `data_unavailable` | whole amps, thousands separator, "A per wire" |
 | `age_prefix` | string | `Last updated`. | `state` is `data_unavailable` | none |
 | `announce` | string | The sentence the script announces when the card flips: city, label and headline. It has no age; the script appends `, last updated <age in words>` when the city has an age. | never | none |
+
+#### summary
+
+The words and the orders behind the overview's summary line. Both arrays hold objects with the keys `state` (a state code) and `label` (the words shown for it), in display order. The block holds no rating and no count; a page counts its own cards and the Python composer `summary_lines` (see `dlrcore.payload`) turns the counts and the card names into the two lines. An order change is a data edit in `payload.py` (the `SUMMARY` constant), not a code change, and the keys stay.
+
+| Field | Type | Meaning | Null when | Unit |
+|---|---|---|---|---|
+| `count` | array of objects | The count line's order and words, each as `state` and `label`: `weather_based` `weather-based`, `below_normal` `below normal`, `normal_in_use` `normal rating in use`, `data_late` `data late`, `data_unavailable` `data unavailable` (D-17). A state with no city is left out of the line. | never | none |
+| `named` | array of objects | The second line's order and words, each as `state` and `label`: `data_late` `Data late`, then `below_normal` `Below normal`. Cities in these states are named; a state that is not listed here is counted and never named. | never | none |
 
 ### Timing semantics
 
@@ -306,7 +341,8 @@ Every clock string is built by hand; no platform date-format directive is used (
 |---|---|
 | `amps_display(value)` | `2,150 A` from 2150.4. None for a non-number. |
 | `whole_percent(rating, normal)` | Whole percent above (positive) or below (negative) normal, as an int. |
-| `headline_for_percent(percent)` | `+18% above normal`, `Same as normal`, `12% below normal`. |
+| `headline_for_percent(percent)` | `+18% above normal`, `Same as normal`, `12% below normal`. It stays the one writer of the headline wording. |
+| `split_headline(headline)` | `(figure, words)`: `("+18%", "above normal")`; a word-only headline such as `Same as normal` gives `(headline, None)`. Never raises. The server splits so a script never cuts a phrase (D-08). The payload's `headline_figure` and `headline_words` come from it. |
 | `parse_timestamp(value)` | An aware datetime from an ISO 8601 string (a trailing `Z` is accepted, no offset means UTC), or None. |
 | `central_time_display(dt)` | `3:00 PM CST` (a naive datetime is taken as UTC). |
 | `central_datetime_display(dt)` | `Nov 27, 3:00 PM CST` (no zero before the day). |
@@ -319,6 +355,7 @@ Every clock string is built by hand; no platform date-format directive is used (
 ### dlrcore.payload
 
 - `SCHEMA_VERSION` is 1.
+- `SUMMARY` holds the words and the two orders of the `summary` block as data: `count` (`weather_based`, `below_normal`, `normal_in_use`, `data_late`, `data_unavailable`) and `named` (`data_late`, then `below_normal`). `build_payload` copies it into the payload as fresh lists on every call. Changing an order or adding a group is a one-line edit of this constant (D-14, D-17).
 - `build_payload(result, *, now_utc=None)` builds the schema 1 dict from a `LatestRatings` (or any object with the same fields). `now_utc` exists for tests. Each city is built on its own: an unexpected error for one city gives that city `decide_state(key, None, ...)` and logs one warning that names the exception type and the city key, never a row value, so one bad row cannot change another city's entry.
 - `build_unavailable_payload(now_utc=None)` returns the schema 1 payload for a read that never reached the database: `build_payload` over a `LatestRatings` with no rows, `db_ok` False, no last success, `never_had_data` True and `timed_out` False, so every city is `data_unavailable` with the server's own text. A live page passes it as `unavailable_payload`, so the script has a server-worded fallback when it holds no good payload and a fetch fails.
 - `banner_for(payload)` says which database banner a page shows: None when the database answered, `{"kind": "never", "time": None}` when no answer was ever received, `{"kind": "database", "time": <last_success_display>}` when the database failed after an earlier success. The script's own `server` banner (the browser cannot reach Django) replaces either; only the browser knows that.

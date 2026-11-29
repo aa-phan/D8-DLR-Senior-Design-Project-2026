@@ -86,6 +86,21 @@ def rows_all_four():
     return [row(city, rating_amps=amps[city]) for city in CITY_KEYS]
 
 
+def rows_all_states(midland_gates=("G4",)):
+    """One row per city, each in a different ch. 5.2 state.
+
+    Austin is weather-based (and provisional), Corpus Christi is below normal (1,500 of 1,825 A),
+    Midland is normal rating in use (a fallback row, with the given gate codes) and El Paso is
+    data late (91 minutes old, flagged stale).
+    """
+    return [
+        row("AUSTIN", is_provisional=True),
+        row("CORPUS_CHRISTI", rating_amps=1500),
+        row("MIDLAND", status="fallback", fallback_gates=list(midland_gates), rating_amps=1825),
+        row("EL_PASO", age_minutes=91, is_stale=True),
+    ]
+
+
 def rows_three_cities():
     """Rows for Austin, Corpus Christi and Midland; El Paso has none."""
     return [r for r in rows_all_four() if r["city"] != "EL_PASO"]
