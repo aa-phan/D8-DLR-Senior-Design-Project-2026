@@ -484,7 +484,7 @@ A page without a `headline-figure` slot, such as the one-card panel, gets the wh
 
 ## Browser script
 
-`frontend/dlrcore/static/dlrcore/live.js`: plain JavaScript, no library, no build step, 25,261 bytes (a test caps it at 26 kB, `MAX_BYTES = 26 * 1000`). It runs only when the page has `main[data-live-root]`.
+`frontend/dlrcore/static/dlrcore/live.js`: plain JavaScript, no library, no build step, 25,311 bytes (a test caps it at 26 kB, `MAX_BYTES = 26 * 1000`). It runs only when the page has `main[data-live-root]`.
 
 What it does:
 

@@ -361,8 +361,8 @@
   // both lines are blanked: a count that might contradict a card is worse than none. Not a live
   // region, because each card's announcer already speaks its change (D-15).
   function renderSummary() {
-    var countEl = slot(main, 'summary-count');
-    var namedEl = slot(main, 'summary-named');
+    var countEl = null;
+    var namedEl = null;
     var panels;
     var cards = [];
     var source;
@@ -370,10 +370,12 @@
     var lines;
     var key;
     var i;
-    if (!countEl || !namedEl) {
-      return;
-    }
     try {
+      countEl = slot(main, 'summary-count');
+      namedEl = slot(main, 'summary-named');
+      if (!countEl || !namedEl) {
+        return;
+      }
       panels = main.querySelectorAll('[data-city]');
       for (i = 0; i < panels.length; i += 1) {
         if (panels[i].getAttribute('data-state') === 'loading') {
