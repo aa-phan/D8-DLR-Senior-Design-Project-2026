@@ -65,6 +65,16 @@ class NoSecretInResponsesTests(TestCase):
             seen += 1
         self.assertGreater(seen, 30)
 
+    def test_the_redirects_carry_neither_the_key_nor_the_host(self):
+        for url in ("/?category=Austin", "/city/austin/", "/city/atlantis/"):
+            cache.clear()
+            with mock.patch("dlrcore.supabase.fetch", return_value=rows_all_four()):
+                response = self.client.get(url)
+            with self.subTest(url=url):
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response.headers["Location"])
+                self.assertEqual(leaks_in(response), [])
+
     def test_the_json_endpoint_healthy_and_failing(self):
         with mock.patch("dlrcore.supabase.fetch", return_value=rows_all_four()):
             healthy = self.client.get("/api/ratings/")
