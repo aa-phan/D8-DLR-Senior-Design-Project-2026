@@ -405,7 +405,7 @@ One card for one city. Include it with `city` set to one entry of `payload["citi
 {% include "dlrcore/_city_panel.html" %}
 ```
 
-It reads `city.key`, `city.name`, `city.state`, `city.role`, `city.label`, `city.headline`, `city.amps_line`, `city.age_line` and `city.reasons`, and `loading`. Everything on the card is server-rendered; the script then keeps the same elements up to date. The panel renders the city name itself as an `<h2>` (the page's `<h1>` is the `heading` block) and sets `aria-busy="true"` on its `<section>` when `loading` is true; a page template adds neither.
+It reads `city.key`, `city.name`, `city.state`, `city.role`, `city.label`, `city.headline`, `city.amps_line`, `city.age_line` and `city.reasons`, and `loading`. The state badge comes from the shared partial `_state_badge.html` (next subsection), which the panel includes. Everything on the card is server-rendered; the script then keeps the same elements up to date. The panel renders the city name itself as an `<h2>` (the page's `<h1>` is the `heading` block) and sets `aria-busy="true"` on its `<section>` when `loading` is true; a page template adds neither.
 
 The script updates only the panel, the banner and the announcer. It offers no event or payload accessor, so a detail field outside the panel (for example `current_until_display`) is rendered once by the server and is not refreshed in place; a page that needs more asks software-dashboard for a hook.
 
@@ -441,6 +441,18 @@ Hooks the panel and the shell expose (the script's whole DOM contract):
 | `reason` | One `<li>` per reason. The panel renders its reasons plus six hidden spare items so the script can show up to six without creating elements. |
 
 A missing value is a dash with the visually hidden words "No data", never a blank and never a zero.
+
+### _state_badge.html
+
+The one state badge. It renders the `badge` paragraph (`<p class="state-badge" data-slot="badge">`): four `<svg>` icons, one per state, and the `label` text. Only the icon for the state is not hidden: `info` for `weather_based`, `equal` for `normal_in_use`, `down` for `below_normal`, `clock` for `data_late` and `data_unavailable`. The state is told by the word and the icon together, never by colour alone (STA-01).
+
+It reads `city.role`, `city.state` and `city.label`, and `loading` (true for the Loading shell, which shows the word Loading, the neutral role and no icon). Include it with `city` set to one entry of `payload["cities"]`:
+
+```django
+{% include "dlrcore/_state_badge.html" %}
+```
+
+`_city_panel.html` includes it, and so does the overview card, so every page shows one badge and the script keeps it up to date through the same hooks (`data-slot`, `data-role`, `data-icon`). A page does not copy the badge markup. This is the Consistency row of the ISO 9241 traceability: one badge for every page.
 
 ### _banner.html
 

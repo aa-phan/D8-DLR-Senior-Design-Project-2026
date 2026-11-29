@@ -152,7 +152,8 @@ class InterfaceCoverageTests(SimpleTestCase):
         super().setUpClass()
         cls.text = INTERFACE_PATH.read_text(encoding="utf-8")
         cls.templates = {
-            name: template_text(name) for name in ("base.html", "_city_panel.html", "_banner.html")
+            name: template_text(name)
+            for name in ("base.html", "_city_panel.html", "_banner.html", "_state_badge.html")
         }
         cls.all_templates = "\n".join(cls.templates.values())
 
@@ -183,7 +184,9 @@ class InterfaceCoverageTests(SimpleTestCase):
         for attribute in sorted(attributes):
             with self.subTest(attribute=attribute):
                 self.assertIn(f"`{attribute}`", self.text)
-        for icon in sorted(set(re.findall(r'data-icon="([a-z]+)"', self.templates["_city_panel.html"]))):
+        icons = set(re.findall(r'data-icon="([a-z]+)"', self.templates["_state_badge.html"]))
+        self.assertEqual(icons, {"info", "equal", "down", "clock"})
+        for icon in sorted(icons):
             with self.subTest(icon=icon):
                 self.assertIn(f"`{icon}`", self.text)
 
@@ -211,11 +214,19 @@ class InterfaceCoverageTests(SimpleTestCase):
         for name in sorted(names):
             with self.subTest(variable=name):
                 self.assertIn(f"`{name}`", self.text)
-        panel = self.templates["_city_panel.html"]
+        panel = self.templates["_city_panel.html"] + self.templates["_state_badge.html"]
         for attribute in sorted(set(re.findall(r"\bcity\.([a-z_]+)", panel))):
             with self.subTest(city_attribute=attribute):
                 self.assertIn(f"`city.{attribute}`", self.text)
         self.assertIn("`loading`", self.text)
+
+    def test_the_panel_includes_the_shared_badge(self):
+        panel = self.templates["_city_panel.html"]
+        badge = self.templates["_state_badge.html"]
+        self.assertIn('{% include "dlrcore/_state_badge.html" %}', panel)
+        self.assertIn('data-slot="badge"', badge)
+        self.assertNotIn('data-slot="badge"', panel)
+        self.assertIn("`_state_badge.html`", self.text)
 
     def test_every_public_function_and_class_is_named(self):
         total = 0
