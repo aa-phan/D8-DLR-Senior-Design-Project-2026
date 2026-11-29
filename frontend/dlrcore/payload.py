@@ -7,6 +7,7 @@ screen shows arrives here, so the browser script composes no state wording (DATA
 """
 
 import logging
+from collections import Counter
 from datetime import datetime, timezone
 
 from django.conf import settings
@@ -174,6 +175,50 @@ def build_unavailable_payload(now_utc=None):
         ),
         now_utc=now_utc,
     )
+
+
+SUMMARY_SEPARATOR = " · "  # middle dot U+00B7, the separator states.py uses too
+
+
+def _labelled_states(summary, group):
+    """The (state, label) pairs of one summary group, or None when the group is malformed."""
+    items = summary.get(group)
+    if not isinstance(items, list):
+        return None
+    pairs = []
+    for item in items:
+        if not isinstance(item, dict):
+            return None
+        pairs.append((item.get("state"), item.get("label")))
+    return pairs
+
+
+def summary_lines(summary, cards):
+    """The overview's two summary lines, ``(count line, named line)``.
+
+    ``summary`` is the payload's ``summary`` block; ``cards`` is a list of ``(display name,
+    state code)`` pairs in card order. The count line is "2 weather-based · 1 data late" in the
+    block's ``count`` order, leaving out a state with no city. The named line names the cities
+    in the states of the block's ``named`` order, "Data late: Midland, El Paso", leaving out an
+    empty group. A state code the block does not list is not counted. A malformed summary gives
+    two empty lines, never an exception. Counts and names only, never a rating value (DATA-06).
+    """
+    if not isinstance(summary, dict):
+        return ("", "")
+    counted = _labelled_states(summary, "count")
+    named = _labelled_states(summary, "named")
+    if counted is None or named is None:
+        return ("", "")
+    counts = Counter(state for _, state in cards)
+    count_parts = [
+        f"{counts[state]} {label}" for state, label in counted if counts.get(state, 0) > 0
+    ]
+    named_parts = []
+    for state, label in named:
+        names = [name for name, card_state in cards if card_state == state]
+        if names:
+            named_parts.append(f"{label}: {', '.join(names)}")
+    return (SUMMARY_SEPARATOR.join(count_parts), SUMMARY_SEPARATOR.join(named_parts))
 
 
 def banner_for(payload):

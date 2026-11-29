@@ -1,0 +1,85 @@
+[
+  {
+    "name": "four_weather_based",
+    "cards": [
+      {"name": "Austin", "state": "weather_based"},
+      {"name": "Corpus Christi", "state": "weather_based"},
+      {"name": "Midland", "state": "weather_based"},
+      {"name": "El Paso", "state": "weather_based"}
+    ],
+    "count": "4 weather-based",
+    "named": ""
+  },
+  {
+    "name": "d12_example",
+    "cards": [
+      {"name": "Austin", "state": "weather_based"},
+      {"name": "Corpus Christi", "state": "weather_based"},
+      {"name": "Midland", "state": "data_late"},
+      {"name": "El Paso", "state": "normal_in_use"}
+    ],
+    "count": "2 weather-based · 1 normal rating in use · 1 data late",
+    "named": "Data late: Midland"
+  },
+  {
+    "name": "late_and_below",
+    "cards": [
+      {"name": "Austin", "state": "weather_based"},
+      {"name": "Corpus Christi", "state": "below_normal"},
+      {"name": "Midland", "state": "normal_in_use"},
+      {"name": "El Paso", "state": "data_late"}
+    ],
+    "count": "1 weather-based · 1 below normal · 1 normal rating in use · 1 data late",
+    "named": "Data late: El Paso · Below normal: Corpus Christi"
+  },
+  {
+    "name": "two_late",
+    "cards": [
+      {"name": "Austin", "state": "weather_based"},
+      {"name": "Corpus Christi", "state": "weather_based"},
+      {"name": "Midland", "state": "data_late"},
+      {"name": "El Paso", "state": "data_late"}
+    ],
+    "count": "2 weather-based · 2 data late",
+    "named": "Data late: Midland, El Paso"
+  },
+  {
+    "name": "four_unavailable",
+    "cards": [
+      {"name": "Austin", "state": "data_unavailable"},
+      {"name": "Corpus Christi", "state": "data_unavailable"},
+      {"name": "Midland", "state": "data_unavailable"},
+      {"name": "El Paso", "state": "data_unavailable"}
+    ],
+    "count": "4 data unavailable",
+    "named": ""
+  },
+  {
+    "name": "two_below",
+    "cards": [
+      {"name": "Austin", "state": "below_normal"},
+      {"name": "Corpus Christi", "state": "below_normal"},
+      {"name": "Midland", "state": "weather_based"},
+      {"name": "El Paso", "state": "weather_based"}
+    ],
+    "count": "2 weather-based · 2 below normal",
+    "named": "Below normal: Austin, Corpus Christi"
+  },
+  {
+    "name": "unknown_code",
+    "cards": [
+      {"name": "Austin", "state": "mystery"},
+      {"name": "Corpus Christi", "state": "weather_based"},
+      {"name": "Midland", "state": "weather_based"},
+      {"name": "El Paso", "state": "weather_based"}
+    ],
+    "count": "3 weather-based",
+    "named": ""
+  },
+  {
+    "name": "no_cards",
+    "cards": [],
+    "count": "",
+    "named": ""
+  }
+]
