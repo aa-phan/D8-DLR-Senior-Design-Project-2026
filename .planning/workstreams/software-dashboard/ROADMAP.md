@@ -97,7 +97,7 @@ Plans:
   4. Each card opens its city's detail view by mouse and by keyboard.
   5. The overview passes the ISO 9241 items assigned to it in the Phase 1 traceability list.
 
-**Plans:** 6/7 plans executed
+**Plans:** 7/7 plans executed
 
 Plans:
 **Wave 1**
@@ -115,7 +115,7 @@ Plans:
 - [x] 02-06-PLAN.md - Guards on the overview: UI-18 page bound, secret scan on redirects, extreme values; README and handoff URLs (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02-07-PLAN.md - Browser evidence: 1366x768 fit, greyscale cues, hierarchy, mouse and keyboard navigation, axe scan in every state, reduced motion (wave 5)
+- [x] 02-07-PLAN.md - Browser evidence: 1366x768 fit, greyscale cues, hierarchy, mouse and keyboard navigation, axe scan in every state, reduced motion (wave 5)
 
 ### Phase 3: Integration and usability review
 
@@ -135,5 +135,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
-| 2. Overview page | 6/7 | In Progress | - |
+| 2. Overview page | 7/7 | In Progress | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
