@@ -45,16 +45,17 @@ Overview layout (Phase 2 addition):
 | 1100px and wider | four equal columns. At 1920 the content width is 1376px and each card is about 326px; at 1366 it is 1302px and each card is about 307px (01-UI-SPEC lock) |
 | 768px to 1099px | two equal columns (as-built choice inside CONTEXT Claude's Discretion) |
 | Below 768px | one column in the fixed order, vertical scrolling only (UI-01) |
-| Height budget | the worst-case card bottom stays about 749px inside the 768px viewport at 1366 (D-18) |
+| Height budget | every card bottom stays inside the 768px viewport at 1366 (D-18). Measured by plan 02-07: tallest card (Data unavailable) 755px. D-18's "about 749px" was a pre-build estimate |
 
 Card internals (Phase 2 addition):
 
 | Property | Value |
 |----------|-------|
-| Card padding | 24px (lg) |
-| Gap between row groups | 16px (md) |
+| Card padding | 16px (md) top and bottom, 24px (lg) left and right |
+| Gap between row groups | 16px (md); 8px (sm) from name row to state badge and from "Current until" to the reasons |
+| Gap below the summary lines | 8px (sm) |
 | Gap inside the freshness group | 4px (xs) between amps and age lines and between age and "Current until" lines |
-| Estimate label | pushed to the card bottom (`margin-top: auto`) with 16px (md) above it |
+| Estimate label | pushed to the card bottom (`margin-top: auto`) with 8px (sm) above it |
 | Name row | `min-height: 32px`, 8px (sm) gap between name and Provisional badge |
 | Provisional badge padding | 0 4px (xs) |
 
@@ -190,7 +191,7 @@ Probe run 2026-11-28 over 3 new elements (E8 overview layout, E9 city card, E10 
 | E8 Overview layout | empty | ➖ dismissed | The overview has no empty state: it always renders four cards, and the old "Choose a city" state is removed with the dropdown (D-05) |
 | E8 Overview layout | loading | ✅ covered | The page renders its full layout with four Loading cards and the "Loading ratings" summary; data arrival changes text only, inside reserved heights |
 | E8 Overview layout | error | ✅ covered | Inherited banner slot sits above the summary at 48px minimum; cards keep their values under the database or server banner and keep ageing (UI-14) |
-| E8 Overview layout | overflow | 🧪 backstop | Header, banner slot, summary and four cards fit 1366 by 768 without scrolling, worst-case card bottom about 749px (D-18). Verified by plan 02-07 screenshots at 1920 by 1080, 1366 by 768 and 390 by 844 (UI-01) |
+| E8 Overview layout | overflow | 🧪 backstop | Header, banner slot, summary and four cards fit 1366 by 768 without scrolling, tallest card bottom measured at 755px (D-18). Verified by plan 02-07 screenshots at 1920 by 1080, 1366 by 768 and 390 by 844 (UI-01) |
 | E8 Overview layout | long-text | ➖ dismissed | The layout holds no free text of its own; text length is covered per element in E9 and E10 |
 | E8 Overview layout | zero-one-many | ✅ covered | Exactly four cards whatever the answer holds (zero, three or four rows); never a fifth "all cities" card (OVR-01) |
 | E9 City card | populated | ✅ covered | Rows in UI-02 order with the inherited state text, the split headline (D-08), "Current until" (FRESH-01) and the estimate label (LBL-01) |
@@ -256,3 +257,5 @@ The test-only `axe.min.js` (axe-core 4.14.1, D-19) is not a UI component and is 
 - [x] Dimension 7 Inventory Provenance: PASS
 
 **Approval:** approved 2026-11-28 (gsd-ui-checker, 7 of 7 PASS). Open: the E10 overflow row below 768px stays unresolved until the owner confirms it at the 02-07 review.
+
+**Amended 2026-11-29, after that approval and not re-checked:** card padding, three gaps and the height budget now record plan 02-07's fit fix (commit a807f8f), which uses existing spacing tokens only.
