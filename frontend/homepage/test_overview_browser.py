@@ -19,6 +19,7 @@ from playwright.sync_api import expect
 from dlrcore.datalayer import LatestRatings
 from dlrcore.payload import build_payload, summary_lines
 from dlrcore.supabase import UpstreamError
+from dlrcore.tests.axe import axe_findings
 from dlrcore.tests.fixtures import (
     CITY_KEYS,
     ROW_FALLBACK_G4,
@@ -54,6 +55,11 @@ def worst_case_rows():
     """Every card at its longest content: Austin provisional, Corpus Christi below normal, Midland
     on the normal rating with the G6 reason (the longest, two lines on a card), El Paso late."""
     return rows_all_states(midland_gates=("G6",))
+
+
+def late_soon_rows():
+    """Austin is 85 minutes old (late in about 300 s offline); the other three are fresh."""
+    return [row("AUSTIN", age_minutes=85)] + [row(key) for key in CITY_KEYS[1:]]
 
 
 def weather_based_rows():
@@ -92,6 +98,16 @@ class OverviewLiveTestCase(LiveTestCase):
         )
         page.goto(f"{self.live_server_url}/")
         return page
+
+    def open(self, rows, **viewport):
+        """Load the overview with the database stubbed to these rows, on a clean cache."""
+        cache.clear()
+        if hasattr(self, "fetch"):
+            self.fetch.side_effect = None
+            self.fetch.return_value = rows
+        else:
+            self.stub_fetch(rows)
+        return self.load_overview(**viewport)
 
     def card_text(self, page, key, slot):
         """The text of one data-slot inside one card, with surrounding white space removed."""
@@ -502,16 +518,6 @@ class OverviewLayoutTests(OverviewLiveTestCase):
     """OVR-01, UI-01 and the UI-SPEC layout considerations E1, E2, E3, E5, E7, measured as
     bounding boxes and widths, not by eye. Set DLR_SCREENSHOT_DIR to save the screenshots."""
 
-    def open(self, rows, **viewport):
-        """Load the overview with the database stubbed to these rows, on a clean cache."""
-        cache.clear()
-        if hasattr(self, "fetch"):
-            self.fetch.side_effect = None
-            self.fetch.return_value = rows
-        else:
-            self.stub_fetch(rows)
-        return self.load_overview(**viewport)
-
     def assert_no_horizontal_overflow(self, page):
         widths = page.evaluate(PAGE_WIDTHS)
         self.assertLessEqual(widths["scroll"], widths["client"], widths)
@@ -738,10 +744,6 @@ class StateCuesTests(OverviewLiveTestCase):
     def cues(self, page):
         return {cue["key"]: cue for cue in page.evaluate(CARD_CUES)}
 
-    def late_soon_rows(self):
-        """Austin is 85 minutes old (late in about 300 s); the rest are fresh."""
-        return [row("AUSTIN", age_minutes=85)] + [row(key) for key in CITY_KEYS[1:]]
-
     def test_each_state_has_its_own_words_and_icon(self):
         """STA-01: the four (label, visible icon) pairs are pairwise distinct; the caution colour
         is shared by Below normal and Data late, which icon and words separate (adjacency)."""
@@ -817,7 +819,7 @@ class StateCuesTests(OverviewLiveTestCase):
             self.assertEqual(cues[key]["background"], WHITE, key)  # D-09
 
         # The late flip recolours the band in place: Austin goes from info to caution.
-        self.fetch.return_value = self.late_soon_rows()
+        self.fetch.return_value = late_soon_rows()
         cache.clear()
         flip_page = self.load_overview(width=1366, height=768)
         self.assertEqual(self.cues(flip_page)["AUSTIN"]["band"], INFO_EDGE)
@@ -979,3 +981,206 @@ class CardNavigationTests(OverviewLiveTestCase):
         page.go_back()
         page.wait_for_url(lambda url: "/history/" not in url and "/city/" not in url)
         expect(page.locator("section.city-card")).to_have_count(4)
+
+
+AXE_STATES = (
+    "all_states",
+    "loading",
+    "data_unavailable",
+    "database_banner",
+    "offline_flip",
+    "phone_390x844",
+)
+
+
+@tag("browser")
+class AccessibilityTests(OverviewLiveTestCase):
+    """UI-16, D-16, T-02-16: an axe-core 4.14.1 scan with the WCAG 2.1 A and AA tags finds no
+    violation in any overview state, and a card link's name is its visible content."""
+
+    def state_page(self, state):
+        """The overview in one of the six states the scan covers, ready to scan."""
+        if state == "all_states":  # a provisional card (Austin) and a reason (Midland, G4)
+            return self.open(rows_all_states(), width=1366, height=768)
+        if state == "phone_390x844":
+            return self.open(rows_all_states(), width=390, height=844)
+        if state == "loading":
+            page, _ = self.open_loading(lambda route: None)  # the API route is held
+            page.wait_for_timeout(250)
+            self.assertEqual(page.get_attribute("[data-city='AUSTIN']", "data-state"), "loading")
+            return page
+        if state == "data_unavailable":
+            page, _ = self.open_loading(lambda route: route.abort())
+            expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+                "Data unavailable"
+            )
+            self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "never")
+            return page
+        if state == "database_banner":
+            page = self.open(rows_all_states(), width=1366, height=768)
+            self.ttl_zero()
+            self.fetch.side_effect = UpstreamError("connection")
+            self.poll(page)
+            expect(self.banners(page)).to_have_count(1)
+            self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
+            return page
+        if state == "offline_flip":
+            page = self.open(late_soon_rows(), width=1366, height=768)
+            page.context.set_offline(True)
+            self.jump(page, "04:45")
+            self.jump(page, "00:30")
+            self.assertEqual(self.card_text(page, "AUSTIN", "label"), "Data late")
+            return page
+        raise AssertionError(state)
+
+    def scan(self, state):
+        """Scan one state; fail with every violation's id, impact and targets."""
+        findings = axe_findings(self.state_page(state))
+        self.assertGreater(findings["passes"], 0, "axe did not run")
+        self.assertEqual(
+            findings["violations"],
+            [],
+            f"axe violations in {state}: "
+            + "; ".join(
+                f"{v['id']} ({v['impact']}) {v['targets']}" for v in findings["violations"]
+            ),
+        )
+        return findings
+
+    def test_axe_all_states(self):
+        self.scan("all_states")
+
+    def test_axe_loading(self):
+        self.scan("loading")
+
+    def test_axe_data_unavailable(self):
+        self.scan("data_unavailable")
+
+    def test_axe_database_banner(self):
+        self.scan("database_banner")
+
+    def test_axe_after_an_offline_flip(self):
+        self.scan("offline_flip")
+
+    def test_axe_at_390_by_844(self):
+        self.scan("phone_390x844")
+
+    def test_incomplete_rules_are_reported(self):
+        """The rule ids axe could not decide, per state, are printed for 02-07-SUMMARY.md. This
+        fails only if axe did not run."""
+        for state in AXE_STATES:
+            with self.subTest(state=state):
+                findings = axe_findings(self.state_page(state))
+                self.assertGreater(findings["passes"], 0, f"axe did not run in {state}")
+                print(f"AXE_INCOMPLETE {state}: {sorted(set(findings['incomplete']))}")
+
+    def link_names(self, page, key):
+        """A function: text -> locator that resolves to this card's link when its accessible
+        name contains the text."""
+        link = page.locator(f"[data-city='{key}'] a.city-link")
+        return lambda text: page.get_by_role("link", name=text).and_(link)
+
+    def test_card_names_come_from_visible_content(self):
+        """UI-16, D-16: each card link's name holds the city, the state label, the headline and
+        the age phrase from the screen, with no aria-label or aria-labelledby; after an offline
+        flip the flipped card's name says Data late and no longer its old label (T-02-16)."""
+        page = self.open(rows_all_states(), width=1366, height=768)
+        for key in CITY_KEYS:
+            with self.subTest(city=key):
+                named = self.link_names(page, key)
+                parts = [
+                    page.locator(f"[data-city='{key}'] h2").text_content().strip(),
+                    self.card_text(page, key, "label"),
+                    self.card_text(page, key, "headline-figure"),
+                    self.card_text(page, key, "age"),
+                ]
+                for part in parts:
+                    self.assertTrue(part)
+                    self.assertEqual(named(part).count(), 1, part)
+                link = page.locator(f"[data-city='{key}'] a.city-link")
+                self.assertIsNone(link.get_attribute("aria-label"))
+                self.assertIsNone(link.get_attribute("aria-labelledby"))
+
+        flip_page = self.open(late_soon_rows(), width=1366, height=768)
+        named = self.link_names(flip_page, "AUSTIN")
+        self.assertEqual(named("Weather-based rating").count(), 1)
+        self.assertEqual(named("Data late").count(), 0)
+        old_age = self.card_text(flip_page, "AUSTIN", "age")
+        flip_page.context.set_offline(True)
+        self.jump(flip_page, "04:45")
+        self.jump(flip_page, "00:30")
+        self.assertEqual(named("Data late").count(), 1)
+        self.assertEqual(named("Weather-based rating").count(), 0)
+        self.assertNotEqual(self.card_text(flip_page, "AUSTIN", "age"), old_age)
+        self.assertEqual(named(self.card_text(flip_page, "AUSTIN", "age")).count(), 1)
+        link = flip_page.locator("[data-city='AUSTIN'] a.city-link")
+        self.assertIsNone(link.get_attribute("aria-label"))
+        self.assertIsNone(link.get_attribute("aria-labelledby"))
+
+    def test_the_announcer_still_speaks_on_a_state_change(self):
+        """T-02-16: an offline flip writes the flipped city's announcer paragraph once, with the
+        late sentence."""
+        page = self.open(late_soon_rows(), width=1366, height=768)
+        page.evaluate(WATCH_ANNOUNCER)
+        page.context.set_offline(True)
+        self.jump(page, "04:45")
+        self.jump(page, "00:30")
+        self.assertEqual(self.card_text(page, "AUSTIN", "label"), "Data late")
+        self.assertEqual(page.evaluate("window.__announced"), ["AUSTIN"])
+        spoken = page.locator("[data-announce-city='AUSTIN']").text_content()
+        self.assertTrue(
+            spoken.startswith("Austin, data late, use normal rating, last updated"), spoken
+        )
+
+
+@tag("browser")
+class ReducedMotionTests(OverviewLiveTestCase):
+    """UI-11, D-11: nothing on the overview animates or transitions, with or without the
+    reduced-motion preference."""
+
+    def animations(self, page):
+        return page.evaluate("document.getAnimations().length")
+
+    def open_with_motion(self, reduced):
+        cache.clear()
+        if hasattr(self, "fetch"):
+            self.fetch.side_effect = None
+            self.fetch.return_value = late_soon_rows()
+        else:
+            self.stub_fetch(late_soon_rows())
+        page = self.new_page()
+        page.emulate_media(reduced_motion="reduce" if reduced else "no-preference")
+        page.clock.install(time=START)
+        page.goto(f"{self.live_server_url}/")
+        return page
+
+    def test_nothing_animates_or_transitions(self):
+        for reduced in (True, False):
+            with self.subTest(reduced_motion=reduced):
+                page = self.open_with_motion(reduced)
+                self.assertEqual(self.animations(page), 0, "after load")
+
+                # A poll that changes the states.
+                self.ttl_zero()
+                self.fetch.return_value = changed_rows()
+                self.poll(page)
+                self.assertEqual(self.card_text(page, "AUSTIN", "label"), "Below normal")
+                self.assertEqual(self.animations(page), 0, "after a refresh")
+
+                # An offline flip of a card to Data late.
+                self.fetch.return_value = late_soon_rows()
+                self.poll(page)
+                self.assertEqual(self.card_text(page, "AUSTIN", "label"), "Weather-based rating")
+                page.context.set_offline(True)
+                self.jump(page, "04:45")
+                self.jump(page, "00:30")
+                self.assertEqual(self.card_text(page, "AUSTIN", "label"), "Data late")
+                self.assertEqual(self.animations(page), 0, "after a flip")
+
+                page.hover("[data-city='AUSTIN'] a.city-link")
+                duration = page.evaluate(
+                    "getComputedStyle(document.querySelector('[data-city=AUSTIN] a.city-link'))"
+                    ".transitionDuration"
+                )
+                self.assertEqual(duration, "0s")
+                self.assertEqual(self.animations(page), 0, "while hovering")
