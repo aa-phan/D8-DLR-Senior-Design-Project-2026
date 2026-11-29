@@ -186,9 +186,11 @@ class PageTestCase(TestCase):
 
 
 class HomePageTest(TestCase):
-    def test_uses_home_template(self):
-        response = self.client.get("/")
-        self.assertTemplateUsed(response, "home.html")
+    def test_uses_overview_template(self):
+        cache.clear()
+        with mock.patch("dlrcore.supabase.fetch", return_value=[]):
+            response = self.client.get("/")
+        self.assertTemplateUsed(response, "overview.html")
 
 
 class OneCardTracerTests(TestCase):
@@ -1016,7 +1018,8 @@ class ViewsModuleTests(SimpleTestCase):
                 imported.update(alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom):
                 imported.update(alias.name for alias in node.names)
-        for unused in ("redirect", "HttpResponse", "time", "Decimal", "ROUND_DOWN"):
+        # "redirect" is not in this list: D-01 and D-05 use it for the overview and city routes.
+        for unused in ("HttpResponse", "time", "Decimal", "ROUND_DOWN"):
             self.assertNotIn(unused, imported)
 
     def test_forecast_view_still_answers_200(self):

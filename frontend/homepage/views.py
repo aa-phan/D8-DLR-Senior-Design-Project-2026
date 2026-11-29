@@ -1,7 +1,10 @@
 import logging
 import math
 
-from django.shortcuts import render
+from urllib.parse import urlencode
+
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from dlrcore.datalayer import get_day_ahead_upcoming, get_latest_ratings
@@ -15,6 +18,7 @@ from dlrcore.formatting import (
 )
 from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
 from dlrcore.states import CITIES as CITY_PAIRS
+from dlrcore.states import key_for_slug, slug_for_key
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +71,62 @@ def _city_page(request, template, nav, page_title):
 
 
 @never_cache
-def home_page(request):
-    return _city_page(request, "home.html", "home", "Line ratings")
+def overview(request):
+    """The overview at ``/``: four city cards in the fixed order, each one link (D-01, D-05).
+
+    The old one-city query URL (``/?category=<name>``) redirects to the city's detail URL when
+    the category is exactly one of the four display names; anything else renders the overview.
+    The redirect target comes from the slug map by dictionary lookup, never from request text
+    (T-02-06). No request text enters the context (T-02-07).
+    """
+    name = request.GET.get("category")
+    key = _KEY_BY_NAME.get(name) if isinstance(name, str) else None
+    if key is not None:
+        return redirect("city", slug=slug_for_key(key))
+
+    result = get_latest_ratings()
+    payload = build_payload(result)
+    # Nothing cached and the first answer itself timed out: render the Loading shell with no
+    # payload, so the script fetches at once (UI-13). A fast failure goes to Data unavailable.
+    loading = result.never_had_data and result.timed_out
+    context = {
+        "page_title": "Line ratings",
+        "nav": "home",
+        "live": True,
+        "loading": loading,
+        "panel_cities": [city_key for city_key, _ in CITY_PAIRS],
+        "generated_display": payload["generated_display"],
+        "cards": [
+            {
+                "city": entry,
+                "href": reverse("city", args=[slug_for_key(entry["key"])]),
+            }
+            for entry in payload["cities"]
+        ],
+    }
+    if loading:
+        context["unavailable_payload"] = payload
+    else:
+        context["payload"] = payload
+        context["banner"] = banner_for(payload)
+        context["unavailable_payload"] = build_unavailable_payload()
+    return render(request, "overview.html", context)
+
+
+@never_cache
+def city_redirect(request, slug):
+    """``/city/<slug>/`` for the four slugs goes to that city's History page (D-01).
+
+    A temporary redirect (302): dashboard-detail takes this route over later. An unknown slug
+    goes to the overview, never to an error page (T-02-08). It reads nothing from the data layer
+    and builds its target only from the city list, never from request text (T-02-06).
+    """
+    key = key_for_slug(slug)
+    if key is None:
+        return redirect("home")
+    display_name = dict(CITY_PAIRS)[key]
+    return redirect(reverse("history") + "?" + urlencode({"category": display_name}))
+
 
 @never_cache
 def history(request):

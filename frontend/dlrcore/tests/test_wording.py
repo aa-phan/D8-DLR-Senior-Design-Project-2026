@@ -27,6 +27,7 @@ from dlrcore.tests.fixtures import (
     ROW_SAME_AS_NORMAL,
     ROW_WEATHER_BASED,
     day_ahead_row,
+    rows_all_states,
     rows_three_cities,
 )
 
@@ -167,6 +168,24 @@ def city_page_responses(client, page):
     yield f"{page} no city chosen", _get(client, page, rows=[ROW_WEATHER_BASED])
 
 
+def overview_responses(client):
+    """Yield (label, response) for the overview at '/' in every state (15 responses)."""
+    for label, source in LATEST_ROWS.items():
+        cache.clear()
+        yield f"overview {label}", _get(client, "/", rows=[source])
+    cache.clear()
+    yield "overview missing city", _get(client, "/", rows=rows_three_cities())
+    cache.clear()
+    yield "overview all states", _get(client, "/", rows=rows_all_states())
+    cache.clear()
+    yield "overview data unavailable", _get(client, "/", error="connection")
+    cache.clear()
+    yield "overview loading", _get(client, "/", error="timeout")
+    cache.clear()
+    _get(client, "/", rows=[ROW_WEATHER_BASED])
+    yield "overview database banner", _get(client, "/", error="connection", DLR_CACHE_TTL_S=0)
+
+
 def forecast_responses(client):
     """Yield (label, response) for the Forecast page in every state."""
     url = "/forecast/?category=Austin"
@@ -184,8 +203,8 @@ def forecast_responses(client):
 
 
 def every_page_response(client):
-    """Yield (label, response) for Home, History and Forecast in every state."""
-    yield from city_page_responses(client, "/")
+    """Yield (label, response) for the Overview, History and Forecast in every state."""
+    yield from overview_responses(client)
     yield from city_page_responses(client, "/history/")
     yield from forecast_responses(client)
 
@@ -236,5 +255,6 @@ class WordingTests(TestCase):
                 self.assertTrue(text)
                 self.assertEqual(violations(text), [], f"{label}: {text}")
             seen += 1
-        # 10 rows, missing city, unavailable, loading, banner, no city: 15 per city page.
+        # Overview: 10 rows, missing city, all states, unavailable, loading, banner = 15.
+        # History: 10 rows, missing city, unavailable, loading, banner, no city = 15. Forecast 5.
         self.assertEqual(seen, 15 + 15 + 5)

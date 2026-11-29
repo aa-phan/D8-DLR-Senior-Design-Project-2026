@@ -19,7 +19,8 @@ from dlrcore.views import ratings_json
 from homepage import views
 
 urlpatterns = [
-    path("", views.home_page, name="home"),
+    path("", views.overview, name="home"),
+    path("city/<str:slug>/", views.city_redirect, name="city"),
     path("history/", views.history, name="history"),
     path("forecast/", views.forecast, name="forecast"),
     path("api/ratings/", ratings_json, name="ratings_json"),
