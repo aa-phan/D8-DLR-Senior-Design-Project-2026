@@ -97,11 +97,11 @@ Plans:
   4. Each card opens its city's detail view by mouse and by keyboard.
   5. The overview passes the ISO 9241 items assigned to it in the Phase 1 traceability list.
 
-**Plans:** 7 plans
+**Plans:** 1/7 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md - Retarget the ~87 one-card tests to /history/ behind ONE_CARD_URL, so D-05 breaks nothing (wave 1)
+- [x] 02-01-PLAN.md - Retarget the ~87 one-card tests to /history/ behind ONE_CARD_URL, so D-05 breaks nothing (wave 1)
 - [ ] 02-02-PLAN.md - UI-05 contrast check and the vendored axe-core 4.14.1, hash-checked, behind the owner's checkpoint (wave 1, checkpoint)
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -135,5 +135,5 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
-| 2. Overview page | 0/7 | Not started | - |
+| 2. Overview page | 1/7 | In Progress | - |
 | 3. Integration and usability review | 0/TBD | Not started | - |
