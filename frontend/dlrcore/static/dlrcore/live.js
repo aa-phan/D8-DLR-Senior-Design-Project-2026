@@ -196,6 +196,8 @@
     var items = slots(panel, 'reason');
     var list = Array.isArray(v.reasons) ? v.reasons : [];
     var wanted = ICON_FOR_STATE[v.state];
+    var figure;
+    var hasUntil;
     var i;
 
     setAttr(panel, 'data-state', v.state);
@@ -208,7 +210,20 @@
       setHidden(icons[i], icons[i].getAttribute('data-icon') !== wanted);
     }
     setText(slot(panel, 'label'), v.label);
-    setText(slot(panel, 'headline'), v.headline);
+    figure = slot(panel, 'headline-figure');
+    if (figure) {
+      // Split headline: figure and words as the server split them (D-08); no words, no slot.
+      setText(figure, typeof v.headline_figure === 'string' ? v.headline_figure :
+          (typeof v.headline === 'string' ? v.headline : ''));
+      setPair(slot(panel, 'headline-words'), null,
+          typeof v.headline_words === 'string' ? v.headline_words : '');
+    } else {
+      setText(slot(panel, 'headline'), v.headline);
+    }
+    setHidden(slot(panel, 'provisional'), v.is_provisional !== true);
+    hasUntil = typeof v.current_until_display === 'string';
+    setText(slot(panel, 'until-time'), hasUntil ? v.current_until_display : '');
+    setHidden(slot(panel, 'until'), !hasUntil);
     setPair(slot(panel, 'amps'), slot(panel, 'amps-missing'), v.amps_line);
 
     for (i = 0; i < items.length; i += 1) {
@@ -257,6 +272,142 @@
     }
   }
 
+  // ---- the overview summary (D-14) -----------------------------------------------------------
+
+  // The one separator between summary parts. Every label word comes from the answer's summary.
+  var SUMMARY_SEPARATOR = ' · ';
+
+  // The (state, label) items of one summary group, or null when the group is malformed.
+  function summaryItems(group) {
+    var i;
+    var item;
+    if (!Array.isArray(group)) {
+      return null;
+    }
+    for (i = 0; i < group.length; i += 1) {
+      item = group[i];
+      if (!item || typeof item.state !== 'string' || typeof item.label !== 'string') {
+        return null;
+      }
+    }
+    return group;
+  }
+
+  // The two lines from a summary block and {name, state} cards in card order: counts and names
+  // only. The same rules as summary_lines in dlrcore/payload.py (shared test vectors).
+  function summaryLines(summary, cards) {
+    var counts = Object.create(null);
+    var countItems;
+    var namedItems;
+    var countParts = [];
+    var namedParts = [];
+    var names;
+    var i;
+    var j;
+    if (!summary || !Array.isArray(cards)) {
+      return { count: '', named: '' };
+    }
+    countItems = summaryItems(summary.count);
+    namedItems = summaryItems(summary.named);
+    if (countItems === null || namedItems === null) {
+      return { count: '', named: '' };
+    }
+    for (i = 0; i < cards.length; i += 1) {
+      counts[cards[i].state] = (counts[cards[i].state] || 0) + 1;
+    }
+    for (i = 0; i < countItems.length; i += 1) {
+      if (counts[countItems[i].state] > 0) {
+        countParts.push(counts[countItems[i].state] + ' ' + countItems[i].label);
+      }
+    }
+    for (i = 0; i < namedItems.length; i += 1) {
+      names = [];
+      for (j = 0; j < cards.length; j += 1) {
+        if (cards[j].state === namedItems[i].state) {
+          names.push(cards[j].name);
+        }
+      }
+      if (names.length > 0) {
+        namedParts.push(namedItems[i].label + ': ' + names.join(', '));
+      }
+    }
+    return { count: countParts.join(SUMMARY_SEPARATOR), named: namedParts.join(SUMMARY_SEPARATOR) };
+  }
+
+  // The summary block of an answer when it has a usable one, else null.
+  function summaryOf(p) {
+    var s = p && p.summary;
+    if (s && summaryItems(s.count) !== null && summaryItems(s.named) !== null) {
+      return s;
+    }
+    return null;
+  }
+
+  // The display name of a card: the answer's own name for that city, else the card's heading.
+  function cardName(source, key, panel) {
+    var i;
+    var heading;
+    for (i = 0; i < source.cities.length; i += 1) {
+      if (source.cities[i].key === key && typeof source.cities[i].name === 'string') {
+        return source.cities[i].name;
+      }
+    }
+    heading = panel.querySelector('.city-name');
+    return heading ? heading.textContent : '';
+  }
+
+  // Recount both lines from each card's data-state, so a card that turned late offline is never
+  // counted as current. The server's text stays while any card has no values yet. On any error
+  // both lines are blanked: a count that might contradict a card is worse than none. Not a live
+  // region, because each card's announcer already speaks its change (D-15).
+  function renderSummary() {
+    var countEl = slot(main, 'summary-count');
+    var namedEl = slot(main, 'summary-named');
+    var panels;
+    var cards = [];
+    var source;
+    var summary;
+    var lines;
+    var key;
+    var i;
+    if (!countEl || !namedEl) {
+      return;
+    }
+    try {
+      panels = main.querySelectorAll('[data-city]');
+      for (i = 0; i < panels.length; i += 1) {
+        if (panels[i].getAttribute('data-state') === 'loading') {
+          return;
+        }
+      }
+      summary = summaryOf(payload);
+      source = payload;
+      if (summary === null) {
+        summary = summaryOf(unavailable);
+        source = unavailable;
+      }
+      if (summary === null) {
+        setText(countEl, '');
+        setText(namedEl, '');
+        return;
+      }
+      for (i = 0; i < panels.length; i += 1) {
+        key = panels[i].getAttribute('data-city');
+        cards.push({ name: cardName(source, key, panels[i]), state: panels[i].getAttribute('data-state') });
+      }
+      lines = summaryLines(summary, cards);
+      setText(countEl, lines.count);
+      setText(namedEl, lines.named);
+    } catch (error) {
+      try {
+        setText(countEl, '');
+        setText(namedEl, '');
+      } catch (again) {
+        return;
+      }
+    }
+  }
+
   // ---- the late moment -----------------------------------------------------------------------
 
   // Swap a card to its Data late text. All the wording comes from the entry's late variant.
@@ -269,8 +420,13 @@
       role: late.role,
       label: late.label,
       headline: late.headline,
+      headline_figure: late.headline_figure,
+      headline_words: late.headline_words,
       amps_line: late.amps_line,
-      reasons: []
+      reasons: [],
+      // A late card keeps its provisional mark, and shows no time it is current until.
+      is_provisional: entry.is_provisional,
+      current_until_display: null
     });
     if (typeof entry.age_s === 'number' && typeof late.age_prefix === 'string') {
       words = ageWords(Math.floor((entry.age_s + elapsed) / 60));
@@ -312,6 +468,7 @@
         continue; // this card is skipped for this pass; the others still run
       }
     }
+    renderSummary();
   }
 
   // The owner's sleep rule (plan 01-03): when the page is seen again and its immediate refresh
@@ -338,6 +495,7 @@
         continue; // this card is skipped for this pass; the others still run
       }
     }
+    renderSummary();
   }
 
   // The ticker is rescheduled in a finally block, so no failure can end it (FRESH-02).
@@ -479,6 +637,7 @@
         continue; // this card is skipped; the others still show their entry
       }
     }
+    renderSummary();
   }
 
   function applyEntry(panel, entry) {
@@ -530,6 +689,7 @@
     if (typeof p.generated_display === 'string') {
       lastGenerated = p.generated_display;
     }
+    renderSummary();
   }
 
   // One request at a time. Any failure (network, status, bad answer, no answer in 10 s) shows
@@ -657,5 +817,9 @@
     }
   }
 
-  window.DLRLive = Object.freeze({ agePhrase: agePhrase, ageWords: ageWords });
+  window.DLRLive = Object.freeze({
+    agePhrase: agePhrase,
+    ageWords: ageWords,
+    summaryLines: summaryLines
+  });
 }());

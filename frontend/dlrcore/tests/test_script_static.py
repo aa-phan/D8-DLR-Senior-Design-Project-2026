@@ -30,6 +30,10 @@ FORBIDDEN = {
     "new Function": "runs text as code (T-01-19)",
     "rating_amps": "no arithmetic on rating values (DATA-07)",
     "static_rating_amps": "no arithmetic on rating values (DATA-07)",
+    r"\balert\(": "no pop-up on a state change (UI-12)",
+    r"\bconfirm\(": "no pop-up on a state change (UI-12)",
+    r"\bprompt\(": "no pop-up on a state change (UI-12)",
+    "new Audio": "no sound on a state change (UI-12)",
 }
 
 REQUIRED = (
@@ -38,9 +42,12 @@ REQUIRED = (
     "AbortController",
     "visibilitychange",
     "pageshow",
+    "renderSummary",
+    "summaryLines",
 )
 
-MAX_BYTES = 20 * 1000
+# Phase 2 adds the summary recount and the overview card slots; it is still a small plain script.
+MAX_BYTES = 26 * 1000
 
 
 class LiveScriptSourceTests(SimpleTestCase):
@@ -90,6 +97,7 @@ class LiveScriptSourceTests(SimpleTestCase):
         code = re.sub(r"/\*.*?\*/", "", self.source, flags=re.S)
         code = re.sub(r"(?m)^\s*//.*$", "", code)
         for words in ("Data late", "Use normal rating", "Weather-based", "Normal rating in use",
-                      "Below normal", "Data unavailable", "Loading"):
+                      "Below normal", "Data unavailable", "Loading",
+                      "Current until", "Provisional", "Model estimate"):
             with self.subTest(words=words):
                 self.assertNotIn(words, code)

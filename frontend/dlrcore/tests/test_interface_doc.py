@@ -178,6 +178,25 @@ class InterfaceCoverageTests(SimpleTestCase):
             with self.subTest(slot=value):
                 self.assertIn(f"`{value}`", self.text)
 
+    def test_every_slot_the_script_writes_is_named(self):
+        # The script writes the overview's slots as well as the panel's, and the overview's
+        # template is not one of the foundation templates scanned above, so read the script.
+        script = (DLRCORE / "static" / "dlrcore" / "live.js").read_text(encoding="utf-8")
+        names = set(re.findall(r"\bslots?\(\s*\w+\s*,\s*'([a-z-]+)'\s*\)", script))
+        new_slots = {
+            "headline-figure",
+            "headline-words",
+            "until",
+            "until-time",
+            "provisional",
+            "summary-count",
+            "summary-named",
+        }
+        self.assertTrue(new_slots <= names, sorted(new_slots - names))
+        for name in sorted(names):
+            with self.subTest(slot=name):
+                self.assertIn(f"`{name}`", self.text)
+
     def test_every_hook_attribute_and_icon_is_named(self):
         attributes = set(re.findall(r"\bdata-[a-z][a-z-]*", self.all_templates))
         self.assertTrue({"data-slot", "data-icon", "data-state", "data-role", "data-city"} <= attributes)
