@@ -16,11 +16,16 @@ from dlrcore.formatting import (
     lead_phrase,
     parse_timestamp,
 )
-from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
+from dlrcore.payload import banner_for, build_payload, build_unavailable_payload, summary_lines
 from dlrcore.states import CITIES as CITY_PAIRS
 from dlrcore.states import key_for_slug, slug_for_key
 
 logger = logging.getLogger(__name__)
+
+# LBL-01 and D-10: the one place the label on every overview card is written (U+00B7 between the
+# two parts). Open question Q1 is with the Data Science owner; if the answer is no, only this
+# constant's use changes, to the expandable rating_basis text of ch. 5.5.
+ESTIMATE_LABEL = "Model estimate · not a verified line limit"
 
 # Display name -> city key. Only these four exact names are accepted from the query string.
 _KEY_BY_NAME = {name: key for key, name in CITY_PAIRS}
@@ -96,6 +101,7 @@ def overview(request):
         "loading": loading,
         "panel_cities": [city_key for city_key, _ in CITY_PAIRS],
         "generated_display": payload["generated_display"],
+        "estimate_label": ESTIMATE_LABEL,
         "cards": [
             {
                 "city": entry,
@@ -110,6 +116,10 @@ def overview(request):
         context["payload"] = payload
         context["banner"] = banner_for(payload)
         context["unavailable_payload"] = build_unavailable_payload()
+        # First render of the summary: counts and names only (D-12, D-13, OVR-02).
+        context["summary_count"], context["summary_named"] = summary_lines(
+            payload["summary"], [(entry["name"], entry["state"]) for entry in payload["cities"]]
+        )
     return render(request, "overview.html", context)
 
 

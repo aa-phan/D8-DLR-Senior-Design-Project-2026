@@ -5,8 +5,10 @@ twice). Every test stubs ``dlrcore.supabase.fetch`` and parses the page the way 
 """
 
 import re
+from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.core.cache import cache
 
 from dlrcore.states import REASON_TEXT, REASON_NOT_RECORDED, STATION_UNREACHABLE, UNKNOWN_CHECK
@@ -345,3 +347,152 @@ class CardStateTests(PageTestCase):
         for card in cards_in(root):
             self.assertEqual(slot(card, "label").text(), "Data unavailable")
             self.assertEqual(slot(card, "headline-figure").text(), "Use normal rating")
+
+
+def d12_rows():
+    """The D-12 example: two fresh cities, Midland 91 min late, El Paso on its normal rating."""
+    return [
+        row("AUSTIN"),
+        row("CORPUS_CHRISTI"),
+        row("MIDLAND", age_minutes=91, is_stale=True),
+        row("EL_PASO", status="fallback", fallback_gates=["G4"], rating_amps=1825),
+    ]
+
+
+class SummaryTests(PageTestCase):
+    """OVR-02, D-12, D-13, D-15, D-17: the first render counts and names, in words."""
+
+    def _lines(self, root):
+        return slot(root, "summary-count"), slot(root, "summary-named")
+
+    def test_the_d12_example(self):
+        _, root, _ = get_overview(self, d12_rows())
+        count, named = self._lines(root)
+        self.assertEqual(count.text(), "2 weather-based · 1 normal rating in use · 1 data late")
+        self.assertEqual(named.text(), "Data late: Midland")
+
+    def test_all_four_states_name_the_late_and_the_below_normal_city(self):
+        _, root, _ = get_overview(self, rows_all_states())
+        count, named = self._lines(root)
+        self.assertEqual(
+            count.text(),
+            "1 weather-based · 1 below normal · 1 normal rating in use · 1 data late",
+        )
+        self.assertEqual(named.text(), "Data late: El Paso · Below normal: Corpus Christi")
+
+    def test_four_weather_based_cities_leave_the_named_line_empty_but_present(self):
+        _, root, _ = get_overview(self, all_cities())
+        count, named = self._lines(root)
+        self.assertEqual(count.text(), "4 weather-based")
+        self.assertEqual(named.text(), "")
+        self.assertFalse(named.hidden())
+
+    def test_neither_line_is_a_live_region_or_has_a_role(self):
+        _, root, _ = get_overview(self, d12_rows())
+        container = root.one(class_="overview-summary")
+        for node in (container, *self._lines(root)):
+            self.assertFalse(node.has("aria-live"))
+            self.assertFalse(node.has("role"))
+
+    def test_loading_reads_loading_ratings_with_no_digit(self):
+        _, root, _ = get_overview(self, error="timeout")
+        count, named = self._lines(root)
+        self.assertEqual(count.text(), "Loading ratings")
+        self.assertEqual(named.text(), "")
+        self.assertIsNone(re.search(r"\d", root.one("main").text()))
+
+    def test_a_fast_failure_counts_four_unavailable(self):
+        _, root, _ = get_overview(self, error="connection")
+        count, named = self._lines(root)
+        self.assertEqual(count.text(), "4 data unavailable")
+
+    def test_the_summary_shows_no_amps_figure_and_no_percentage(self):
+        for rows in (d12_rows(), rows_all_states(), all_cities()):
+            _, root, _ = get_overview(self, rows)
+            text = root.one(class_="overview-summary").text()
+            self.assertNotIn("%", text)
+            self.assertIsNone(re.search(r"\d\s*A\b", text), text)
+
+
+class FreshnessTests(PageTestCase):
+    """FRESH-01 and UI-07: 'Updated N min ago' and 'Current until <time>' in Central Time."""
+
+    def _austin(self, source=None, **kwargs):
+        _, root, _ = get_overview(self, [source] if source else [], **kwargs)
+        return card_for(root, "AUSTIN")
+
+    def test_winter_time_is_cst(self):
+        card = self._austin(row(valid_time="2026-11-11T20:00:00+00:00"))
+        self.assertEqual(slot(card, "age").text(), "Updated 12 min ago")
+        self.assertEqual(slot(card, "until").text(), "Current until 3:30 PM CST")
+        self.assertEqual(slot(card, "until-time").text(), "3:30 PM CST")
+
+    def test_summer_time_is_cdt(self):
+        card = self._austin(row(valid_time="2026-07-15T20:00:00+00:00"))
+        self.assertEqual(slot(card, "until").text(), "Current until 4:30 PM CDT")
+
+    def test_a_late_unavailable_or_loading_card_hides_the_text_and_keeps_the_line(self):
+        cases = {
+            "late": self._austin(ROW_LATE_91),
+            "unavailable": self._austin(None, error="connection"),
+            "loading": self._austin(None, error="timeout"),
+        }
+        for label, card in cases.items():
+            with self.subTest(card=label):
+                card.one("p", class_="until-line")
+                self.assertTrue(slot(card, "until").hidden())
+
+
+class ProvisionalTests(PageTestCase):
+    """STA-05 and D-18: the badge shows for a provisional rating only."""
+
+    TITLE = "Calculated before the latest re-check of the rating method."
+
+    def _austin(self, source=None, **kwargs):
+        _, root, _ = get_overview(self, [source] if source else [], **kwargs)
+        return card_for(root, "AUSTIN")
+
+    def test_a_provisional_row_shows_the_badge_in_the_name_row(self):
+        card = self._austin(row(is_provisional=True))
+        badge = slot(card.one(class_="card-name-row"), "provisional")
+        self.assertFalse(badge.hidden())
+        self.assertEqual(badge.text(), "Provisional")
+        self.assertEqual(badge.get("title"), self.TITLE)
+
+    def test_a_current_row_and_a_loading_card_hide_it(self):
+        self.assertTrue(slot(self._austin(row()), "provisional").hidden())
+        self.assertTrue(slot(self._austin(None, error="timeout"), "provisional").hidden())
+
+
+class EstimateLabelTests(PageTestCase):
+    """LBL-01 and D-10: every card says it is a model estimate, and the text is written once."""
+
+    LABEL = "Model estimate · not a verified line limit"
+
+    def test_the_label_is_on_every_card_in_every_state(self):
+        scenarios = {
+            "all states": dict(rows=rows_all_states()),
+            "loading": dict(error="timeout"),
+            "fast failure": dict(error="connection"),
+            "three cities": dict(rows=rows_three_cities()),
+        }
+        for label, kwargs in scenarios.items():
+            with self.subTest(scenario=label):
+                _, root, _ = get_overview(self, **kwargs)
+                for card in cards_in(root):
+                    self.assertEqual(card.one("p", class_="estimate-label").text(), self.LABEL)
+
+    def test_the_label_is_written_once_in_application_code(self):
+        base = Path(settings.BASE_DIR)
+        found = []
+        for folder in ("dlrcore", "homepage"):
+            for path in (base / folder).rglob("*"):
+                if path.suffix not in (".py", ".html", ".js") or not path.is_file():
+                    continue
+                relative = path.relative_to(base)
+                name = path.name
+                if "tests" in relative.parts or name == "tests.py" or name.startswith("test"):
+                    continue
+                count = path.read_text(encoding="utf-8").count(self.LABEL)
+                found.extend([relative.as_posix()] * count)
+        self.assertEqual(found, ["homepage/views.py"])

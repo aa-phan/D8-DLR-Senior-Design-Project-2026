@@ -109,8 +109,15 @@ def visible_text(html):
     return re.sub(r"\s+", " ", " ".join(parser.parts)).strip()
 
 
-def violations(text):
-    """Every forbidden word, token or 'None' found in a piece of page text."""
+def violations(text, allow=()):
+    """Every forbidden word, token or 'None' found in a piece of page text.
+
+    Each phrase in ``allow`` (exact and case-sensitive) is replaced with a space before matching,
+    so ch. 2.3's one exception ("provisional" except the badge in STA-05) allows only the
+    capitalised badge text, never the lower-case word.
+    """
+    for phrase in allow:
+        text = text.replace(phrase, " ")
     found = [match.group(0) for match in _WORD_PATTERN.finditer(text)]
     found += [match.group(0) for match in _TOKEN_PATTERN.finditer(text)]
     found += [match.group(0) for match in _NONE_PATTERN.finditer(text)]
@@ -226,6 +233,13 @@ class CheckerTests(SimpleTestCase):
             with self.subTest(text=text):
                 self.assertTrue(violations(text))
 
+    def test_the_allow_list_is_exact_and_case_sensitive(self):
+        self.assertEqual(violations("A Provisional badge", allow=("Provisional",)), [])
+        for text in ("a provisional rating", "A PROVISIONAL rating"):
+            with self.subTest(text=text):
+                self.assertTrue(violations(text, allow=("Provisional",)), text)
+        self.assertTrue(violations("A Provisional badge"))
+
     def test_visible_text_reads_titles_templates_and_hidden_elements_not_scripts(self):
         html = (
             "<html><head><title>Page T</title><style>.x{}</style></head><body>"
@@ -253,7 +267,9 @@ class WordingTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 text = visible_text(response.content.decode())
                 self.assertTrue(text)
-                self.assertEqual(violations(text), [], f"{label}: {text}")
+                # ch. 2.3: "Provisional" is allowed only as the STA-05 badge on overview pages.
+                allow = ("Provisional",) if label.startswith("overview ") else ()
+                self.assertEqual(violations(text, allow), [], f"{label}: {text}")
             seen += 1
         # Overview: 10 rows, missing city, all states, unavailable, loading, banner = 15.
         # History: 10 rows, missing city, unavailable, loading, banner, no city = 15. Forecast 5.
