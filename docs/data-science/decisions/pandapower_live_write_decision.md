@@ -48,7 +48,8 @@ Recorded 2026-11-27 (UTC), after the owner merged the branch into `main` and cre
 - **Scheduled dry runs:** 3 consecutive green runs, at 01:20, 02:20 and 03:20 UTC on 2026-11-27, each started by the cron-job.org job. Two manual dispatches from `main` before them were also green. A dispatch from the branch `feature/pandapower-solver` was skipped by the main-only `if`, as intended. Every run printed `mode: dry`.
 - **Log scan:** one real downloaded Actions log (the 03:20 UTC run, 306 lines) scanned with `scan-log`: `scan-log: lines=306 findings=0`, exit 0. The downloaded copy was deleted afterwards.
 - **Local count comparison:** matched. The owner's Windows machine, in the same hour as the 03:20 UTC run, printed lines identical to the Linux runner's: `mode: dry`, `inputs: ok`, `ratings: city_rating=4 static=0`, `study: ok`, `outcome: ok`, `rows: run=1 dispatch=4 margin=4 contingency=205`, `dry run: nothing was written to the database`. (The network secret is 33,588 characters, above Windows' limit of about 32,700 for one environment variable, so the local run held the four values in memory through a small launcher outside the repository, not in environment variables. The job's own code was unchanged.)
-- **`DLR-PSSE-Hourly` laptop task:** state not recorded yet.
+- **`DLR-PSSE-Hourly` laptop task:** deprecated and no longer used, per the owner (2026-11-29). The owner has not checked whether the task is still enabled in Windows.
+- **After go-live:** the owner left the job live. The cron-job.org token expires on 2026-12-31 and the owner is letting it lapse on purpose, so the hourly runs stop then. Rows written stay.
 
 ## Owner decision
 
