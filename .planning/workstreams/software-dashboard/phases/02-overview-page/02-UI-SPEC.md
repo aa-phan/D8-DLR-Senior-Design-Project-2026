@@ -1,10 +1,11 @@
 ---
 phase: "02"
 slug: "overview-page"
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-11-28"
+reviewed_at: "2026-11-28"
 ---
 
 # Phase 2 - UI Design Contract
@@ -124,7 +125,7 @@ Inherits 01-UI-SPEC § Copywriting Contract: plain-language rule, time format, b
 | Named line, nothing to name or Loading | empty, element kept at full height | D-13 |
 | Headline strings | "+18% above normal", "12% below normal", "Same as normal", "At normal rating", "Use normal rating" | ch. 5.2, HEAD-01 |
 | Amps line | "2,150 A per wire · normal 1,825 A", tooltip "The current on each wire, not the whole line's total" | HEAD-01 |
-| Freshness | "Updated 12 min ago" (inherited age phrases) and "Current until 3:30 PM CST" (CDT in summer) on every card that is not Data late | FRESH-01, UI-07 |
+| Freshness | "Updated 12 min ago" (inherited age phrases) and "Current until 3:30 PM CST" (CDT in summer) on every card that is not Data late, Data unavailable or Loading and has a valid time | FRESH-01, UI-07 |
 | Provisional badge | "Provisional", tooltip "Calculated before the latest re-check of the rating method." | STA-05 |
 | Estimate label | "Model estimate · not a verified line limit", on every card in every state, written once as `ESTIMATE_LABEL` | LBL-01, D-10 |
 | Card link text | none added. No "Details", no "View", no button; the link's name is the card's visible content | D-11, D-16 |
@@ -246,12 +247,12 @@ The test-only `axe.min.js` (axe-core 4.14.1, D-19) is not a UI component and is 
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-11-28 (gsd-ui-checker, 7 of 7 PASS). Open: the E10 overflow row below 768px stays unresolved until the owner confirms it at the 02-07 review.
