@@ -103,17 +103,19 @@ Plans:
 **Wave 1**
 - [ ] 02-01-PLAN.md - Retarget the ~87 one-card tests to /history/ behind ONE_CARD_URL, so D-05 breaks nothing (wave 1)
 - [ ] 02-02-PLAN.md - UI-05 contrast check and the vendored axe-core 4.14.1, hash-checked, behind the owner's checkpoint (wave 1, checkpoint)
-- [ ] 02-03-PLAN.md - Foundation contract: headline split, summary block and composer with shared vectors, city slugs, shared badge partial (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-04-PLAN.md - The overview at /: four card links, /city/slug/ redirect, summary line, card contents, layout, band, hover, Overview nav (wave 2)
+- [ ] 02-03-PLAN.md - Foundation contract: headline split, summary block and composer with shared vectors, city slugs, shared badge partial (wave 2, after 02-01's payload key-set change)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-05-PLAN.md - Browser script: split headline, Current until and Provisional writes, summary recount offline, stability and no-alarm tests (wave 3)
-- [ ] 02-06-PLAN.md - Guards on the overview: UI-18 page bound, secret scan on redirects, extreme values; README and handoff URLs (wave 3)
+- [ ] 02-04-PLAN.md - The overview at /: four card links, /city/slug/ redirect, summary line, card contents, layout, band, hover, Overview nav (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-07-PLAN.md - Browser evidence: 1366x768 fit, greyscale cues, hierarchy, mouse and keyboard navigation, axe scan in every state, reduced motion (wave 4)
+- [ ] 02-05-PLAN.md - Browser script: split headline, Current until and Provisional writes, summary recount offline, stability and no-alarm tests (wave 4)
+- [ ] 02-06-PLAN.md - Guards on the overview: UI-18 page bound, secret scan on redirects, extreme values; README and handoff URLs (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-07-PLAN.md - Browser evidence: 1366x768 fit, greyscale cues, hierarchy, mouse and keyboard navigation, axe scan in every state, reduced motion (wave 5)
 
 ### Phase 3: Integration and usability review
 
