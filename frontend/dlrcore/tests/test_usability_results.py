@@ -2,12 +2,14 @@
 
 import csv
 import shutil
+import subprocess
 import tempfile
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -439,7 +441,7 @@ class SheetEvaluationTests(SimpleTestCase):
 
     def test_the_blank_sheet_yields_human_items_never_format_problems(self):
         evaluation = self.run_gate(ur.SHEET_PATH.read_text(encoding="utf-8"))
-        pending = [i for i in evaluation.items if "PENDING-HUMAN" in i[1]]
+        pending = [i for i in evaluation.items if "session not recorded" in i[1]]
         self.assertEqual(len(pending), 6)
         self.assertEqual({tag for tag, _ in pending}, {"human"})
         self.assertFalse([i for i in evaluation.items if i[0] == "invalid"])
@@ -453,12 +455,15 @@ class SheetEvaluationTests(SimpleTestCase):
         self.assertEqual(evaluation.scores["tasks"]["verdict"], "not run")
         self.assertEqual(evaluation.scores["satisfaction"]["verdict"], "not run")
 
-    def test_a_filled_sheet_stores_the_scores_and_adds_no_item(self):
+    def test_a_filled_sheet_stores_the_scores_and_adds_no_sheet_item(self):
         evaluation = self.run_gate(sheet_text(*five_testers()))
         self.assertEqual(evaluation.scores["five_second"]["verdict"], "pass")
         self.assertEqual(evaluation.scores["tasks"]["verdict"], "pass")
         self.assertEqual(evaluation.scores["satisfaction"]["verdict"], "pass")
-        self.assertEqual(evaluation.items, [])
+        about_the_sheet = [
+            text for _tag, text in evaluation.items if "UI-03" in text or "UI-17" in text or "T1" in text
+        ]
+        self.assertEqual(about_the_sheet, [])
 
     def test_a_valid_row_missing_its_satisfaction_names_the_tester_and_column(self):
         rows = five_testers()
@@ -488,3 +493,516 @@ class SheetEvaluationTests(SimpleTestCase):
             )
             evaluation = ur.evaluate(paths, bars_committed_at=NOW)
         self.assertIn("[human] USABILITY-RECORDING-SHEET.csv not written", texts(evaluation.items))
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3: the review, the findings, date order, the phase files and the full gate
+# ---------------------------------------------------------------------------------------------
+
+BARS_AT = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+FIRST_SESSION = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)  # 10:00 at UTC minus six
+REVIEW_START = "2026-12-01T09:00:00-06:00"
+OPERATOR_ROLE = "Power Systems team member acting as an operator"
+REQUIREMENTS_TEXT = "- [ ] **UI-03**: a\n- [ ] **UI-04**: b\n- [x] **DATA-01**: c\n- [ ] **OVR-02**: d\n"
+LIVE_OK = "# Value match report\n\nSource: live\nMismatches: 0\nUnclaimed: 0\nIndeterminate: 0\n"
+OBSERVATION_OK = "# Observation\n\nBar: 120 s\nObserved: 4 of 4\nResult: pass\n"
+REVIEW_HEADER = "| # | Requirement ID | Finding | Severity |\n| --- | --- | --- | --- |\n"
+RESULTS_HEADER = "| # | Source | Requirement ID | Finding | Disposition |\n| --- | --- | --- | --- | --- |\n"
+
+
+def review_text(reviewer="Reviewer A", role="grid operator", start=REVIEW_START, findings="No findings."):
+    return (
+        "# Domain review\n\n"
+        f"- Reviewer: {reviewer}\n- Reviewer role: {role}\n- Review start: {start}\n\n"
+        f"## Findings\n\n{findings}\n"
+    )
+
+
+def review_table(*rows):
+    return REVIEW_HEADER + "".join(f"| {i} | {rid} | text | low |\n" for i, rid in enumerate(rows, 1))
+
+
+def results_table(*rows):
+    """Rows are (source, requirement id) pairs."""
+    body = "".join(f"| {i} | {src} | {rid} | text | open |\n" for i, (src, rid) in enumerate(rows, 1))
+    return RESULTS_HEADER + body
+
+
+def complete_results(status="confirmed", findings="No findings.", extra=""):
+    inside, _outside = ur._bars_section(ur.RESULTS_PATH.read_text(encoding="utf-8"))
+    bars = "\n".join(inside).replace("BAR-STATUS: proposed", f"BAR-STATUS: {status}")
+    return (
+        "# Dashboard test results (Phase 3)\n\n## How to use this document\n\n"
+        "The markers are PENDING-HUMAN, PENDING-RESULTS and PENDING-DETAIL.\n\n"
+        f"{bars}\n\n## Criterion 1: values\n\nDone.\n{extra}\n"
+        f"## Findings by requirement ID\n\n{findings}\n"
+    )
+
+
+class GateCase(SimpleTestCase):
+    """A complete, passing evidence set in a temporary folder; each test breaks one part of it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def build(self, **overrides):
+        parts = {
+            "results": complete_results(),
+            "sheet": sheet_text(*five_testers()),
+            "review": review_text(),
+            "live": LIVE_OK,
+            "observation": OBSERVATION_OK,
+            "skeleton": "# T&E skeleton\n",
+            "requirements": REQUIREMENTS_TEXT,
+        }
+        parts.update(overrides)
+        names = {
+            "results": "TEST-RESULTS.md",
+            "sheet": "sheet.csv",
+            "review": "DOMAIN-REVIEW.md",
+            "live": "03-VALUE-MATCH-LIVE.md",
+            "observation": "03-OBSERVATION.md",
+            "skeleton": "03-TE-SKELETON.md",
+            "requirements": "REQUIREMENTS.md",
+        }
+        for key, name in names.items():
+            path = self.root / name
+            if parts[key] is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(parts[key], encoding="utf-8")
+        return ur.Paths(
+            results=self.root / names["results"],
+            sheet=self.root / names["sheet"],
+            review=self.root / names["review"],
+            requirements=self.root / names["requirements"],
+            phase_dir=self.root,
+        )
+
+    def run_gate(self, bars_at=BARS_AT, **overrides):
+        return ur.evaluate(self.build(**overrides), bars_committed_at=bars_at)
+
+    def open_texts(self, evaluation):
+        return texts([i for i in evaluation.items if i[0] in ur.OPEN_TAGS])
+
+
+class DomainReviewTests(GateCase):
+    def test_a_missing_review_is_a_human_item(self):
+        shown = texts(self.run_gate(review=None).items)
+        self.assertIn("[human] DOMAIN-REVIEW.md not written", shown)
+
+    def test_a_complete_review_with_no_findings_is_clean(self):
+        review = ur.parse_domain_review(review_text())
+        self.assertEqual(review.items, [])
+        self.assertEqual((review.reviewer, review.role), ("Reviewer A", "grid operator"))
+        self.assertTrue(review.no_findings)
+        self.assertEqual(review.start, datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc))
+
+    def test_both_d_04_roles_are_accepted_and_nothing_else(self):
+        self.assertEqual(ur.parse_domain_review(review_text(role=OPERATOR_ROLE)).items, [])
+        bad = ur.parse_domain_review(review_text(role="engineer"))
+        self.assertEqual([tag for tag, _ in bad.items], ["invalid"])
+        self.assertIn("Reviewer role", bad.items[0][1])
+
+    def test_pending_human_fields_are_human_items_naming_the_field(self):
+        text = review_text("PENDING-HUMAN", "PENDING-HUMAN", "PENDING-HUMAN", "PENDING-HUMAN")
+        review = ur.parse_domain_review(text)
+        self.assertEqual({tag for tag, _ in review.items}, {"human"})
+        shown = " ".join(text for _tag, text in review.items)
+        for field_name in ("Reviewer:", "Reviewer role", "Review start", "Findings"):
+            self.assertIn(field_name.rstrip(":"), shown)
+
+    def test_a_start_without_an_offset_or_unreadable_is_invalid(self):
+        for start in ("2026-12-01T09:00:00", "tomorrow"):
+            review = ur.parse_domain_review(review_text(start=start))
+            self.assertEqual([tag for tag, _ in review.items], ["invalid"], start)
+            self.assertIn("Review start", review.items[0][1])
+
+    def test_a_review_with_no_finding_rows_must_say_no_findings(self):
+        for body in ("", "Nothing to report.", REVIEW_HEADER):
+            review = ur.parse_domain_review(review_text(findings=body))
+            self.assertEqual([tag for tag, _ in review.items], ["human"], body)
+            self.assertIn("No findings.", review.items[0][1])
+
+    def test_no_findings_with_a_table_is_a_contradiction(self):
+        review = ur.parse_domain_review(review_text(findings="No findings.\n\n" + review_table("UI-03")))
+        self.assertEqual([tag for tag, _ in review.items], ["invalid"])
+
+    def test_findings_are_read_in_any_order(self):
+        review = ur.parse_domain_review(review_text(findings=review_table("UI-04", "UI-03", "DATA-01")))
+        self.assertEqual([f["Requirement ID"] for f in review.findings], ["UI-04", "UI-03", "DATA-01"])
+        self.assertFalse(review.no_findings)
+        self.assertEqual(review.items, [])
+
+    def test_a_review_that_starts_with_the_first_session_is_invalid_and_one_second_earlier_is_valid(self):
+        equal = self.run_gate(review=review_text(start="2026-12-02T10:00:00-06:00"))
+        self.assertTrue(any("UI-19" in t and t.startswith("[invalid]") for t in texts(equal.items)))
+        earlier = self.run_gate(review=review_text(start="2026-12-02T09:59:59-06:00"))
+        self.assertFalse([t for t in texts(earlier.items) if "UI-19" in t])
+
+    def test_a_review_after_the_first_session_is_invalid(self):
+        late = self.run_gate(review=review_text(start="2026-12-03T09:00:00-06:00"))
+        self.assertTrue(any("UI-19" in t and t.startswith("[invalid]") for t in texts(late.items)))
+
+    def test_the_review_date_is_compared_across_offsets(self):
+        # 10:00 at UTC minus six is 16:00 UTC; this review starts at 16:00 UTC, the same instant.
+        same_instant = self.run_gate(review=review_text(start="2026-12-02T16:00:00+00:00"))
+        self.assertTrue(any("UI-19" in t and t.startswith("[invalid]") for t in texts(same_instant.items)))
+
+
+class FindingsTests(GateCase):
+    def test_known_requirement_ids_read_the_bold_ids(self):
+        known = ur.known_requirement_ids(ur.REQUIREMENTS_PATH.read_text(encoding="utf-8"))
+        self.assertTrue({"UI-03", "UI-17", "UI-19", "DATA-01", "DEF-01", "OVR-02"} <= known)
+        self.assertNotIn("ui-03", known)
+
+    def test_known_requirement_ids_in_the_synthetic_text(self):
+        self.assertEqual(
+            ur.known_requirement_ids(REQUIREMENTS_TEXT), {"UI-03", "UI-04", "DATA-01", "OVR-02"}
+        )
+
+    def test_ids_match_exactly_so_case_and_dash_variants_are_unknown(self):
+        known = ur.known_requirement_ids(REQUIREMENTS_TEXT)
+        for bad in ("ui-03", "UI–03", "UI—03", "UI-3", "UI-99", " ", "UI-03, UI-04"):
+            rows = [{"#": "1", "Requirement ID": bad.strip(), "Finding": "x", "Severity": "low"}]
+            items = ur.check_findings(rows, known, "DOMAIN-REVIEW.md")
+            self.assertEqual([tag for tag, _ in items], ["invalid"], repr(bad))
+
+    def test_a_known_id_is_accepted(self):
+        rows = [{"#": "1", "Requirement ID": "UI-04", "Finding": "x", "Severity": "low"}]
+        self.assertEqual(ur.check_findings(rows, ur.known_requirement_ids(REQUIREMENTS_TEXT), "x"), [])
+
+    def test_an_empty_id_is_invalid_and_says_so(self):
+        rows = [{"#": "2", "Requirement ID": "", "Finding": "x", "Severity": "low"}]
+        items = ur.check_findings(rows, {"UI-04"}, "DOMAIN-REVIEW.md")
+        self.assertIn("finding 2 has no requirement ID", items[0][1])
+
+    def test_every_invalid_finding_is_reported_in_any_order(self):
+        table = review_table("UI-04", "ui-03", "UI-99", "DATA-01", "")
+        evaluation = self.run_gate(review=review_text(findings=table))
+        invalid = [t for t in texts(evaluation.items) if t.startswith("[invalid]") and "finding" in t]
+        self.assertEqual(len(invalid), 3)
+        self.assertTrue(any("finding 2" in t for t in invalid))
+        self.assertTrue(any("finding 3" in t for t in invalid))
+        self.assertTrue(any("finding 5" in t for t in invalid))
+
+    def test_results_findings_need_a_known_source_and_id(self):
+        good = results_table(("T1", "UI-04"), ("R1", "UI-03"), ("Review", "DATA-01"), ("Results", "OVR-02"))
+        self.assertEqual(self.open_texts(self.run_gate(results=complete_results(findings=good))), [])
+        bad = results_table(("Bob", "UI-04"), ("T2", "UI-99"), ("T10", "UI-03"))
+        shown = self.open_texts(self.run_gate(results=complete_results(findings=bad)))
+        self.assertEqual(len([t for t in shown if t.startswith("[invalid]")]), 3)
+
+    def test_parse_findings_reads_the_table_the_placeholder_and_no_findings(self):
+        text = complete_results(findings=results_table(("T1", "UI-04"), ("Review", "UI-03")))
+        parsed = ur.parse_findings(text)
+        self.assertEqual([r["Source"] for r in parsed.rows], ["T1", "Review"])
+        self.assertFalse(parsed.pending)
+        placeholder = ur.parse_findings(ur.RESULTS_PATH.read_text(encoding="utf-8"))
+        self.assertTrue(placeholder.pending)
+        self.assertTrue(ur.parse_findings(complete_results()).no_findings)
+
+    def test_a_findings_section_with_neither_rows_nor_no_findings_is_human(self):
+        for body in ("", RESULTS_HEADER):
+            shown = self.open_texts(self.run_gate(results=complete_results(findings=body)))
+            self.assertTrue(any(t.startswith("[human]") and "No findings." in t for t in shown), (body, shown))
+
+    def test_the_placeholder_row_is_one_human_item_never_invalid(self):
+        placeholder = RESULTS_HEADER + "| PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN |\n"
+        shown = self.open_texts(self.run_gate(results=complete_results(findings=placeholder)))
+        self.assertEqual([t for t in shown if t.startswith("[invalid]")], [])
+        self.assertTrue(any("Findings by requirement ID" in t and "PENDING-HUMAN" in t for t in shown))
+
+
+class DateOrderTests(GateCase):
+    def test_a_bars_commit_one_second_before_the_first_session_is_valid(self):
+        evaluation = self.run_gate(bars_at=FIRST_SESSION - timedelta(seconds=1))
+        self.assertEqual(self.open_texts(evaluation), [])
+
+    def test_a_bars_commit_at_the_same_instant_as_the_first_session_is_invalid(self):
+        shown = self.open_texts(self.run_gate(bars_at=FIRST_SESSION))
+        self.assertTrue(any(t.startswith("[invalid]") and "UI-17" in t for t in shown), shown)
+
+    def test_a_bars_commit_after_the_first_session_is_invalid(self):
+        shown = self.open_texts(self.run_gate(bars_at=FIRST_SESSION + timedelta(hours=1)))
+        self.assertTrue(any(t.startswith("[invalid]") and "UI-17" in t for t in shown), shown)
+
+    def test_the_first_session_is_the_earliest_of_all_valid_rows_including_r1(self):
+        early = make_row("R1", session_start="2026-12-01T20:00:00-06:00", viewport="1366x768")  # 02:00 UTC
+        sheet = sheet_text(*five_testers(), early)
+        shown = self.open_texts(self.run_gate(sheet=sheet, bars_at=datetime(2026, 12, 2, 5, 0, tzinfo=timezone.utc)))
+        self.assertTrue(any(t.startswith("[invalid]") and "UI-17" in t for t in shown), shown)
+
+    def test_a_discarded_row_does_not_set_the_first_session(self):
+        early = make_row("T6", status="discarded", session_start="2026-11-01T10:00:00-06:00")
+        sheet = sheet_text(*five_testers(), early)
+        self.assertEqual(self.open_texts(self.run_gate(sheet=sheet)), [])
+
+    def test_the_commit_that_last_changed_a_bar_line_must_precede_the_first_session(self):
+        """The 03-07 prohibition: a bar edited after the first session can never read as met."""
+        evaluation = self.run_gate(bars_at=FIRST_SESSION + timedelta(minutes=5))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertFalse(evaluation.complete)
+        for name in ("UI-03", "Response time (UI-17)", "Satisfaction (UI-17)"):
+            self.assertNotEqual(evaluation.verdicts[name], ur.PASS, name)
+
+    def test_unconfirmed_bars_are_a_human_item_and_never_met(self):
+        evaluation = self.run_gate(results=complete_results(status="proposed"))
+        self.assertTrue(any("bars not confirmed" in t for t in self.open_texts(evaluation)))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertNotEqual(evaluation.verdicts["UI-03"], ur.PASS)
+
+    def test_an_unknown_bars_commit_time_with_sessions_is_a_human_item(self):
+        paths = self.build()
+        evaluation = ur.evaluate(paths, bars_committed_at=None)
+        self.assertTrue(any("bars commit time" in t for t in self.open_texts(evaluation)))
+        self.assertEqual(evaluation.exit_code, 1)
+
+    def test_bars_commit_time_follows_bar_lines_and_not_prose(self):
+        if shutil.which("git") is None:
+            self.skipTest("git is not available on this machine")
+
+        def git(*args, when):
+            env = {
+                "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when,
+                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+            }  # fmt: skip
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                 "-c", "commit.gpgsign=false", *args],
+                cwd=self.root, env=env, check=True, capture_output=True,
+            )  # fmt: skip
+
+        document = self.root / "TEST-RESULTS.md"
+        git("init", "-q", when="2026-12-01T10:00:00+00:00")
+        document.write_text("## Pre-registered bars\n\nprose one\n\n- BAR-STATUS: proposed | x\n", encoding="utf-8")
+        git("add", "TEST-RESULTS.md", when="2026-12-01T10:00:00+00:00")
+        git("commit", "-q", "-m", "bars", when="2026-12-01T10:00:00+00:00")
+        document.write_text(document.read_text().replace("prose one", "prose two"), encoding="utf-8")
+        git("commit", "-q", "-am", "prose", when="2026-12-02T10:00:00+00:00")
+        self.assertEqual(ur.bars_commit_time(document), datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc))
+        document.write_text(document.read_text().replace("proposed", "confirmed"), encoding="utf-8")
+        git("commit", "-q", "-am", "confirm", when="2026-12-03T10:00:00+00:00")
+        self.assertEqual(ur.bars_commit_time(document), datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc))
+
+
+class PhaseFileTests(GateCase):
+    def test_a_missing_live_report_is_human(self):
+        self.assertTrue(any("03-VALUE-MATCH-LIVE.md not written" in t for t in self.open_texts(self.run_gate(live=None))))
+
+    def test_a_pending_live_report_is_human_and_never_a_pass(self):
+        text = "Source: live\nResult: no observation\nReason: settings\nPENDING-HUMAN: rerun value_match\n"
+        evaluation = self.run_gate(live=text)
+        self.assertTrue(any(t.startswith("[human]") and "03-VALUE-MATCH-LIVE.md" in t for t in self.open_texts(evaluation)))
+        self.assertEqual(evaluation.verdicts["Live value match"], ur.NOT_RUN)
+
+    def test_no_observation_without_a_marker_is_still_human(self):
+        evaluation = self.run_gate(live="Source: live\nResult: no observation\n")
+        self.assertEqual(evaluation.verdicts["Live value match"], ur.NOT_RUN)
+        self.assertTrue(any("03-VALUE-MATCH-LIVE.md" in t for t in self.open_texts(evaluation)))
+
+    def test_a_report_that_is_not_live_is_human(self):
+        evaluation = self.run_gate(live="Source: fixture\nMismatches: 0\n")
+        self.assertTrue(any("not a live run" in t for t in self.open_texts(evaluation)))
+
+    def test_zero_mismatches_pass_and_any_mismatch_misses_the_bar(self):
+        self.assertEqual(self.run_gate().verdicts["Live value match"], ur.PASS)
+        missed = self.run_gate(live="Source: live\nMismatches: 2\nUnclaimed: 0\nIndeterminate: 0\n")
+        self.assertEqual(missed.verdicts["Live value match"], ur.FAIL)
+        self.assertEqual(missed.exit_code, 3)
+
+    def test_unclaimed_or_indeterminate_fields_need_a_person(self):
+        evaluation = self.run_gate(live="Source: live\nMismatches: 0\nUnclaimed: 1\nIndeterminate: 0\n")
+        self.assertTrue(any("unclaimed or indeterminate" in t for t in self.open_texts(evaluation)))
+
+    def test_a_missing_observation_is_human(self):
+        shown = self.open_texts(self.run_gate(observation=None))
+        self.assertTrue(any("03-OBSERVATION.md not written" in t for t in shown))
+
+    def test_not_observed_is_human_never_a_pass(self):
+        evaluation = self.run_gate(observation="Bar: 120 s\nObserved: 0 of 4\nResult: not observed\n")
+        self.assertEqual(evaluation.verdicts["SW-F12 lag"], ur.NOT_RUN)
+        self.assertTrue(any("03-OBSERVATION.md" in t for t in self.open_texts(evaluation)))
+
+    def test_the_observation_bar_must_equal_the_lag_bar(self):
+        evaluation = self.run_gate(observation="Bar: 300 s\nObserved: 4 of 4\nResult: pass\n")
+        shown = self.open_texts(evaluation)
+        self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in shown), shown)
+        self.assertNotEqual(evaluation.verdicts["SW-F12 lag"], ur.PASS)
+
+    def test_over_bar_misses_the_lag_bar_and_pass_meets_it(self):
+        self.assertEqual(self.run_gate().verdicts["SW-F12 lag"], ur.PASS)
+        over = self.run_gate(observation="Bar: 120 s\nObserved: 4 of 4\nResult: over bar\n")
+        self.assertEqual(over.verdicts["SW-F12 lag"], ur.FAIL)
+        self.assertEqual(over.exit_code, 3)
+
+    def test_a_pass_that_observed_fewer_than_four_cities_is_invalid(self):
+        evaluation = self.run_gate(observation="Bar: 120 s\nObserved: 3 of 4\nResult: pass\n")
+        self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in self.open_texts(evaluation)))
+
+    def test_a_missing_or_empty_skeleton_is_human(self):
+        for skeleton in (None, "  \n"):
+            shown = self.open_texts(self.run_gate(skeleton=skeleton))
+            self.assertTrue(any("03-TE-SKELETON.md" in t for t in shown), skeleton)
+
+
+class MarkerTests(GateCase):
+    def test_the_legend_in_how_to_use_is_not_a_marker(self):
+        self.assertEqual(self.open_texts(self.run_gate()), [])
+
+    def test_pending_results_in_a_section_is_a_results_item_naming_the_section(self):
+        evaluation = self.run_gate(results=complete_results(extra="\nPENDING-RESULTS: plan 03-08\n"))
+        shown = texts([i for i in evaluation.items if i[0] == "results"])
+        self.assertEqual(len(shown), 1)
+        self.assertIn("Criterion 1: values", shown[0])
+        self.assertEqual(evaluation.exit_code, 1)
+
+    def test_pending_human_in_a_section_is_a_human_item(self):
+        evaluation = self.run_gate(results=complete_results(extra="\nPENDING-HUMAN: confirm\n"))
+        self.assertTrue(any(t.startswith("[human]") and "Criterion 1: values" in t for t in self.open_texts(evaluation)))
+        self.assertEqual(evaluation.exit_code, 1)
+
+    def test_pending_detail_is_reported_and_never_blocks(self):
+        evaluation = self.run_gate(results=complete_results(extra="\nPENDING-DETAIL: later\n"))
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual([tag for tag, _ in evaluation.items], ["detail"])
+        self.assertEqual(evaluation.exit_code, 0)
+        self.assertEqual(evaluation.scores["pending_detail"], 1)
+
+
+class FullGateTests(GateCase):
+    def test_everything_recorded_and_every_bar_met_exits_zero(self):
+        evaluation = self.run_gate(sheet=sheet_text(*five_testers(), make_row("R1", viewport="1366x768")))
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.exit_code, 0)
+        self.assertTrue(evaluation.complete)
+        self.assertEqual(set(evaluation.verdicts.values()), {ur.PASS})
+
+    def test_an_open_item_exits_one(self):
+        evaluation = self.run_gate(skeleton=None)
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertFalse(evaluation.complete)
+
+    def test_a_recorded_failure_exits_three_never_zero(self):
+        rows = five_testers()
+        rows[3]["q_late"] = wrong_city(KEY_A["late"])
+        rows[4]["q_normal"] = wrong_city(KEY_A["normal"])
+        evaluation = self.run_gate(sheet=sheet_text(*rows))
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.verdicts["UI-03"], ur.FAIL)
+        self.assertEqual((evaluation.exit_code, evaluation.complete), (3, False))
+
+    def test_slow_tasks_and_low_satisfaction_exit_three(self):
+        slow = self.run_gate(sheet=sheet_text(*five_testers(t2_s="30")))
+        self.assertEqual((slow.verdicts["Response time (UI-17)"], slow.exit_code), (ur.FAIL, 3))
+        unhappy = self.run_gate(sheet=sheet_text(*five_testers(satisfaction="3")))
+        self.assertEqual((unhappy.verdicts["Satisfaction (UI-17)"], unhappy.exit_code), (ur.FAIL, 3))
+
+    def test_an_open_item_wins_over_a_missed_bar(self):
+        rows = five_testers(satisfaction="3")
+        evaluation = self.run_gate(sheet=sheet_text(*rows), skeleton=None)
+        self.assertEqual(evaluation.exit_code, 1)
+
+    def test_an_empty_results_folder_never_passes(self):
+        paths = ur.Paths(
+            results=self.root / "a", sheet=self.root / "b", review=self.root / "c",
+            requirements=self.root / "d", phase_dir=self.root,
+        )  # fmt: skip
+        evaluation = ur.evaluate(paths, bars_committed_at=BARS_AT)
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertIn("[human] TEST-RESULTS.md not written", texts(evaluation.items))
+
+
+class CommandTests(GateCase):
+    def call(self, *args, **overrides):
+        out = StringIO()
+        paths = self.build(**overrides)
+        with (
+            mock.patch("dlrcore.management.commands.check_results.default_paths", return_value=paths),
+            mock.patch.object(ur, "bars_commit_time", return_value=BARS_AT),
+        ):
+            try:
+                call_command("check_results", *args, stdout=out)
+            except CommandError as error:
+                return error.returncode, out.getvalue()
+        return 0, out.getvalue()
+
+    def test_exit_zero_returns_normally(self):
+        code, output = self.call()
+        self.assertEqual(code, 0)
+        self.assertIn("Bars last changed", output)
+
+    def test_exit_one_while_anything_is_open(self):
+        code, output = self.call(skeleton=None)
+        self.assertEqual(code, 1)
+        self.assertIn("[human] 03-TE-SKELETON.md", output)
+
+    def test_exit_three_for_a_recorded_failure_names_the_missed_bar(self):
+        code, output = self.call(sheet=sheet_text(*five_testers(t2_s="30")))
+        self.assertEqual(code, 3)
+        self.assertIn("Response time (UI-17): fail", output)
+
+    def test_the_output_lists_the_bars_the_scores_and_the_detail_count(self):
+        _code, output = self.call(results=complete_results(extra="\nPENDING-DETAIL: later\n"))
+        for text in ("BAR-RT-MEDIAN-S: 10", "BAR-SAT-MEAN: 4.0", "UI-03: 5 of 5", "Pending detail-view checks: 1"):
+            self.assertIn(text, output)
+
+    def test_report_prints_markdown_tables(self):
+        code, output = self.call("--report")
+        self.assertEqual(code, 0)
+        self.assertIn("| Task | Attempts |", output)
+        self.assertIn("5 of 5", output)
+
+    def test_the_real_documents_report_not_run_for_ui_03_and_ui_17(self):
+        out = StringIO()
+        with self.assertRaises(CommandError) as caught:
+            call_command("check_results", "--report", stdout=out)
+        self.assertEqual(caught.exception.returncode, 1)
+        output = out.getvalue()
+        self.assertIn("| Check | Verdict |", output)
+        self.assertRegex(output, r"\| UI-03 \| not run \|")
+        self.assertRegex(output, r"\| Response time \(UI-17\) \| not run \|")
+
+
+class ReportTests(GateCase):
+    def test_the_report_holds_no_bar_prefix_marker_or_dash(self):
+        for evaluation in (self.run_gate(), ur.evaluate(ur.default_paths())):
+            report = ur.report_markdown(evaluation)
+            self.assertNotIn("BAR-", report)
+            self.assertNotIn("PENDING-", report)
+            self.assertNotIn("—", report)
+            self.assertNotIn("–", report)
+
+    def test_the_report_shows_x_of_n_medians_and_verdicts(self):
+        report = ur.report_markdown(self.run_gate())
+        for text in ("5 of 5", "Which city should you not trust right now?", "| pass |", "Mean"):
+            self.assertIn(text, report)
+
+    def test_the_report_keeps_r1_apart(self):
+        report = ur.report_markdown(self.run_gate(sheet=sheet_text(*five_testers(), make_row("R1", t1_s="9"))))
+        self.assertIn("R1", report)
+        self.assertIn("reported separately", report)
+
+    def test_a_pipe_in_a_cell_cannot_break_the_table(self):
+        report = ur.report_markdown(self.run_gate(review=review_text(reviewer="A|B")))
+        self.assertNotIn("A|B", report)
+        self.assertIn("A/B", report)
+
+
+class RealDocumentTests(SimpleTestCase):
+    def test_the_real_documents_are_pending_not_broken(self):
+        evaluation = ur.evaluate(ur.default_paths())
+        self.assertEqual([i for i in evaluation.items if i[0] == "invalid"], [])
+        shown = texts(evaluation.items)
+        self.assertTrue(any(t.startswith("[human]") for t in shown))
+        self.assertTrue(any(t.startswith("[results]") for t in shown))
+        self.assertFalse([t for t in shown if "TEST-RESULTS.md not written" in t])
+        self.assertEqual(evaluation.exit_code, 1)
+
+    def test_the_real_findings_table_is_the_placeholder_row(self):
+        parsed = ur.parse_findings(ur.RESULTS_PATH.read_text(encoding="utf-8"))
+        self.assertTrue(parsed.pending)
+        self.assertEqual(parsed.items, [])
