@@ -9,6 +9,7 @@ against the requirement text and prove the comparer can fail.
 Run the twin with ``manage.py test dlrcore.tests.test_valuematch --tag browser``.
 """
 
+import ast
 import json
 import time
 from datetime import datetime, timedelta, timezone
@@ -376,3 +377,274 @@ class ValueMatchOracleTests(SimpleTestCase):
             ["Can't show a rating for El Paso right now. "
              "This page updates automatically when the rating is back."],
         )
+
+
+def shown_austin():
+    """What a correct page shows for ``row()`` (2,150 of 1,825 A, valid 19:00Z), by hand.
+
+    The texts are written out literally, not taken from the oracle, so a control that corrupts
+    one value starts from a block that is known to match.
+    """
+    return {
+        "city": "AUSTIN",
+        "state": "weather_based",
+        "role": "info",
+        "icon": "info",
+        "name": "Austin",
+        "estimate": "Model estimate · not a verified line limit",
+        "slots": {
+            "label": ["Weather-based rating"],
+            "badge": ["Weather-based rating"],
+            "headline": ["+18%\nabove normal"],
+            "headline-figure": ["+18%"],
+            "headline-words": ["above normal"],
+            "amps": ["2,150 A per wire · normal 1,825 A"],
+            "age": ["Updated 12 min ago"],
+            "until": ["Current until 2:30 PM CST"],
+            "until-time": ["2:30 PM CST"],
+            "reasons": [""],
+            "announcer": [""],
+        },
+    }
+
+
+def verdicts(results):
+    """Field name to verdict for a list of results."""
+    return {r.field: r.verdict for r in results}
+
+
+class ValueMatchNegativeControlTests(SimpleTestCase):
+    """The comparer has to be able to fail, or zero mismatches means nothing (Pitfall 1)."""
+
+    def austin(self, bracket=None, source=None):
+        return vm.expected_card("AUSTIN", "Austin", source or row(), bracket or vm.Bracket(0, 2))
+
+    def compare_shown(self, shown, expected=None):
+        return vm.compare("overview", shown, expected or self.austin())
+
+    def mutated(self, **slots):
+        shown = shown_austin()
+        shown["slots"].update(slots)
+        return shown
+
+    def test_the_hand_built_block_matches_cleanly(self):
+        results = self.compare_shown(shown_austin())
+        self.assertEqual([r for r in results if r.verdict != vm.MATCH], [])
+        self.assertGreaterEqual(len(results), 14)
+        self.assertEqual(vm.exit_code(results), 0)
+
+    def test_amps_off_by_one_is_a_mismatch(self):
+        shown = self.mutated(amps=["2,151 A per wire · normal 1,825 A"])
+        found = verdicts(self.compare_shown(shown))
+        self.assertEqual(found["amps"], vm.MISMATCH)
+        self.assertEqual(sum(v != vm.MATCH for v in found.values()), 1)
+
+    def test_a_missing_per_wire_is_a_mismatch(self):
+        shown = self.mutated(amps=["2,150 A · normal 1,825 A"])
+        self.assertEqual(verdicts(self.compare_shown(shown))["amps"], vm.MISMATCH)
+
+    def test_cst_swapped_for_cdt_is_a_mismatch(self):
+        shown = self.mutated(
+            **{"until-time": ["2:30 PM CDT"], "until": ["Current until 2:30 PM CDT"]}
+        )
+        found = verdicts(self.compare_shown(shown))
+        self.assertEqual(found["until-time"], vm.MISMATCH)
+        self.assertEqual(found["until"], vm.MISMATCH)
+
+    def test_a_late_row_shown_with_its_dynamic_value_is_a_mismatch(self):
+        """The row is 91 minutes old and stale: the page must not show +18% above normal."""
+        late = row(age_minutes=91, is_stale=True)
+        expected = self.austin(source=late)
+        self.assertEqual(expected.state, "data_late")
+        found = verdicts(self.compare_shown(shown_austin(), expected))
+        for field in ("data-state", "label", "headline", "headline-figure", "amps", "age"):
+            self.assertEqual(found[field], vm.MISMATCH, field)
+        self.assertEqual(found["until"], vm.MISMATCH)  # a late card must not show Current until
+
+    def test_a_wrong_thousands_separator_is_a_mismatch(self):
+        shown = self.mutated(amps=["2150 A per wire · normal 1,825 A"])
+        self.assertEqual(verdicts(self.compare_shown(shown))["amps"], vm.MISMATCH)
+
+    def test_a_wrong_middle_dot_is_a_mismatch(self):
+        for wrong in ("-", "•", "|", "‧", "—"):
+            shown = self.mutated(amps=[f"2,150 A per wire {wrong} normal 1,825 A"])
+            self.assertEqual(verdicts(self.compare_shown(shown))["amps"], vm.MISMATCH, wrong)
+
+    def test_only_ascii_white_space_is_collapsed(self):
+        spaced = self.mutated(amps=["2,150  A per wire\n· normal\t1,825 A"])
+        self.assertEqual(verdicts(self.compare_shown(spaced))["amps"], vm.MATCH)
+        no_break_space = self.mutated(amps=["2,150 A per wire · normal 1,825 A"])
+        self.assertEqual(verdicts(self.compare_shown(no_break_space))["amps"], vm.MISMATCH)
+
+    def test_a_value_shown_that_should_be_hidden_or_missing_is_a_mismatch(self):
+        hidden = self.mutated(provisional=["Provisional"])
+        self.assertEqual(verdicts(self.compare_shown(hidden))["provisional"], vm.MISMATCH)
+        gone = self.mutated(age=[])
+        self.assertEqual(verdicts(self.compare_shown(gone))["age"], vm.MISMATCH)
+
+    def test_wrong_state_role_or_icon_is_a_mismatch(self):
+        shown = shown_austin()
+        shown.update(state="below_normal", role="caution", icon="down")
+        found = verdicts(self.compare_shown(shown))
+        self.assertEqual(
+            [found["data-state"], found["data-role"], found["badge icon"]],
+            [vm.MISMATCH] * 3,
+        )
+
+    def test_an_unknown_visible_slot_is_unclaimed(self):
+        shown = self.mutated(mystery=["42"])
+        results = self.compare_shown(shown)
+        found = verdicts(results)
+        self.assertEqual(found["mystery"], vm.UNCLAIMED)
+        self.assertEqual(vm.exit_code(results), 1)
+
+    def test_the_announcer_and_placeholder_slots_are_excluded_by_name(self):
+        shown = self.mutated(announcer=["Austin, weather-based rating"], placeholder=[""])
+        results = self.compare_shown(shown)
+        self.assertEqual([r for r in results if r.verdict != vm.MATCH], [])
+        self.assertEqual(set(vm.EXCLUDED_SLOTS), {"announcer", "placeholder"})
+
+    def test_an_unknown_page_slot_is_unclaimed(self):
+        results = vm.match_page_slots(
+            "overview", {"summary-count": ["4 weather-based"], "ticker": ["x"]},
+            vm.expected_page(("4 weather-based", ""), vm.expected_banner(None)),
+        )
+        self.assertEqual(verdicts(results), {"summary-count": vm.MATCH, "ticker": vm.UNCLAIMED})
+
+    def test_a_bracket_across_the_90_minute_boundary_is_indeterminate(self):
+        """Age 89 min plus 10 to 70 s of holding: 89 minutes at one end, 90 at the other."""
+        expected = self.austin(vm.Bracket(10, 70), row(age_minutes=89))
+        self.assertEqual(expected.state, vm.INDETERMINATE)
+        for shown_label in ("Weather-based rating", "Data late"):
+            shown = self.mutated(label=[shown_label])
+            self.assertEqual(
+                verdicts(self.compare_shown(shown, expected))["label"],
+                vm.INDETERMINATE,
+                shown_label,
+            )
+
+    def test_a_bracket_across_a_minute_makes_only_the_age_indeterminate(self):
+        expected = self.austin(vm.Bracket(30, 90))  # 12 min 30 s to 13 min 30 s
+        results = self.compare_shown(shown_austin(), expected)
+        found = verdicts(results)
+        self.assertEqual(found["age"], vm.INDETERMINATE)
+        self.assertEqual(found["label"], vm.MATCH)
+        self.assertEqual(vm.exit_code(results), 3)
+
+    def test_a_row_at_exactly_5400_seconds_is_data_late_and_just_under_is_not(self):
+        at_boundary = self.austin(vm.Bracket(60, 60), row(age_minutes=89))
+        self.assertEqual(at_boundary.state, "data_late")
+        under = self.austin(vm.Bracket(0, 0), row(age_minutes=89))
+        self.assertEqual(under.state, "weather_based")
+        self.assertEqual(under.slots["age"], ["Updated 1 h 29 min ago"])
+        self.assertEqual(at_boundary.slots["age"], ["Last updated 1 h 30 min ago"])
+
+    def test_a_card_that_is_missing_is_a_mismatch(self):
+        results = vm.compare("overview", None, self.austin())
+        self.assertEqual([r.verdict for r in results], [vm.MISMATCH])
+
+    def test_a_repeated_city_block_is_a_mismatch(self):
+        shown = shown_austin()
+        shown["duplicates"] = 2
+        self.assertEqual(verdicts(self.compare_shown(shown))["city blocks"], vm.MISMATCH)
+
+
+class ValueMatchReportTests(SimpleTestCase):
+    """The Markdown report and the exit codes the live command will use."""
+
+    def make(self, verdict, field="amps"):
+        return vm.Result("overview", "AUSTIN", field, "shown", "wanted", verdict)
+
+    def mixed(self):
+        return [
+            self.make(vm.MATCH, "label"),
+            self.make(vm.MISMATCH, "amps"),
+            self.make(vm.MATCH, "age"),
+            self.make(vm.UNCLAIMED, "mystery"),
+            self.make(vm.INDETERMINATE, "until"),
+            self.make(vm.MISMATCH, "headline"),
+            self.make(vm.MATCH, "badge"),
+        ]
+
+    def test_header_lines_and_table(self):
+        meta = {
+            "source": "fixture",
+            "run_utc": datetime(2026, 11, 30, 1, 0, tzinfo=timezone.utc),
+            "row_counts": {"latest_rating": 4, "day_ahead_upcoming": 12},
+            "viewport": (1366, 768),
+        }
+        report = vm.format_report(self.mixed(), meta)
+        lines = report.splitlines()
+        for expected in (
+            "Source: fixture", "Mismatches: 2", "Unclaimed: 1", "Indeterminate: 1",
+            "Fields checked: 7",
+        ):
+            self.assertIn(expected, lines)
+        self.assertIn("Run (Central): Nov 29, 7:00 PM CST", lines)
+        self.assertIn("Rows read: latest_rating 4, day_ahead_upcoming 12", lines)
+        self.assertIn("Viewport: 1366 x 768", lines)
+        header = "| page | city | field | displayed | expected | verdict |"
+        self.assertIn(header, lines)
+        table = [ln for ln in lines[lines.index(header) + 2:] if ln.startswith("|")]
+        self.assertEqual(len(table), 7)
+        first_three = [ln.rsplit("|", 2)[-2].strip() for ln in table[:3]]
+        self.assertEqual(sorted(first_three), [vm.MISMATCH, vm.MISMATCH, vm.UNCLAIMED])
+        self.assertTrue(table[3].rstrip().endswith(f"{vm.INDETERMINATE} |"))
+        self.assertIn("`announcer`", report)
+        self.assertIn("`placeholder`", report)
+
+    def test_live_source_line(self):
+        report = vm.format_report([self.make(vm.MATCH)], {"source": "live"})
+        self.assertIn("Source: live", report.splitlines())
+
+    def test_the_report_carries_no_url_host_or_key(self):
+        meta = {
+            "source": "live",
+            "url": "https://project.supabase.example",
+            "host": "project.supabase.example",
+            "key": "sb_publishable_SECRET",
+            "SUPABASE_URL": "https://project.supabase.example",
+            "row_counts": {"latest_rating": 4},
+        }
+        report = vm.format_report([self.make(vm.MATCH)], meta)
+        for leak in ("supabase", "SECRET", "https://", "sb_publishable"):
+            self.assertNotIn(leak, report)
+
+    def test_the_dash_and_the_pipe_are_safe_in_a_table_cell(self):
+        result = vm.Result(
+            "overview", "EL_PASO", "amps-missing", f"{vm.DASH} No data", "a|b", vm.MATCH
+        )
+        report = vm.format_report([result], {"source": "fixture"})
+        self.assertNotIn(vm.DASH, report)
+        self.assertIn("a\\|b", report)
+
+    def test_exit_codes(self):
+        self.assertEqual(vm.exit_code([self.make(vm.MATCH)] * 3), 0)
+        self.assertEqual(vm.exit_code([self.make(vm.MATCH), self.make(vm.MISMATCH)]), 1)
+        self.assertEqual(vm.exit_code([self.make(vm.MATCH), self.make(vm.UNCLAIMED)]), 1)
+        self.assertEqual(vm.exit_code([self.make(vm.MATCH), self.make(vm.INDETERMINATE)]), 3)
+        self.assertEqual(vm.exit_code([self.make(vm.INDETERMINATE), self.make(vm.MISMATCH)]), 1)
+        self.assertEqual(vm.exit_code([]), 1)  # nothing checked is never a pass
+
+
+class ValueMatchIndependenceTests(SimpleTestCase):
+    def test_oracle_imports_nothing_from_the_dashboard(self):
+        """D-09: the oracle may not import the code it checks (dlrcore.* or the views)."""
+        tree = ast.parse((TESTS / "valuematch.py").read_text(encoding="utf-8"))
+        imported = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported += [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                imported.append(("." * node.level) + (node.module or ""))
+        self.assertTrue(imported, "the scan found no imports at all")
+        for name in imported:
+            self.assertFalse(name.lstrip(".").startswith("dlrcore"), name)
+            self.assertFalse(name.startswith("."), f"a relative import reaches the app: {name}")
+            self.assertFalse(name.startswith(("homepage", "frontend")), name)
+
+    def test_the_oracle_reads_visible_text_with_inner_text_only(self):
+        source = (TESTS / "valuematch.py").read_text(encoding="utf-8")
+        self.assertIn("innerText", source)
+        self.assertNotIn("text_content", source)
+        self.assertNotIn("textContent", source)
