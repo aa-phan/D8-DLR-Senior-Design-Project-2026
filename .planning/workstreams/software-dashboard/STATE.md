@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Integration and usability review
 status: executing
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-11-30T04:21:35.012Z"
+stopped_at: Completed 03-04-PLAN.md
+last_updated: "2026-11-30T04:43:19.041Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 34299cd8323369c27178bd4a61c2aad5adb86582
+state_head: 4b2bbd8135ed23a0ee1cd36ae509d795a07af178
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 22
+  completed_plans: 23
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 03 (Integration and usability review) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -99,6 +99,8 @@ Progress: [███████░░░] 67%
 - [Phase 03]: 03-02: the display of a row the ch. 5.2 table cannot place (unknown or missing status) is documented in one paragraph under the ch. 5.2 table, pinned by test_docs.py; no behaviour change
 - [Phase 03]: Usability fixtures are served only by the DEBUG-only management command usability_session; no route, view, template or setting exists for them (03-03)
 - [Phase 03]: Fixture valid_time is launch minus the row age, so every tester sees identical states and ages count up; answer keys derive from build_payload (03-03)
+- [Phase 03]: 03-04: a failed or empty read of either table is no observation (returncode 2), never a Forecast pass
+- [Phase 03]: 03-04: observation lags are rounded up in seconds; a lag equal to the bar is within it, one second more is over
 
 ### Blockers/Concerns
 
@@ -114,8 +116,8 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T04:21:34.951Z
-**Stopped at:** Completed 03-03-PLAN.md
+**Last session:** 2026-11-30T04:43:17.558Z
+**Stopped at:** Completed 03-04-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -143,3 +145,4 @@ Progress: [███████░░░] 67%
 | Phase 02 P07 | unmeasured (usage-limit interruption) | 3 tasks | 2 files |
 | Phase 03 P02 | 12 min | 3 tasks | 8 files |
 | Phase 03 P03 | 6 min | 2 tasks | 9 files |
+| Phase 03 P04 | 40min | 3 tasks | 5 files |
