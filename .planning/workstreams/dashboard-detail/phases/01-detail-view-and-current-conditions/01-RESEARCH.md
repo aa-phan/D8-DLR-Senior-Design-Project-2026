@@ -432,39 +432,47 @@ details_time = central_time_display(vt) if vt else None # "2:00 PM CST" or None
 
 **If this table is empty:** it is not — A1 and A2 in particular need confirmation before the first real-data plan locks.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Exact `get_city_newest` signature/shape (A1).**
    - What we know: D-02 fixes the read (`city_rating`, `city=eq.<CITY>&order=valid_time.desc&limit=1`, fixed per-city cache key/lock, `LatestRatings`-shaped envelope with one `row`, never raises/None) and the 32-column select list.
    - What's unclear: the exact Python attribute names (`.row` vs `.row_by_city`?), whether `elapsed_s` ages the detail "as of", and whether the 32-vs-35 count is resolved.
    - Recommendation: the first plan is a stub-and-shape plan (D-01: it waits on Aaron). Plan every downstream task against the D-02 shape; add a `checkpoint:human-verify` against Aaron's shipped signature before the real-data plan runs.
+   - **RESOLVED:** the shape is NOT known — it is gated by the `checkpoint:human-verify` in 01-03 Task 1, which confirms the real shipped signature against the D-02 stub before any stub is removed from a real-data path (D-01). Downstream tasks plan against the D-02 stub.
 
 2. **Partial `ok` forecast (UI-SPEC Open Item 3).**
    - What we know: UI-SPEC decides an `ok` row with any of the three forecast numbers missing shows the `failed` line (no partial range). DET-02 is silent.
    - Recommendation: implement the UI-SPEC decision; flag for owner confirmation. Low risk — the safe line is shown.
+   - **RESOLVED:** implemented per the UI-SPEC decision (partial-ok → failed line, no partial range) in 01-01 Task 3 and 01-02 Task 1; flagged as a documented assumption in 01-01 must_haves.
 
 3. **°C→°F and m/s→mph conversion + UTC datetime have no `dlrcore` helper.**
    - What we know: `dlrcore.formatting` has amps/percent/time helpers but none for temperature, wind-speed, or UTC display `[VERIFIED: frontend/dlrcore/formatting.py:1-200]`. UI-SPEC: 30 °C → "86 °F", 5 m/s → "11 mph", round half up.
    - Recommendation: the detail app adds its own small `formatting.py` using `Decimal`/ROUND_HALF_UP to match the house rounding. Keep it in the detail app (don't ask Aaron for Phase 1); Aaron may add a `dlrcore` UTC helper later (UI-SPEC Open Item 4). Unit-test the conversions against the UI-SPEC vectors.
+   - **RESOLVED:** the detail app owns `citydetail/formatting.py` with `fahrenheit_display`/`mph_display`/`watts_display`/`utc_datetime_display` (Decimal + ROUND_HALF_UP, no strftime), built and unit-tested against the UI-SPEC vectors in 01-01 Task 2.
 
 4. **"Reason shown twice" (UI-SPEC Open Item 2).**
    - What we know: In Normal-rating-in-use, both the shared card and the DET-01 section show the plain reason lines.
    - Recommendation: implement as UI-SPEC says (repeat), flag to owner; the alternative (a one-line pointer) is a trivial later change.
+   - **RESOLVED:** implemented as UI-SPEC says (reason shown in both the card and the DET-01 section) in 01-01 Task 3; the reason-first ordering is in that plan's must_haves. Owner may swap to a one-line pointer later (trivial).
 
 5. **D-03 banner correction (UI-SPEC Open Item 1).**
    - What we know: `banner_for` reads only the card's read status, so it will NOT fire when only `get_city_newest` fails `[VERIFIED: frontend/dlrcore/payload.py:147-163]`. UI-SPEC moves that case to the note slot.
    - Recommendation: implement the note-slot handling (UI-SPEC); the plan should treat the detail-read failure as a per-section state, independent of the shared banner. Flag the D-03 wording amendment to the owner.
+   - **RESOLVED:** the detail-read failure is handled in the note slot as a per-section state (banner_for is NOT relied on for it) in 01-01 Task 3 and 01-02 Task 1, per D-03; the D-03 wording amendment is flagged to the owner in those plans' must_haves.
 
 6. **URL name for the detail route (post-merge).**
    - What we know: D-11 says `city_detail`; the existing name `city` is used by `homepage/views.py:90,108` (`reverse("city", ...)`) and by the overview tests.
    - Recommendation: register the detail view as `name="city"` (zero edits in `homepage`) and drop the `city_detail` name, or keep `city_detail` and ask Aaron for the two-line `reverse` change. Owner/Aaron decision; flag in the first plan.
+   - **RESOLVED:** registered as `name="city"` (zero homepage edits) in 01-01 Task 1 and kept at the route swap in 01-03 Task 3, per D-11/D-12.
 
 7. **Provisional badge, "Current until" and estimate label on the detail top (post-merge).**
    - What we know: the overview card shows them; `_city_panel.html` (used by the detail page) does not. Success criterion 1 asks only for state, headline and freshness.
    - Recommendation: plan to the criterion (panel as is); flag to the owner that the detail top will not show those three extras unless Aaron adds them to the shared panel.
+   - **RESOLVED:** planned to the criterion (panel reused as is, no extras) — documented as a non-blocking assumption in 01-01 must_haves; handed to Aaron as an optional addition in 01-03 Task 4.
 
 8. **Foundation-test updates when the route is taken over (post-merge, Pitfall 7).**
    - Recommendation: a `checkpoint:human-action` in the route-swap plan; Aaron updates or retires the four redirect tests and extends `SCANNED`/`every_page_response`.
+   - **RESOLVED:** handed to Aaron via the `checkpoint:human-action` in 01-03 Task 4 (the six-item foundation-file hand-off); this workstream edits no foundation test.
 
 ## Environment Availability
 
