@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Integration and usability review
 status: executing
-stopped_at: Completed 03-07-PLAN.md (human work waived by owner; observation and T&E skeleton still open)
-last_updated: "2026-11-30T06:07:41.037Z"
+stopped_at: Completed 03-08-PLAN.md
+last_updated: "2026-11-30T06:25:54.574Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: b50acea5549c72bde201ef2290ad838c56d3bb75
+state_head: f2e893b851a05eaf3c9f2dde9864c825a13702fc
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 26
+  completed_plans: 27
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 03 (Integration and usability review) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -108,6 +108,7 @@ Progress: [███████░░░] 67%
 - [Phase 03]: 03-06: the five-second view measures the summary line plus the cards, and headed Chrome --kiosk is covered by the facilitator dry run rather than automation; both stated in USABILITY-PROTOCOL.md and TEST-RESULTS.md Known limits
 - [Phase 03]: D-13 human sessions waived by owner 2026-11-29; UI-03, UI-17, UI-19 deferred, not met
 - [Phase 03]: Lag bar set to 300 s end to end (option-300), confirmed by the owner 2026-11-29 in commit 2c44a9e
+- [Phase 03]: 03-08: owner went without the T&E skeleton (2026-11-30); OWNER-NO-SKELETON record accepted by check_results, exit 4 at best, generic Paste map instead
 
 ### Blockers/Concerns
 
@@ -123,8 +124,8 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T06:07:40.940Z
-**Stopped at:** Completed 03-07-PLAN.md (human work waived by owner; observation and T&E skeleton still open)
+**Last session:** 2026-11-30T06:25:50.277Z
+**Stopped at:** Completed 03-08-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -156,3 +157,4 @@ Progress: [███████░░░] 67%
 | Phase 03 P05 | 19 min | 3 tasks | 5 files |
 | Phase 03 P06 | 16 min | 3 tasks | 5 files |
 | Phase 03 P07 | 120min | 3 tasks | 8 files |
+| Phase 03 P08 | 35min | 2 tasks | 5 files |
