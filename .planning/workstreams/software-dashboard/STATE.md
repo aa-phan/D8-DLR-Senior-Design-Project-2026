@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Integration and usability review
 status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-11-30T04:15:11.856Z"
+stopped_at: Completed 03-03-PLAN.md
+last_updated: "2026-11-30T04:21:35.012Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 258d0d32ed21bf75a48cd393988db03dca0f3416
+state_head: 34299cd8323369c27178bd4a61c2aad5adb86582
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 21
+  completed_plans: 22
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 03 (Integration and usability review) — EXECUTING
-Plan: 2 of 8
+Plan: 3 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -97,6 +97,8 @@ Progress: [███████░░░] 67%
 - [Phase 02]: 02-07: the Data unavailable card is the tallest overview content (755 px of 768 at 1366x768); layout fixed with existing space tokens only (card padding-block, summary margin, three gaps)
 - [Phase 02]: 02-07: incomplete axe rule ids are reported through logging, not print (test_hygiene forbids print in non-tests.py modules)
 - [Phase 03]: 03-02: the display of a row the ch. 5.2 table cannot place (unknown or missing status) is documented in one paragraph under the ch. 5.2 table, pinned by test_docs.py; no behaviour change
+- [Phase 03]: Usability fixtures are served only by the DEBUG-only management command usability_session; no route, view, template or setting exists for them (03-03)
+- [Phase 03]: Fixture valid_time is launch minus the row age, so every tester sees identical states and ages count up; answer keys derive from build_payload (03-03)
 
 ### Blockers/Concerns
 
@@ -112,8 +114,8 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T04:15:11.797Z
-**Stopped at:** Completed 03-02-PLAN.md
+**Last session:** 2026-11-30T04:21:34.951Z
+**Stopped at:** Completed 03-03-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -140,3 +142,4 @@ Progress: [███████░░░] 67%
 | Phase 02 P06 | 6min | 3 tasks | 5 files |
 | Phase 02 P07 | unmeasured (usage-limit interruption) | 3 tasks | 2 files |
 | Phase 03 P02 | 12 min | 3 tasks | 8 files |
+| Phase 03 P03 | 6 min | 2 tasks | 9 files |
