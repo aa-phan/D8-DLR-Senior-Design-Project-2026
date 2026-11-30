@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Integration and usability review
 status: executing
-stopped_at: Completed 03-06-PLAN.md
-last_updated: "2026-11-30T05:24:40.792Z"
+stopped_at: Completed 03-07-PLAN.md (human work waived by owner; observation and T&E skeleton still open)
+last_updated: "2026-11-30T06:07:41.037Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: a4b15a91ea99b9cacccece75f8eca11b80394d81
+state_head: b50acea5549c72bde201ef2290ad838c56d3bb75
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 25
+  completed_plans: 26
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 03 (Integration and usability review) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -106,6 +106,8 @@ Progress: [███████░░░] 67%
 - [Phase 03]: Pre-registered bars stay at status proposed with BAR-LAG-S 120 per D-12; owner confirms both and decides 300 s at plan 03-07.
 - [Phase 03]: 03-06: Whole user experience is set to partial in ISO-9241-TRACEABILITY.md (D-02 assumed it already was; it was process evidence). partial is in the fixed vocabulary and matches D-02, and the row names the missing detail-view share
 - [Phase 03]: 03-06: the five-second view measures the summary line plus the cards, and headed Chrome --kiosk is covered by the facilitator dry run rather than automation; both stated in USABILITY-PROTOCOL.md and TEST-RESULTS.md Known limits
+- [Phase 03]: D-13 human sessions waived by owner 2026-11-29; UI-03, UI-17, UI-19 deferred, not met
+- [Phase 03]: Lag bar set to 300 s end to end (option-300), confirmed by the owner 2026-11-29 in commit 2c44a9e
 
 ### Blockers/Concerns
 
@@ -121,8 +123,8 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T05:24:29.289Z
-**Stopped at:** Completed 03-06-PLAN.md
+**Last session:** 2026-11-30T06:07:40.940Z
+**Stopped at:** Completed 03-07-PLAN.md (human work waived by owner; observation and T&E skeleton still open)
 **Resume file:** None
 
 ## Performance Metrics
@@ -153,3 +155,4 @@ Progress: [███████░░░] 67%
 | Phase 03 P04 | 40min | 3 tasks | 5 files |
 | Phase 03 P05 | 19 min | 3 tasks | 5 files |
 | Phase 03 P06 | 16 min | 3 tasks | 5 files |
+| Phase 03 P07 | 120min | 3 tasks | 8 files |
