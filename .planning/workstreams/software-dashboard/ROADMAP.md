@@ -130,12 +130,12 @@ Plans:
 
 Dependency waiver: the dashboard-detail dependency is unmet and waived by 03-CONTEXT D-01; the detail view's share is listed as pending in TEST-RESULTS.md (D-02).
 
-**Plans:** 8 plans
+**Plans:** 2/8 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 03-01-PLAN.md - Value-match checker: independent oracle, slot collector, comparer, fixture twin and negative controls (wave 1)
-- [ ] 03-02-PLAN.md - Five injected faults on the overview with screenshots; ch. 5.2 sentence for the missing-status display (wave 1)
+- [x] 03-01-PLAN.md - Value-match checker: independent oracle, slot collector, comparer, fixture twin and negative controls (wave 1)
+- [x] 03-02-PLAN.md - Five injected faults on the overview with screenshots; ch. 5.2 sentence for the missing-status display (wave 1)
 - [ ] 03-03-PLAN.md - Tester fixtures A and B with payload-derived keys and the DEBUG-only five-second runner (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -157,4 +157,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
 | 2. Overview page | 7/7 | Complete    | 2026-11-29 |
-| 3. Integration and usability review | 0/8 | Not started | - |
+| 3. Integration and usability review | 2/8 | In Progress | - |

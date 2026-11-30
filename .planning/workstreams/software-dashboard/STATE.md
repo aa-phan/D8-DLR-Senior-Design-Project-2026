@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Integration and usability review
 status: executing
-stopped_at: Phase 3 context gathered
-last_updated: "2026-11-30T01:08:13.679Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-11-30T04:15:11.856Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 2 complete, transitioned to Phase 3
-state_head: 3423f361e53b9aba81dd2f4e7f7fdf590c377b7d
+last_activity_desc: Phase 03 execution started
+state_head: 258d0d32ed21bf75a48cd393988db03dca0f3416
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 19
+  completed_plans: 21
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -28,14 +28,14 @@ See: .planning/PROJECT.md and this workstream's
 **Core value:** A grid operator who does not know the system can tell, in five seconds, which
 city lines are rated above or below normal, which are on their normal rating, and which have late
 data, and a late or untrusted dynamic rating never looks current.
-**Current focus:** Phase 3 — Integration and usability review
+**Current focus:** Phase 03 — Integration and usability review
 
 ## Current Position
 
-Phase: 03 (Integration and usability review) — READY TO EXECUTE
-Plan: Not started
+Phase: 03 (Integration and usability review) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-11-29 — Phase 2 complete, transitioned to Phase 3
+Last activity: 2026-11-29 — Phase 03 execution started
 
 Progress: [███████░░░] 67%
 
@@ -96,6 +96,7 @@ Progress: [███████░░░] 67%
 - [Phase 02]: 02-05: the summary recount reads each card's data-state, and takes label words from the newest valid payload summary, else the unavailable payload's, else blanks both lines
 - [Phase 02]: 02-07: the Data unavailable card is the tallest overview content (755 px of 768 at 1366x768); layout fixed with existing space tokens only (card padding-block, summary margin, three gaps)
 - [Phase 02]: 02-07: incomplete axe rule ids are reported through logging, not print (test_hygiene forbids print in non-tests.py modules)
+- [Phase 03]: 03-02: the display of a row the ch. 5.2 table cannot place (unknown or missing status) is documented in one paragraph under the ch. 5.2 table, pinned by test_docs.py; no behaviour change
 
 ### Blockers/Concerns
 
@@ -111,9 +112,9 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T00:21:44.170Z
-**Stopped at:** Phase 3 context gathered
-**Resume file:** .planning/workstreams/software-dashboard/phases/03-integration-and-usability-review/03-CONTEXT.md
+**Last session:** 2026-11-30T04:15:11.797Z
+**Stopped at:** Completed 03-02-PLAN.md
+**Resume file:** None
 
 ## Performance Metrics
 
@@ -138,3 +139,4 @@ Progress: [███████░░░] 67%
 | Phase 02 P05 | 55 min | 2 tasks | 5 files |
 | Phase 02 P06 | 6min | 3 tasks | 5 files |
 | Phase 02 P07 | unmeasured (usage-limit interruption) | 3 tasks | 2 files |
+| Phase 03 P02 | 12 min | 3 tasks | 8 files |
