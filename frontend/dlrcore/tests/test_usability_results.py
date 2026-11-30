@@ -563,6 +563,20 @@ def complete_results(status="confirmed", findings="No findings.", extra="", waiv
     )
 
 
+def run_git(root, *args, when):
+    """Run git in a scratch repository with a fixed identity, no user config and a fixed date."""
+    env = {
+        "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when,
+        "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+    }  # fmt: skip
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "commit.gpgsign=false", *args],
+        cwd=root, env=env, check=True, capture_output=True,
+    )  # fmt: skip
+
+
 class GateCase(SimpleTestCase):
     """A complete, passing evidence set in a temporary folder; each test breaks one part of it."""
 
@@ -790,16 +804,7 @@ class DateOrderTests(GateCase):
             self.skipTest("git is not available on this machine")
 
         def git(*args, when):
-            env = {
-                "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when,
-                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
-                "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-            }  # fmt: skip
-            subprocess.run(
-                ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                 "-c", "commit.gpgsign=false", *args],
-                cwd=self.root, env=env, check=True, capture_output=True,
-            )  # fmt: skip
+            run_git(self.root, *args, when=when)
 
         document = self.root / "TEST-RESULTS.md"
         git("init", "-q", when="2026-12-01T10:00:00+00:00")
@@ -812,6 +817,102 @@ class DateOrderTests(GateCase):
         document.write_text(document.read_text().replace("proposed", "confirmed"), encoding="utf-8")
         git("commit", "-q", "-am", "confirm", when="2026-12-03T10:00:00+00:00")
         self.assertEqual(ur.bars_commit_time(document), datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc))
+
+
+class UncommittedBarTests(GateCase):
+    """CR-01: a bar edited in the working tree and not committed is a bar changed now."""
+
+    COMMITTED = "2026-12-01T12:00:00+00:00"  # before the first session (2026-12-02 16:00 UTC)
+
+    def setUp(self):
+        super().setUp()
+        if shutil.which("git") is None:
+            self.skipTest("git is not available on this machine")
+
+    def commit(self, **overrides):
+        """Build the evidence set in the scratch folder and commit all of it, dated before the sessions."""
+        paths = self.build(**overrides)
+        run_git(self.root, "init", "-q", when=self.COMMITTED)
+        run_git(self.root, "add", "-A", when=self.COMMITTED)
+        run_git(self.root, "commit", "-q", "-m", "evidence", when=self.COMMITTED)
+        return paths
+
+    def loosen(self, paths):
+        document = paths.results
+        text = document.read_text(encoding="utf-8")
+        loosened = text.replace("- BAR-RT-MEDIAN-S: 10 |", "- BAR-RT-MEDIAN-S: 30 |")
+        self.assertNotEqual(text, loosened)
+        document.write_text(loosened, encoding="utf-8")
+
+    def slow_sheet(self):
+        return sheet_text(*five_testers(t2_s="25"))  # a 25 s median misses the committed 10 s bar
+
+    def test_a_clean_committed_evidence_set_reads_as_before(self):
+        paths = self.commit()
+        self.assertIs(ur.bars_uncommitted(paths.results), False)
+        evaluation = ur.evaluate(paths)
+        self.assertFalse(evaluation.bars_dirty)
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.exit_code, 0)
+
+    def test_a_loosened_bar_that_is_not_committed_no_longer_reads_as_a_pass(self):
+        paths = self.commit(sheet=self.slow_sheet())
+        before = ur.evaluate(paths)
+        self.assertEqual((before.verdicts["Response time (UI-17)"], before.exit_code), (ur.FAIL, 3))
+        self.loosen(paths)
+        # the old behaviour: the last commit that touched a bar line is still the pre-session one
+        stamp = subprocess.run(
+            ["git", "log", "-1", "--format=%cI", "-G", ur.BAR_PREFIX, "--", str(paths.results)],
+            cwd=self.root, capture_output=True, text=True, check=True,
+        ).stdout.strip()  # fmt: skip
+        self.assertEqual(datetime.fromisoformat(stamp), datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc))
+        after = ur.evaluate(paths)
+        self.assertTrue(after.bars_dirty)
+        self.assertEqual(after.exit_code, 1)
+        self.assertNotEqual(after.exit_code, 0)
+        for name in ur.USABILITY_VERDICTS:
+            self.assertEqual(after.verdicts[name], ur.INVALID, name)
+        shown = texts([i for i in after.items if i[0] == "invalid"])
+        self.assertTrue(any("UI-17" in t and "differs from the last commit" in t for t in shown), shown)
+
+    def test_a_staged_but_uncommitted_bar_edit_counts_too(self):
+        paths = self.commit(sheet=self.slow_sheet())
+        self.loosen(paths)
+        run_git(self.root, "add", "TEST-RESULTS.md", when=self.COMMITTED)
+        self.assertIs(ur.bars_uncommitted(paths.results), True)
+        self.assertEqual(ur.evaluate(paths).exit_code, 1)
+
+    def test_committing_the_edit_makes_the_commit_time_the_change_time(self):
+        paths = self.commit(sheet=self.slow_sheet())
+        self.loosen(paths)
+        run_git(self.root, "commit", "-q", "-am", "loosen", when="2026-12-03T10:00:00+00:00")
+        evaluation = ur.evaluate(paths)
+        self.assertFalse(evaluation.bars_dirty)
+        self.assertEqual(evaluation.bars_committed_at, datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc))
+        self.assertEqual(evaluation.exit_code, 1)  # committed after the first session: invalid, as before
+
+    def test_an_uncommitted_prose_edit_is_not_a_bar_change(self):
+        paths = self.commit()
+        document = paths.results
+        document.write_text(document.read_text(encoding="utf-8").replace("Done.", "Done, again."), encoding="utf-8")
+        self.assertIs(ur.bars_uncommitted(paths.results), False)
+        self.assertEqual(ur.evaluate(paths).exit_code, 0)
+
+    def test_the_commit_time_of_a_dirty_bar_is_now(self):
+        paths = self.commit()
+        self.loosen(paths)
+        before = datetime.now(timezone.utc)
+        stamp = ur.bars_commit_time(paths.results)
+        self.assertGreaterEqual(stamp, before)
+
+    def test_outside_a_repository_the_answer_is_unknown_never_clean(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        document = Path(folder.name) / "TEST-RESULTS.md"
+        document.write_text("## Pre-registered bars\n\n- BAR-STATUS: proposed | x\n", encoding="utf-8")
+        with mock.patch.dict("os.environ", {"GIT_CEILING_DIRECTORIES": str(Path(folder.name).parent)}):
+            self.assertIsNone(ur.bars_uncommitted(document))
+            self.assertIsNone(ur.bars_commit_time(document))
 
 
 class PhaseFileTests(GateCase):

@@ -133,6 +133,7 @@ class Evaluation:
     items: list = field(default_factory=list)
     bars: dict = field(default_factory=dict)
     bars_committed_at: datetime | None = None
+    bars_dirty: bool = False  # a bar line differs from HEAD: the bars changed now, whatever the commit date says
     scores: dict = field(default_factory=dict)
     verdicts: dict = field(default_factory=dict)
     waivers: dict = field(default_factory=dict)  # {requirement ID: date}, the recognised waivers only
@@ -218,15 +219,50 @@ def parse_bars(text):
     return bars
 
 
-def bars_commit_time(path):
-    """The commit time of the last commit that changed a bar line in ``path``, or None.
+def bars_uncommitted(path):
+    """True when a bar line in ``path`` differs from HEAD (an edit that is not committed yet).
 
-    None when git is not installed, the checkout is not a repository, or no commit changed a bar
-    line yet. The time is the committer date, as an aware datetime.
+    ``parse_bars`` scores the working tree, but the committer date only knows committed bars, so an
+    uncommitted edit must count as "the bars changed now" (UI-17). False when no bar line differs
+    (a prose-only edit does not count). None when git is missing or cannot answer (not a
+    repository, no commit yet): the caller reads that as "unknown", never as clean.
     """
     git = shutil.which("git")
     if git is None:
         return None
+    cwd = Path(path).resolve().parent
+    # Outside a repository ``git diff`` falls back to comparing two plain files, so first make sure
+    # there is a repository with a HEAD to compare against.
+    head = subprocess.run(
+        [git, "rev-parse", "--verify", "--quiet", "HEAD"], cwd=cwd, capture_output=True, check=False
+    )
+    if head.returncode != 0:
+        return None
+    completed = subprocess.run(
+        [git, "diff", "--quiet", "HEAD", "-G", BAR_PREFIX, "--", str(path)],
+        cwd=cwd,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode == 0:
+        return False
+    return True if completed.returncode == 1 else None  # 1: a bar line differs; more: git failed
+
+
+def bars_commit_time(path):
+    """The commit time of the last commit that changed a bar line in ``path``, or None.
+
+    None when git is not installed, the checkout is not a repository, or no commit changed a bar
+    line yet. The time is the committer date, as an aware datetime. A bar line that differs from
+    HEAD is a change made now, so the time is the current time (the gate also refuses it outright,
+    see ``Evaluation.bars_dirty``). The committer date can be forged (``GIT_COMMITTER_DATE``), so
+    it is a weak guard that catches honest mistakes, not a tamper-proof record.
+    """
+    git = shutil.which("git")
+    if git is None:
+        return None
+    if bars_uncommitted(path):
+        return datetime.now(timezone.utc)
     completed = subprocess.run(
         [git, "log", "-1", "--format=%cI", "-G", BAR_PREFIX, "--", str(path)],
         cwd=Path(path).resolve().parent,
@@ -637,9 +673,11 @@ def evaluate(paths, *, bars_committed_at=None):
     except ValueError as problem:
         result.items.append(("invalid", f"TEST-RESULTS.md: {problem}"))
         return result
-    result.bars_committed_at = (
-        bars_committed_at if bars_committed_at is not None else bars_commit_time(paths.results)
-    )
+    if bars_committed_at is not None:  # a test injects the time and skips git
+        result.bars_committed_at = bars_committed_at
+    else:
+        result.bars_dirty = bars_uncommitted(paths.results) is True
+        result.bars_committed_at = bars_commit_time(paths.results)
     status = result.bars.get("BAR-STATUS", ("", ""))[0]
     bars_confirmed = status.startswith("confirmed")
     if not bars_confirmed:
@@ -974,7 +1012,16 @@ def _check_dates(result, review):
         return True
     ok = True
     committed = result.bars_committed_at
-    if committed is None:
+    if result.bars_dirty:
+        result.items.append(
+            (
+                "invalid",
+                "UI-17: a bar line in TEST-RESULTS.md differs from the last commit, so the bars changed "
+                "now, after the first session; commit the bars before the sessions and do not edit them after",
+            )
+        )
+        ok = False
+    elif committed is None:
         result.items.append(
             ("human", "UI-17: the bars commit time is unavailable (is git installed and is this a repository?)")
         )
