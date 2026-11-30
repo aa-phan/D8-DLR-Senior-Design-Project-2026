@@ -84,3 +84,12 @@ Written to be read on any device. No link on this page points at a local address
 8. Do not edit any bar line after step 1. Do not write any name except the reviewer's. Reply "done".
 
 The live value match is not on this list. It already ran (03-04).
+
+## Bars decision
+
+Bars decision: option-300, other bars as written, commit 2c44a9e at 2026-11-30T05:54:38Z (2026-11-29 23:54 America/Chicago).
+
+- Owner reply on 2026-11-29: "300". BAR-LAG-S is now 300 s; the other bars stand unchanged. BAR-STATUS is `confirmed`.
+- To-do step 1 above is done. In step 4 use `--bar-s 300`.
+- The offline `check_results` no longer prints "bars not confirmed" (20 items remain, all human work or plan 03-08 results). `git log -G BAR-` on TEST-RESULTS.md shows exactly 2 commits.
+- Do not edit any bar line from here on.
