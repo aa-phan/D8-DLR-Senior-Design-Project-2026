@@ -32,6 +32,12 @@ TEXT_PAIRS = (
     ("--color-accent", "--color-surface"),
     ("--color-accent", "--color-page"),
     ("--color-surface", "--color-accent"),  # button text on the accent fill
+    # Phase 4 (UI-SPEC): white button text on the system-blue fills.
+    ("--color-surface", "--color-system-blue"),
+    ("--color-surface", "--color-system-blue-strong"),
+    # Phase 4 (UI-SPEC): nav text on the segmented-navigation track.
+    ("--color-text", "--neutral-bg"),
+    ("--color-accent", "--neutral-bg"),
 )
 
 # Non-text pairs: (foreground token, background token). Minimum 3 to 1.
@@ -50,6 +56,12 @@ NON_TEXT_PAIRS = (
     ("--color-accent", "--color-surface"),
     ("--color-accent", "--color-page"),
     *(("--color-accent", tint) for tint in TINTS),
+    # Phase 4 (UI-SPEC): the system-blue focus ring against the surfaces and every tint.
+    ("--color-system-blue", "--color-surface"),
+    ("--color-system-blue", "--color-page"),
+    *(("--color-system-blue", tint) for tint in TINTS),
+    # Phase 4 (UI-SPEC): the selected segment's edge against the nav track.
+    ("--color-border", "--neutral-bg"),
 )
 
 

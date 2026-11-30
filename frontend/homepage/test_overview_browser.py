@@ -943,7 +943,7 @@ class CardNavigationTests(OverviewLiveTestCase):
 
     def test_tab_order_and_enter(self):
         """OVR-03: Tab from the page start reaches Overview, History, Forecast, then the four cards
-        in order; each focused card link has a 3 px solid rgb(17, 24, 39) outline at a 2 px offset;
+        in order; each focused card link has a 3 px solid rgb(0, 102, 204) outline at a 2 px offset;
         Enter on the Austin link requests /city/austin/."""
         self.stub_fetch(rows_all_states())
         page = self.load_overview()
@@ -956,7 +956,7 @@ class CardNavigationTests(OverviewLiveTestCase):
                     """() => { const s = getComputedStyle(document.activeElement);
                               return [s.outlineWidth, s.outlineStyle, s.outlineColor, s.outlineOffset]; }"""
                 )
-                self.assertEqual(outline, ["3px", "solid", "rgb(17, 24, 39)", "2px"], reached[-1])
+                self.assertEqual(outline, ["3px", "solid", "rgb(0, 102, 204)", "2px"], reached[-1])
         self.assertEqual(reached, self.NAV + self.CARDS)
 
         page = self.load_overview()

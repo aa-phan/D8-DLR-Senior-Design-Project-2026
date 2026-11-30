@@ -47,6 +47,12 @@
     --error-edge: #B42318;
 
     --radius: 4px;
+
+    /* Phase 4 additions */
+    --color-system-blue: #0066CC;
+    --color-system-blue-strong: #0058B0;
+    --radius-control: 8px;
+    --radius-card: 12px;
 }
 
 /* The hidden attribute always wins over a component's display rule. */
@@ -125,7 +131,7 @@ a {
 a:focus-visible,
 select:focus-visible,
 button:focus-visible {
-    outline: 3px solid var(--color-accent);
+    outline: 3px solid var(--color-system-blue);
     outline-offset: 2px;
 }
 
