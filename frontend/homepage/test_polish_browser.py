@@ -12,12 +12,28 @@ has tests of its own, because the runner would collect it again from this module
 
 import logging
 
+from django.core.cache import cache
 from django.test import tag
 from playwright.sync_api import expect
 
 from dlrcore.supabase import UpstreamError
-from dlrcore.tests.fixtures import CITY_KEYS, rows_all_states
-from homepage.test_overview_browser import OverviewLiveTestCase, shot, worst_case_rows
+from dlrcore.tests.axe import axe_findings
+from dlrcore.tests.fixtures import (
+    CITY_KEYS,
+    ROW_FALLBACK_G4,
+    ROW_LATE_91,
+    row,
+    rows_all_states,
+)
+from dlrcore.tests.test_live_browser import LiveTestCase
+from homepage.test_overview_browser import (
+    CAUTION_EDGE,
+    INFO_EDGE,
+    NEUTRAL_EDGE,
+    OverviewLiveTestCase,
+    shot,
+    worst_case_rows,
+)
 
 LOG = logging.getLogger(__name__)
 
@@ -241,3 +257,73 @@ class SummaryBannerTests(OverviewLiveTestCase):
         shot(page, "overview-banner-1920x1080")
         page = self.open(rows_all_states(), width=1366, height=768)
         self.assertEqual(page.evaluate(PADDING_TOP), ["24px", "24px"])
+
+
+PANEL = "section.city-panel"
+PANEL_STYLE = """el => { const s = getComputedStyle(el);
+                        return [s.borderTopColor, s.borderTopWidth, s.borderTopLeftRadius]; }"""
+
+
+@tag("browser")
+class HistoryShellTests(LiveTestCase):
+    """UI-05, UI-13, UI-14, UI-16, E15: the History city panel is a 12 px card with a 4 px band in
+    its role's edge colour, the database banner moves nothing, and axe finds nothing to report."""
+
+    def history(self, rows, width=1366, height=768):
+        cache.clear()
+        self.stub_fetch(rows)
+        return self.load(city="Austin", width=width, height=height)
+
+    def band(self, page):
+        return page.locator(PANEL).evaluate(PANEL_STYLE)
+
+    def panel_box(self, page):
+        return page.locator(PANEL).bounding_box()
+
+    def test_the_panel_is_a_rounded_card_with_an_info_band_and_a_banner_moves_nothing(self):
+        for width, height in SIZES:
+            with self.subTest(size=f"{width}x{height}"):
+                page = self.history([row()], width, height)
+                self.assertEqual(self.band(page), [INFO_EDGE, "4px", "12px"])
+                header = page.locator("header.site-header").bounding_box()
+                self.assertAlmostEqual(header["height"], HEADER_HEIGHT, delta=0.5)
+                shot(page, f"history-{width}x{height}")
+                before = self.panel_box(page)
+                self.ttl_zero()
+                self.fetch.side_effect = UpstreamError("connection")
+                self.poll(page)
+                expect(self.banners(page)).to_have_count(1)
+                self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
+                self.assertEqual(self.panel_box(page), before)
+                shot(page, f"history-banner-{width}x{height}")
+
+    def test_the_band_follows_the_role_of_the_state(self):
+        for rows, expected, role in (
+            ([ROW_LATE_91], CAUTION_EDGE, "caution"),
+            ([ROW_FALLBACK_G4], NEUTRAL_EDGE, "neutral"),
+        ):
+            with self.subTest(role=role):
+                page = self.history(rows)
+                self.assertEqual(page.locator(PANEL).get_attribute("data-role"), role)
+                self.assertEqual(self.band(page)[0], expected)
+
+    def scan(self, page, name):
+        findings = axe_findings(page)
+        self.assertGreater(findings["passes"], 0, "axe did not run")
+        self.assertEqual(
+            findings["violations"],
+            [],
+            f"axe violations in {name}: "
+            + "; ".join(
+                f"{v['id']} ({v['impact']}) {v['targets']}" for v in findings["violations"]
+            ),
+        )
+
+    def test_axe_finds_nothing_on_history_with_a_city_and_with_the_banner(self):
+        page = self.history([row()])
+        self.scan(page, "History with a city")
+        self.ttl_zero()
+        self.fetch.side_effect = UpstreamError("connection")
+        self.poll(page)
+        expect(self.banners(page)).to_have_count(1)
+        self.scan(page, "History with the database banner")

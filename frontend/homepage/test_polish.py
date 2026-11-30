@@ -341,3 +341,31 @@ class SummaryBannerRuleTests(StylesheetTestCase):
         tier = [span for span in self.spans if span[2] == TIER][0]
         last = max(self.spans, key=lambda span: span[0])
         self.assertLess(tier[0], last[0])
+
+
+class PanelRuleTests(StylesheetTestCase):
+    """UI-05, UI-13: the History city panel has 12px corners and a 4px top band that takes its
+    role's edge colour from the panel's data-role, so it follows a live state change."""
+
+    def test_the_panel_has_12px_corners_and_a_4px_neutral_top_band(self):
+        panel = self.rule_for(".city-panel")
+        self.assertEqual(panel.get("border-radius"), "var(--radius-card)")
+        self.assertEqual(panel.get("border-top"), "4px solid var(--neutral-edge)")
+        self.assertEqual(panel.get("border"), "1px solid var(--color-border)")
+
+    def test_each_role_rule_sets_only_its_own_edge_colour(self):
+        for role in ("info", "neutral", "caution"):
+            with self.subTest(role=role):
+                rules = [
+                    declarations(body)
+                    for text, body in self.all_rules
+                    if text == f'.city-panel[data-role="{role}"]'
+                ]
+                self.assertEqual(rules, [{"border-top-color": f"var(--{role}-edge)"}])
+
+    def test_no_panel_rule_uses_an_error_token_or_a_tint(self):
+        for text, body in self.all_rules:
+            if "city-panel" in text:
+                with self.subTest(selector=text):
+                    self.assertNotIn("--error-", body)
+                    self.assertNotIn("-bg", body)
