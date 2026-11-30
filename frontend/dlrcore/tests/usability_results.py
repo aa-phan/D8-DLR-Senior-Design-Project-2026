@@ -24,7 +24,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from .usability_fixtures import answer_key
+from .usability_fixtures import QUESTIONS_A, TASKS_B, answer_key
 from .valuematch import CITIES
 
 WORKSTREAM = Path(settings.BASE_DIR).parent / ".planning" / "workstreams" / "software-dashboard"
@@ -60,7 +60,28 @@ DISPLAY_NAMES = {name.casefold(): name for _key, name in CITIES}
 QUESTIONS = ("normal", "late", "above")
 TASK_COUNT = 3
 FIVE = 5  # testers whose figures decide UI-03 and UI-17
-PASS, FAIL, NOT_RUN = "pass", "fail", "not run"
+PASS, FAIL, NOT_RUN, INVALID = "pass", "fail", "not run", "invalid"
+
+# The checks whose verdict decides success criterion 3, in the order the report shows them.
+V_UI03 = "UI-03"
+V_RESPONSE = "Response time (UI-17)"
+V_SATISFACTION = "Satisfaction (UI-17)"
+V_LAG = "SW-F12 lag"
+V_LIVE = "Live value match"
+USABILITY_VERDICTS = (V_UI03, V_RESPONSE, V_SATISFACTION)
+
+REVIEW_ROLES = ("grid operator", "Power Systems team member acting as an operator")
+REVIEW_HEADER = ["#", "Requirement ID", "Finding", "Severity"]
+RESULTS_HEADER = ["#", "Source", "Requirement ID", "Finding", "Disposition"]
+FINDINGS_HEADING = "Findings by requirement ID"
+HOW_TO_HEADING = "How to use this document"
+FINDING_SOURCES = ("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "R1", "Review", "Results")
+MARKERS = {"PENDING-HUMAN": "human", "PENDING-RESULTS": "results", "PENDING-DETAIL": "detail"}
+LIVE_FILE = "03-VALUE-MATCH-LIVE.md"
+OBSERVATION_FILE = "03-OBSERVATION.md"
+SKELETON_FILE = "03-TE-SKELETON.md"
+CITY_COUNT = 4
+_ID = re.compile(r"\*\*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\*\*")
 
 
 @dataclass(frozen=True)
@@ -92,6 +113,29 @@ class Evaluation:
     bars: dict = field(default_factory=dict)
     bars_committed_at: datetime | None = None
     scores: dict = field(default_factory=dict)
+    verdicts: dict = field(default_factory=dict)
+
+    @property
+    def open_items(self):
+        return [item for item in self.items if item[0] in OPEN_TAGS]
+
+    @property
+    def exit_code(self):
+        """0 nothing open and every bar met, 1 anything open or invalid, 3 recorded but a bar missed.
+
+        A verdict that is not a pass or a fail ("not run", "invalid") is never a pass: it reads as
+        open, so a check nobody ran cannot close the gate.
+        """
+        if self.open_items or not self.verdicts:
+            return 1
+        values = set(self.verdicts.values())
+        if values & {NOT_RUN, INVALID}:
+            return 1
+        return 3 if FAIL in values else 0
+
+    @property
+    def complete(self):
+        return self.exit_code == 0
 
 
 def _split_bar(key, rest):
@@ -153,7 +197,7 @@ def bars_commit_time(path):
         return None
     completed = subprocess.run(
         [git, "log", "-1", "--format=%cI", "-G", BAR_PREFIX, "--", str(path)],
-        cwd=REPO_ROOT,
+        cwd=Path(path).resolve().parent,
         capture_output=True,
         text=True,
         check=False,
@@ -471,34 +515,53 @@ def evaluate(paths, *, bars_committed_at=None):
         bars_committed_at if bars_committed_at is not None else bars_commit_time(paths.results)
     )
     status = result.bars.get("BAR-STATUS", ("", ""))[0]
-    if not status.startswith("confirmed"):
+    bars_confirmed = status.startswith("confirmed")
+    if not bars_confirmed:
         shown = status or "missing"
         result.items.append(("human", f"bars not confirmed by the owner (BAR-STATUS is {shown})"))
     _evaluate_sheet(paths, result)
+    requirements = _read(paths.requirements)
+    known = known_requirement_ids(requirements) if requirements is not None else None
+    if known is None:
+        result.items.append(("human", "REQUIREMENTS.md not found, so finding IDs cannot be checked"))
+    review = _evaluate_review(paths, result, known)
+    _evaluate_findings(text, result, known)
+    dates_ok = _check_dates(result, review)
+    _evaluate_phase_files(paths, result)
+    _set_verdicts(result, bars_confirmed=bars_confirmed, dates_ok=dates_ok)
     return result
+
+
+# --- the recording sheet, as the gate reads it -------------------------------------------------
 
 
 def _evaluate_sheet(paths, result):
     """Read the recording sheet: its problems, its open rows and the UI-03 and UI-17 scores."""
     text = _read(paths.sheet)
-    if text is None:
+    missing = text is None
+    if missing:
         result.items.append(("human", "USABILITY-RECORDING-SHEET.csv not written"))
-        return
-    rows, problems = load_sheet(text)
-    result.items.extend(problems)
+        rows = []
+    else:
+        rows, problems = load_sheet(text)
+        result.items.extend(problems)
     for row in rows:
         if row["status"] == PENDING:
             result.items.append(("human", f"{row['tester']}: session not recorded ({PENDING})"))
     now = datetime.now(timezone.utc)
     key_a, key_b = answer_key("a", now), answer_key("b", now)
-    result.scores = {
-        "five_second": score_five_second(rows, key_a, result.bars),
-        "tasks": score_tasks(rows, key_b, result.bars),
-        "satisfaction": satisfaction_mean(rows, result.bars),
-        "r1_tasks": score_tasks(rows, key_b, result.bars, required=1, group="R"),
-        "r1_satisfaction": satisfaction_mean(rows, result.bars, required=1, group="R"),
-        "rows": rows,
-    }
+    starts = [r["start"] for r in rows if r["status"] == VALID and isinstance(r.get("start"), datetime)]
+    result.scores.update(
+        {
+            "five_second": score_five_second(rows, key_a, result.bars),
+            "tasks": score_tasks(rows, key_b, result.bars),
+            "satisfaction": satisfaction_mean(rows, result.bars),
+            "r1_tasks": score_tasks(rows, key_b, result.bars, required=1, group="R"),
+            "r1_satisfaction": satisfaction_mean(rows, result.bars, required=1, group="R"),
+            "rows": rows,
+            "first_session": min(starts) if starts else None,
+        }
+    )
     count = result.scores["five_second"]["n"]
     if count > FIVE:
         result.items.append(
@@ -506,7 +569,547 @@ def _evaluate_sheet(paths, result):
         )
     parts = {"UI-03": ("five_second",), "UI-17": ("tasks", "satisfaction")}
     for code, names in parts.items():
-        if count <= FIVE and any(result.scores[name]["verdict"] == NOT_RUN for name in names):
+        if missing or count > FIVE:
+            break
+        if any(result.scores[name]["verdict"] == NOT_RUN for name in names):
             result.items.append(
                 ("human", f"{code} not run: {count} of {FIVE} valid tester rows complete")
             )
+
+
+# --- findings and the domain review --------------------------------------------------------------
+
+
+def known_requirement_ids(text):
+    """The requirement IDs REQUIREMENTS.md writes in bold, exactly as written."""
+    return set(_ID.findall(text))
+
+
+def _sections(text):
+    """``{level-2 heading: the text under it}``, sub-headings included."""
+    found, current = {}, None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            found[current] = []
+        elif current is not None:
+            found[current].append(line)
+    return {heading: "\n".join(lines) for heading, lines in found.items()}
+
+
+def _table(section, header, label):
+    """``(found, rows, problems)`` for the first table in ``section`` with exactly this header."""
+    found, rows, problems = False, [], []
+    for line in section.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if not found:
+            found = cells == header
+            continue
+        if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+            continue
+        if len(cells) != len(header):
+            problems.append(
+                ("invalid", f"{label}: a finding row has {len(cells)} cells, expected {len(header)}")
+            )
+            continue
+        rows.append(dict(zip(header, cells)))
+    return found, rows, problems
+
+
+def _is_placeholder(row):
+    return any(cell == PENDING for cell in row.values())
+
+
+def check_findings(rows, known, label, *, sources=None):
+    """[invalid] items for every finding with an unknown source, an empty ID or an unknown ID.
+
+    IDs match ``known`` exactly (ASCII hyphen, upper case), so ``ui-03`` or an ID typed with an en
+    dash is unknown. Every bad finding is reported, in whatever order the rows are listed. Rows
+    still holding the placeholder are left to the marker check. ``known`` of None skips the ID test.
+    """
+    items = []
+    for position, row in enumerate(rows, 1):
+        if _is_placeholder(row):
+            continue
+        number = row.get("#") or str(position)
+        if sources is not None and row.get("Source") not in sources:
+            items.append(("invalid", f"{label}: finding {number} has unknown Source '{row.get('Source')}'"))
+        identifier = row.get("Requirement ID", "")
+        if not identifier:
+            items.append(("invalid", f"{label}: finding {number} has no requirement ID"))
+        elif known is not None and identifier not in known:
+            items.append(
+                ("invalid", f"{label}: finding {number} cites unknown requirement ID '{identifier}'")
+            )
+    return items
+
+
+@dataclass
+class Findings:
+    rows: list = field(default_factory=list)
+    no_findings: bool = False
+    pending: bool = False
+    found_table: bool = False
+    items: list = field(default_factory=list)
+
+
+def _read_findings(section, header, label):
+    """A findings section as Findings: its rows, the explicit 'No findings.', and structure items."""
+    found, rows, problems = _table(section, header, label)
+    result = Findings(rows=rows, found_table=found, items=problems)
+    result.no_findings = any(line.strip() == "No findings." for line in section.splitlines())
+    result.pending = any(_is_placeholder(row) for row in rows)
+    if result.no_findings and rows:
+        result.items.append(("invalid", f"{label}: has both 'No findings.' and finding rows"))
+    elif not rows and not result.no_findings:
+        result.items.append(("human", f"{label}: write 'No findings.' or add a finding row"))
+    return result
+
+
+def parse_findings(text):
+    """The "Findings by requirement ID" table of TEST-RESULTS.md as Findings."""
+    section = _sections(text).get(FINDINGS_HEADING)
+    if section is None:
+        missing = [("invalid", f"TEST-RESULTS.md has no '{FINDINGS_HEADING}' section")]
+        return Findings(items=missing)
+    return _read_findings(section, RESULTS_HEADER, f"TEST-RESULTS.md '{FINDINGS_HEADING}'")
+
+
+@dataclass
+class DomainReview:
+    reviewer: str | None = None
+    role: str | None = None
+    start: datetime | None = None
+    findings: list = field(default_factory=list)
+    no_findings: bool = False
+    items: list = field(default_factory=list)
+
+
+def _line_field(text, label):
+    found = re.search(rf"^- {re.escape(label)}:[ \t]*(.*)$", text, re.MULTILINE)
+    return None if found is None else found.group(1).strip()
+
+
+def parse_domain_review(text):
+    """DOMAIN-REVIEW.md as a DomainReview: reviewer, role, start, findings and its own items.
+
+    A missing or PENDING-HUMAN field is [human]; a role other than the two D-04 roles, or a start
+    without a date, time and offset, is [invalid]. The findings are a table or the explicit line
+    "No findings." (UI-19).
+    """
+    review = DomainReview()
+    name = "DOMAIN-REVIEW.md"
+    for label, attribute in (("Reviewer", "reviewer"), ("Reviewer role", "role"), ("Review start", "start")):
+        value = _line_field(text, label)
+        if value is None:
+            review.items.append(("human", f"{name}: the '{label}' line is missing"))
+        elif value in ("", PENDING):
+            review.items.append(("human", f"{name}: {label} is not filled in"))
+        elif attribute == "role" and value not in REVIEW_ROLES:
+            review.items.append(
+                ("invalid", f"{name}: Reviewer role '{value}' is not one of: {'; '.join(REVIEW_ROLES)}")
+            )
+        elif attribute == "start":
+            try:
+                review.start = _start(value)
+            except ValueError as why:
+                review.items.append(("invalid", f"{name}: Review start {why}"))
+        else:
+            setattr(review, attribute, value)
+    section = _sections(text).get("Findings")
+    if section is None:
+        review.items.append(("human", f"{name}: there is no '## Findings' section"))
+    elif PENDING in section:
+        review.items.append(("human", f"{name}: Findings is not filled in"))
+    else:
+        findings = _read_findings(section, REVIEW_HEADER, f"{name} Findings")
+        review.findings = findings.rows
+        review.no_findings = findings.no_findings
+        review.items.extend(findings.items)
+    return review
+
+
+def _evaluate_review(paths, result, known):
+    text = _read(paths.review)
+    if text is None:
+        result.items.append(("human", "DOMAIN-REVIEW.md not written"))
+        result.scores["review"] = None
+        return None
+    review = parse_domain_review(text)
+    result.items.extend(review.items)
+    result.items.extend(check_findings(review.findings, known, "DOMAIN-REVIEW.md"))
+    result.scores["review"] = review
+    return review
+
+
+def _evaluate_findings(text, result, known):
+    """The findings table of TEST-RESULTS.md, then every pending marker in the document."""
+    parsed = parse_findings(text)
+    result.items.extend(parsed.items)
+    result.items.extend(
+        check_findings(parsed.rows, known, "TEST-RESULTS.md", sources=FINDING_SOURCES)
+    )
+    markers, detail = _marker_items(text)
+    result.items.extend(markers)
+    result.scores["pending_detail"] = detail
+
+
+def _marker_items(text):
+    """One item per marker and section outside the how-to and bars sections, and the detail count."""
+    items, seen, detail = [], set(), 0
+    heading, skipping = "(top of the document)", False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            heading = line.lstrip("#").strip()
+            if line.startswith("## "):
+                skipping = heading in (HOW_TO_HEADING, BARS_HEADING[3:])
+            continue
+        if skipping:
+            continue
+        for marker, tag in MARKERS.items():
+            if marker not in line:
+                continue
+            detail += 1 if tag == "detail" else 0
+            if (marker, heading) not in seen:
+                seen.add((marker, heading))
+                items.append((tag, f"TEST-RESULTS.md section '{heading}' still holds {marker}"))
+    return items, detail
+
+
+# --- date order (UI-17 and UI-19) ---------------------------------------------------------------
+
+
+def _check_dates(result, review):
+    """The bars and the review must both be strictly earlier than the first valid session start.
+
+    Returns False when either is not, so the usability verdicts can never read as met.
+    """
+    first = result.scores.get("first_session")
+    if first is None:
+        return True
+    ok = True
+    committed = result.bars_committed_at
+    if committed is None:
+        result.items.append(
+            ("human", "UI-17: the bars commit time is unavailable (is git installed and is this a repository?)")
+        )
+        ok = False
+    elif committed >= first:
+        result.items.append(
+            (
+                "invalid",
+                f"UI-17: the bars last changed at {committed.isoformat()}, not strictly before the "
+                f"first session at {first.isoformat()}",
+            )
+        )
+        ok = False
+    if review is not None and review.start is not None and review.start >= first:
+        result.items.append(
+            (
+                "invalid",
+                f"UI-19: the review started at {review.start.isoformat()}, not strictly before the "
+                f"first session at {first.isoformat()}",
+            )
+        )
+        ok = False
+    return ok
+
+
+# --- the phase files ---------------------------------------------------------------------------
+
+
+def _line_value(text, label):
+    found = re.search(rf"^{re.escape(label)}: (.*)$", text, re.MULTILINE)
+    return None if found is None else found.group(1).strip()
+
+
+def _line_count(text, label):
+    value = _line_value(text, label)
+    return int(value) if value is not None and value.isdigit() else None
+
+
+def _evaluate_phase_files(paths, result):
+    phase = Path(paths.phase_dir)
+    result.scores["live"] = _read_live(_read(phase / LIVE_FILE), result.items)
+    result.scores["observation"] = _read_observation(
+        _read(phase / OBSERVATION_FILE), result.bars, result.items
+    )
+    skeleton = _read(phase / SKELETON_FILE)
+    if skeleton is None or not skeleton.strip():
+        result.items.append(("human", f"{SKELETON_FILE} not provided by the owner (plan 03-07)"))
+
+
+def _read_live(text, items):
+    """The live value match (criterion 1): zero mismatches in a live run is the bar."""
+    found = {"verdict": NOT_RUN, "source": None, "mismatches": None}
+    if text is None:
+        items.append(("human", f"{LIVE_FILE} not written"))
+        return found
+    if PENDING in text:
+        items.append(("human", f"{LIVE_FILE} holds {PENDING}: the live value match has not run"))
+        return found
+    found["source"] = _line_value(text, "Source")
+    if found["source"] != "live":
+        items.append(("human", f"{LIVE_FILE} is not a live run (Source: {found['source'] or 'missing'})"))
+        return found
+    mismatches = _line_count(text, "Mismatches")
+    if mismatches is None:
+        items.append(("human", f"{LIVE_FILE} has no Mismatches line (no observation)"))
+        return found
+    found["mismatches"] = mismatches
+    found["verdict"] = FAIL if mismatches > 0 else PASS
+    unreviewed = (_line_count(text, "Unclaimed") or 0) + (_line_count(text, "Indeterminate") or 0)
+    if unreviewed:
+        items.append(
+            ("human", f"{LIVE_FILE} has {unreviewed} unclaimed or indeterminate field(s) for a person to review")
+        )
+    return found
+
+
+def _read_observation(text, bars, items):
+    """The SW-F12 observation: its bar must be the lag bar, and 'pass' needs all four cities."""
+    found = {"verdict": NOT_RUN, "bar": None, "observed": None, "result": None}
+    if text is None:
+        items.append(("human", f"{OBSERVATION_FILE} not written (the hourly write has not been observed)"))
+        return found
+    bar_line = re.search(r"^Bar: (\d+) s$", text, re.MULTILINE)
+    lag = bars.get("BAR-LAG-S", ("", ""))[0]
+    if bar_line is None:
+        items.append(("invalid", f"{OBSERVATION_FILE} has no 'Bar: N s' line"))
+        found["verdict"] = INVALID
+        return found
+    found["bar"] = int(bar_line.group(1))
+    if not lag.isdigit() or int(lag) != found["bar"]:
+        items.append(
+            ("invalid", f"{OBSERVATION_FILE}: Bar {found['bar']} s differs from the lag bar ({lag} s)")
+        )
+        found["verdict"] = INVALID
+        return found
+    seen = re.search(r"^Observed: (\d+) of (\d+)$", text, re.MULTILINE)
+    found["observed"] = int(seen.group(1)) if seen else None
+    found["result"] = _line_value(text, "Result")
+    if found["result"] == "pass":
+        if found["observed"] != CITY_COUNT:
+            items.append(
+                ("invalid", f"{OBSERVATION_FILE} says pass with {found['observed']} of {CITY_COUNT} cities observed")
+            )
+            found["verdict"] = INVALID
+        else:
+            found["verdict"] = PASS
+    elif found["result"] == "over bar":
+        found["verdict"] = FAIL
+    else:
+        items.append(("human", f"{OBSERVATION_FILE}: the Result is '{found['result'] or 'missing'}', not a pass"))
+    return found
+
+
+# --- verdicts ----------------------------------------------------------------------------------
+
+
+def _set_verdicts(result, *, bars_confirmed, dates_ok):
+    """The five verdicts. A bar that was not confirmed or was changed late is never reported as met."""
+    scores = result.scores
+    result.verdicts = {
+        V_UI03: scores["five_second"]["verdict"],
+        V_RESPONSE: scores["tasks"]["verdict"],
+        V_SATISFACTION: scores["satisfaction"]["verdict"],
+        V_LAG: scores["observation"]["verdict"],
+        V_LIVE: scores["live"]["verdict"],
+    }
+    if not dates_ok:
+        for name in USABILITY_VERDICTS:
+            result.verdicts[name] = INVALID
+    elif not bars_confirmed:
+        for name in USABILITY_VERDICTS:
+            result.verdicts[name] = NOT_RUN
+    if not result.open_items:
+        for name, verdict in result.verdicts.items():
+            if verdict in (NOT_RUN, INVALID):
+                result.items.append(("human", f"{name} is {verdict}"))
+
+
+# --- what the command prints -------------------------------------------------------------------
+
+
+def _show(value, places=None):
+    if value is None:
+        return "-"
+    if places is not None:
+        return f"{value:.{places}f}"
+    return format(value, "f") if isinstance(value, Decimal) else str(value)
+
+
+def summary_lines(evaluation):
+    """Plain lines for the terminal: the scores, then each verdict, then the detail count."""
+    scores, lines = evaluation.scores, []
+    if not scores:
+        return lines
+    five = scores["five_second"]
+    lines.append(
+        f"UI-03: {five['correct']} of {five['n']} testers correct "
+        f"(bar: at least {five['needed']} of {FIVE}): {five['verdict']}"
+    )
+    tasks = scores["tasks"]
+    for task in tasks["tasks"]:
+        lines.append(
+            f"Task {task['task']}: {task['successes']} of {task['attempts']} correct, "
+            f"{task['failures']} failure(s), median {_show(task['median_s'])} s "
+            f"(bar: at most {tasks['limit_s']} s): {task['verdict']}"
+        )
+    sat = scores["satisfaction"]
+    lines.append(
+        f"Satisfaction: mean {_show(sat['mean'], 2)} (bar: at least {sat['minimum']}): {sat['verdict']}"
+    )
+    live, seen = scores["live"], scores["observation"]
+    lines.append(f"Live value match: mismatches {_show(live['mismatches'])}: {live['verdict']}")
+    lines.append(
+        f"SW-F12 lag: bar {_show(seen['bar'])} s, observed {_show(seen['observed'])} of {CITY_COUNT}, "
+        f"result {seen['result'] or '-'}: {seen['verdict']}"
+    )
+    lines.append("Verdicts:")
+    lines.extend(f"  {name}: {verdict}" for name, verdict in evaluation.verdicts.items())
+    lines.append(f"Pending detail-view checks: {scores.get('pending_detail', 0)} (reported, never blocking)")
+    return lines
+
+
+def _cell(value):
+    return str(value).replace("|", "/").replace("\n", " ")
+
+
+def _table_lines(header, rows):
+    lines = ["| " + " | ".join(header) + " |", "| " + " | ".join("---" for _ in header) + " |"]
+    lines.extend("| " + " | ".join(_cell(cell) for cell in row) + " |" for row in rows)
+    return [*lines, ""]
+
+
+def _mark(mark):
+    return "not run" if mark is None else ("yes" if mark else "no")
+
+
+def report_markdown(evaluation):
+    """The result tables as Markdown, ready to paste into TEST-RESULTS.md (plan 03-08).
+
+    The text holds no bar prefix, no PENDING marker and no dash that TEST-RESULTS.md forbids, so it
+    can be pasted without breaking the checks on that document.
+    """
+    scores = evaluation.scores
+    out = ["### Verdicts", ""]
+    verdict_rows = list(evaluation.verdicts.items()) or [("All checks", NOT_RUN)]
+    out += _table_lines(["Check", "Verdict"], verdict_rows)
+    if not scores:
+        return "\n".join(out)
+    out += _five_second_report(scores)
+    out += _tasks_report(scores)
+    out += _repeat_report(scores)
+    out += _review_report(scores)
+    out += _phase_report(scores)
+    return "\n".join(out)
+
+
+def _five_second_report(scores):
+    five, rows = scores["five_second"], scores["rows"]
+    out = ["### Five-second test (UI-03)", ""]
+    marks = {t["tester"]: t for t in five["testers"]}
+    per_tester = []
+    for row in (r for r in rows if r["tester"].startswith("T")):
+        mark = marks.get(row["tester"], {})
+        answers = [_mark(mark.get(question)) for question in ("normal", "late", "above")]
+        per_tester.append([row["tester"], *answers, _mark(mark.get("correct"))])
+    if per_tester:
+        out += _table_lines(["Tester", "Normal rating", "Late", "Above normal", "All three right"], per_tester)
+    ran = five["verdict"] != NOT_RUN
+    questions = [
+        [text, f"{five['questions'][name]} of {five['n']}" if ran else "not run", "reported"]
+        for text, name in zip(QUESTIONS_A, ("normal", "late", "above"))
+    ]
+    all_three = f"All three right (at least {five['needed']} of {FIVE})"
+    questions.append([all_three, f"{five['correct']} of {five['n']}" if ran else "not run", five["verdict"]])
+    return out + _table_lines(["Question", "Testers correct", "Verdict"], questions)
+
+
+def _task_rows(block):
+    names = dict(enumerate(TASKS_B, 1))
+    return [
+        [
+            names[t["task"]],
+            t["attempts"] or "-",
+            t["successes"] if t["attempts"] else "-",
+            t["failures"] if t["attempts"] else "-",
+            _show(t["median_s"]),
+            block["limit_s"],
+            t["verdict"],
+        ]
+        for t in block["tasks"]
+    ]
+
+
+TASK_HEADER = ["Task", "Attempts", "Correct", "Failures", "Median (s)", "Bar (s)", "Verdict"]
+TASK_NOTE = (
+    "A wrong answer, no answer or a time over the cap is a failure. Failures count against the "
+    "correct answers and are left out of the median."
+)
+
+
+def _tasks_report(scores):
+    out = ["### Timed tasks (UI-17)", ""]
+    out += _table_lines(TASK_HEADER, _task_rows(scores["tasks"]))
+    out += [TASK_NOTE, "", "### Satisfaction (UI-17)", ""]
+    sat = scores["satisfaction"]
+    rows = [[t["tester"], t["rating"], ""] for t in sat["testers"]]
+    rows.append([f"Mean (at least {sat['minimum']})", _show(sat["mean"], 2), sat["verdict"]])
+    return out + _table_lines(["Tester", "Rating (1 to 5)", "Verdict"], rows)
+
+
+def _repeat_report(scores):
+    out = ["### Repeat at 1366 by 768 (R1, reported separately)", ""]
+    block = scores["r1_tasks"]
+    if not block["n"]:
+        return [*out, "R1 not run.", ""]
+    out += _table_lines(TASK_HEADER, _task_rows(block))
+    rating = scores["r1_satisfaction"]["testers"][0]["rating"]
+    return [*out, f"R1 satisfaction rating: {rating}. R1 is not part of the UI-03 or UI-17 figures.", ""]
+
+
+def _review_report(scores):
+    review = scores.get("review")
+    out = ["### Domain review (UI-19)", ""]
+
+    def shown(value):
+        return value if value else "not run"
+
+    start = review.start.isoformat() if review and review.start else None
+    if review is None:
+        findings = "not run"
+    elif review.no_findings:
+        findings = "No findings."
+    else:
+        findings = f"{len(review.findings)} finding(s)" if review.findings else "not run"
+    rows = [
+        ["Reviewer", shown(review and review.reviewer)],
+        ["Reviewer role", shown(review and review.role)],
+        ["Review start", shown(start)],
+        ["Findings", findings],
+    ]
+    out += _table_lines(["Field", "Value"], rows)
+    if review and review.findings:
+        out += _table_lines(REVIEW_HEADER, [[f[h] for h in REVIEW_HEADER] for f in review.findings])
+    return out
+
+
+def _phase_report(scores):
+    live, seen = scores["live"], scores["observation"]
+    out = ["### Live value match (criterion 1)", ""]
+    out += _table_lines(
+        ["Source", "Mismatches", "Verdict"],
+        [[live["source"] or "not run", _show(live["mismatches"]), live["verdict"]]],
+    )
+    out += ["### SW-F12 end to end (hourly write)", ""]
+    observed = f"{seen['observed']} of {CITY_COUNT}" if seen["observed"] is not None else "not run"
+    out += _table_lines(
+        ["Bar (s)", "Cities observed", "Result", "Verdict"],
+        [[_show(seen["bar"]), observed, seen["result"] or "not run", seen["verdict"]]],
+    )
+    return out

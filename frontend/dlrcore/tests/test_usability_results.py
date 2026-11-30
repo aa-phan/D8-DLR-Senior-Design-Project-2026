@@ -460,8 +460,11 @@ class SheetEvaluationTests(SimpleTestCase):
         self.assertEqual(evaluation.scores["five_second"]["verdict"], "pass")
         self.assertEqual(evaluation.scores["tasks"]["verdict"], "pass")
         self.assertEqual(evaluation.scores["satisfaction"]["verdict"], "pass")
+        testers = ("T1:", "T2:", "T3:", "T4:", "T5:", "R1:")
         about_the_sheet = [
-            text for _tag, text in evaluation.items if "UI-03" in text or "UI-17" in text or "T1" in text
+            text
+            for _tag, text in evaluation.items
+            if " not run" in text or text.startswith(testers)
         ]
         self.assertEqual(about_the_sheet, [])
 
