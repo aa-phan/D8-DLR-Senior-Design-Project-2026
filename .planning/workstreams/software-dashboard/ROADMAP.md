@@ -171,7 +171,17 @@ Plans:
   3. The contrast check, the axe accessibility check, the keyboard walk and the full test suite pass with no test weakened or removed.
   4. The value-match fixture twin and the fault-injection tests pass on the polished pages, and their screenshots are regenerated.
   5. No new motion, sound or layout shift is introduced (UI-04, UI-11, UI-12), and the status colour roles stay as UI-05 defines them.
-**Plans:** 0 plans
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 4 to break down)
+**Wave 1**
+- [ ] 04-01-PLAN.md - System-blue tokens and focus ring (the one re-pin), contrast pairs, toolbar header and segmented navigation (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md - Overview cards (12px, 24px padding) inside 752px at 1366x768, 20px summary line, badge and banner corners, large-monitor tier (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 04-03-PLAN.md - History panel band and corners, select and primary button, boxed empty states, rounded Forecast table; shell screenshots and axe (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 04-04-PLAN.md - Fault injection, value-match twin and every browser test re-run, 40 screenshots regenerated, full suite and guards, by-eye review (wave 4)
