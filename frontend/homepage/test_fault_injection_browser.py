@@ -16,15 +16,19 @@ Run, from ``frontend/``::
         .venv/bin/python manage.py test homepage.test_fault_injection_browser --tag browser -v 2
 """
 
+from django.core.cache import cache
 from django.test import tag
 from playwright.sync_api import expect
 
+from dlrcore.supabase import UpstreamError
 from dlrcore.tests.fixtures import (
+    CITY_KEYS,
     ROW_FALLBACK_G4,
     ROW_LATE_91,
     ROW_STATUS_MISSING,
     row,
 )
+from dlrcore.tests.test_live_browser import DATABASE_BANNER, NEVER_BANNER
 from homepage.test_overview_browser import (
     ERROR_COLOURS,
     NEUTRAL_EDGE,
@@ -145,3 +149,62 @@ class FaultDisplayTests(OverviewLiveTestCase):
         self.assertNotIn("2,150", page.locator(card).text_content())
         self.assert_healthy_cards(page)
         shot(page, "fault-missing-status")
+
+    def test_database_never_reached_shows_four_unavailable_cards_and_the_never_banner(self):
+        """D-10, UI-14, UI-15: with no successful read on record, all four cards say Data
+        unavailable and the one banner says no ratings have been received yet.
+
+        Already proven for one card by ``dlrcore/tests/test_live_browser.py``
+        ``DatabaseBannerTests.test_never_had_data_shows_the_never_banner_and_unavailable_cards``.
+        This adds the four-card overview frame and the screenshot.
+        """
+        cache.clear()
+        self.stub_fetch(error=UpstreamError("connection"))
+        page = self.load_overview(width=1366, height=768)
+        expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+            "Data unavailable"
+        )
+        for key in CITY_KEYS:
+            with self.subTest(city=key):
+                self.assertEqual(self.card_text(page, key, "label"), "Data unavailable")
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "never")
+        self.assertEqual(self.banner_text(page), NEVER_BANNER)
+        shot(page, "fault-database-never")
+
+    def test_database_lost_after_success_keeps_the_cards_and_shows_the_database_banner(self):
+        """D-10, UI-14: after a good read the database goes away. The one banner is the database
+        banner with the last successful read time, and every card keeps its label and headline.
+
+        Already proven for one card by ``dlrcore/tests/test_live_browser.py``
+        ``DatabaseBannerTests.test_database_down_shows_the_database_banner``. This adds the
+        four-card overview frame and the screenshot.
+        """
+        page = self.open([row(key) for key in CITY_KEYS], width=1366, height=768)
+        expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+            "Weather-based rating"
+        )
+        last_success = self.api_json()["database"]["last_success_display"]
+        before = {
+            key: (
+                self.card_text(page, key, "label"),
+                self.card_text(page, key, "headline-figure"),
+            )
+            for key in CITY_KEYS
+        }
+        self.ttl_zero()
+        self.fetch.side_effect = UpstreamError("connection")
+        self.poll(page)
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
+        self.assertEqual(self.banner_text(page), DATABASE_BANNER.format(time=last_success))
+        for key in CITY_KEYS:
+            with self.subTest(city=key):
+                self.assertEqual(
+                    (
+                        self.card_text(page, key, "label"),
+                        self.card_text(page, key, "headline-figure"),
+                    ),
+                    before[key],
+                )
+        shot(page, "fault-database-after-success")
