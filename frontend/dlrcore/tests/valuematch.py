@@ -579,13 +579,19 @@ class ExpectedForecast:
     loaded: object  # "Outlook loaded at ..." sentence or INDETERMINATE
 
 
-def expected_forecast(key, name, rows, bracket, loaded_window_utc):
+def expected_forecast(key, name, rows, bracket, loaded_window_utc, *, never_had_data=False):
     """The Forecast table for one city (DATA-04, UI-SPEC E6), restated from the requirement text.
 
     The city's rows sorted by valid time; a row's lead time is its ``lead_minutes`` less the
     seconds the server held the answer; a row with no lead time or none left is dropped; the
-    first four remain; "Time from now" is the lead time rounded UP to whole minutes.
+    first four remain; "Time from now" is the lead time rounded UP to whole minutes. A database
+    that never answered gives the "can't load" sentence instead of a table.
     """
+    if never_had_data:
+        return ExpectedForecast(
+            name, f"Can't load the day-ahead outlook for {name} right now.", [],
+            _caption(name), None,
+        )
     mine = [r for r in rows or () if isinstance(r, dict) and r.get("city") == key]
     far = datetime.max.replace(tzinfo=timezone.utc)
     mine.sort(key=lambda r: parse_iso(r.get("valid_time")) or far)
@@ -967,12 +973,19 @@ def check_panel_page(page, key, name, latest_rows, bracket, *, never_had_data=Fa
     return results
 
 
-def check_forecast_page(page, key, name, day_ahead_rows, bracket, loaded_window_utc):
-    """Compare a Forecast page with the oracle: table, notes and the banner slot (none expected)."""
-    expected = expected_forecast(key, name, day_ahead_rows, bracket, loaded_window_utc)
+def check_forecast_page(
+    page, key, name, day_ahead_rows, bracket, loaded_window_utc, *, never_had_data=False
+):
+    """Compare a Forecast page with the oracle: table or empty sentence, notes and the banner."""
+    expected = expected_forecast(
+        key, name, day_ahead_rows, bracket, loaded_window_utc, never_had_data=never_had_data
+    )
     page_name = f"forecast ({name})"
     results = match_forecast(page_name, key, collect_forecast(page), expected)
-    results.extend(match_page_slots(page_name, collect_page_slots(page), expected_page(None, None)))
+    banner = expected_banner("never") if never_had_data else expected_banner(None)
+    results.extend(match_page_slots(
+        page_name, collect_page_slots(page), expected_page(None, banner)
+    ))
     return results
 
 
@@ -983,8 +996,9 @@ def run_value_match(
     """Render the overview, then History and Forecast for each city, and compare every value.
 
     ``latest_rows`` and ``day_ahead_rows`` are the raw rows the server reads (the caller makes
-    the server answer with exactly these). ``latest_rows`` None means the database was never
+    the server answer with exactly these). ``latest_rows`` None means that table was never
     reachable: every card is expected as Data unavailable under the "never" banner.
+    ``day_ahead_rows`` None means the same for the Forecast pages (the "can't load" sentence).
 
     ``read_window`` and ``day_ahead_read_window`` are ``(low, high)`` in ``time.monotonic()``
     seconds: the window in which the server read each table. None means "the server reads it on
@@ -996,6 +1010,7 @@ def run_value_match(
     script's own ticker cannot rewrite what the server rendered. Returns a list of Result.
     """
     never = latest_rows is None
+    day_never = day_ahead_rows is None
     wall = _WallClock()
     context = browser.new_context(
         service_workers="block", viewport={"width": viewport[0], "height": viewport[1]}
@@ -1030,7 +1045,7 @@ def run_value_match(
             day_window = day_window or (before, after)
             results.extend(check_forecast_page(
                 page, key, name, day_ahead_rows, _bracket_for(day_window, before, after),
-                wall.window(day_window),
+                wall.window(day_window), never_had_data=day_never,
             ))
         if time.monotonic() - min(window[0], day_window[0]) >= CACHE_GUARD_S:
             raise RuntimeError(
