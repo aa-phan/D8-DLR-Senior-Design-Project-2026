@@ -22,6 +22,7 @@ from dlrcore.tests.fixtures import (
     CITY_KEYS,
     ROW_FALLBACK_G4,
     ROW_LATE_91,
+    day_ahead_row,
     row,
     rows_all_states,
 )
@@ -30,6 +31,7 @@ from homepage.test_overview_browser import (
     CAUTION_EDGE,
     INFO_EDGE,
     NEUTRAL_EDGE,
+    WHITE,
     OverviewLiveTestCase,
     shot,
     worst_case_rows,
@@ -327,3 +329,205 @@ class HistoryShellTests(LiveTestCase):
         self.poll(page)
         expect(self.banners(page)).to_have_count(1)
         self.scan(page, "History with the database banner")
+
+
+WRAP = ".table-wrap"
+WRAP_STYLE = """el => { const s = getComputedStyle(el);
+                       return {width: el.getBoundingClientRect().width, radius: s.borderTopLeftRadius,
+                               overflow: s.overflowX, scroll: el.scrollWidth, client: el.clientWidth,
+                               tableRight: el.querySelector('table').getBoundingClientRect().right,
+                               wrapRight: el.getBoundingClientRect().right}; }"""
+EMPTY_STYLE = """el => { const s = getComputedStyle(el);
+                        return [s.borderTopWidth, s.borderTopLeftRadius, s.paddingTop, s.backgroundColor]; }"""
+CONTROL_STYLE = """el => { const s = getComputedStyle(el);
+                         return {background: s.backgroundColor, colour: s.color, height: s.height,
+                                 width: el.getBoundingClientRect().width, radius: s.borderTopLeftRadius}; }"""
+PAGE_SCROLL = "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+WIDTHS = (768, 1024, 1280, 1366, 1920)
+
+
+def forecast_rows():
+    """The four rows the Forecast page shows, as the day-ahead read returns them."""
+    return [
+        day_ahead_row("AUSTIN", f"2026-11-27T2{h}:00:00+00:00", lead_minutes=60 * (h + 1))
+        for h in range(4)
+    ]
+
+
+class ForecastPageMixin:
+    """Open the Forecast page for a city, or with no city, in a fresh browser context."""
+
+    def forecast(self, rows, city="Austin", width=1366, height=768):
+        cache.clear()
+        self.stub_fetch(rows)
+        page = self.new_page(width=width, height=height)
+        suffix = f"?category={city}" if city else ""
+        page.goto(f"{self.live_server_url}/forecast/{suffix}")
+        return page
+
+    def database_banner_on_reload(self, page):
+        """Reload with the database failing: the cached rows stay under the database banner."""
+        self.ttl_zero()
+        self.fetch.side_effect = UpstreamError("connection")
+        page.goto(page.url)
+        expect(self.banners(page)).to_have_count(1)
+        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
+
+
+@tag("browser")
+class ForecastShellTests(ForecastPageMixin, LiveTestCase):
+    """UI-06, UI-07, UI-08, UI-14, UI-15, E15: the Forecast table in its rounded container, and the
+    boxed empty states, at both desk sizes."""
+
+    def test_the_table_sits_in_a_rounded_container_at_most_960px_wide(self):
+        for width, height in SIZES:
+            with self.subTest(size=f"{width}x{height}"):
+                page = self.forecast(forecast_rows(), width=width, height=height)
+                expect(page.locator(".data-table tbody tr")).to_have_count(4)
+                style = page.locator(WRAP).evaluate(WRAP_STYLE)
+                LOG.info("%sx%s: container %.1f px wide", width, height, style["width"])
+                self.assertLessEqual(style["width"], 960)
+                self.assertEqual(style["radius"], "12px")
+                self.assertEqual(style["overflow"], "hidden")
+                self.assertLessEqual(style["scroll"], style["client"])
+                shot(page, f"forecast-{width}x{height}")
+
+    def test_the_empty_states_are_white_boxes_with_12px_corners_and_24px_padding(self):
+        for width, height in SIZES:
+            with self.subTest(size=f"{width}x{height}"):
+                page = self.forecast([], city="", width=width, height=height)
+                box = page.locator("section.empty-state")
+                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "12px", "24px", WHITE])
+                self.assertEqual(box.locator("h2").text_content(), "Choose a city")
+                shot(page, f"forecast-empty-{width}x{height}")
+                page = self.load(city="Austin", width=width, height=height)
+                page.goto(f"{self.live_server_url}/history/")
+                box = page.locator("section.empty-state")
+                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "12px", "24px", WHITE])
+                shot(page, f"history-empty-{width}x{height}")
+
+    def test_the_no_outlook_state_is_the_same_box(self):
+        page = self.forecast([])
+        box = page.locator("section.empty-state")
+        self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "12px", "24px", WHITE])
+        self.assertEqual(
+            box.text_content().strip(), "No day-ahead outlook is available for Austin right now."
+        )
+
+    def test_the_database_banner_keeps_the_four_rows_under_it(self):
+        for width, height in SIZES:
+            with self.subTest(size=f"{width}x{height}"):
+                page = self.forecast(forecast_rows(), width=width, height=height)
+                expect(page.locator(".data-table tbody tr")).to_have_count(4)
+                self.database_banner_on_reload(page)
+                expect(page.locator(".data-table tbody tr")).to_have_count(4)
+                banner = self.banners(page).first.bounding_box()
+                table = page.locator(WRAP).bounding_box()
+                self.assertLessEqual(banner["y"] + banner["height"], table["y"])
+                shot(page, f"forecast-banner-{width}x{height}")
+
+
+@tag("browser")
+class ForecastNoClipTests(ForecastPageMixin, LiveTestCase):
+    """UI-08, T-04-05: with the widest content the formatter can produce, no Forecast cell is
+    clipped at any viewport width from 768 to 1920."""
+
+    def widest_rows(self):
+        rows = forecast_rows()
+        rows[1] = day_ahead_row(
+            "AUSTIN",
+            "2026-11-27T18:00:00+00:00",
+            forecast_amps=999_999_999,
+            low=999_999_999,
+            high=999_999_999,
+            lead_minutes=1439,
+        )
+        return rows
+
+    def test_nothing_is_clipped_from_768_to_1920(self):
+        page = self.forecast(self.widest_rows(), width=768)
+        expect(page.locator(".data-table tbody tr")).to_have_count(4)
+        # The page lists rows by time, so the 12:00 PM row comes first; find it by its label.
+        widest = page.locator(".data-table tbody tr", has_text="12:00 PM CST").locator("td")
+        self.assertEqual(widest.nth(0).text_content().strip(), "Nov 27, 12:00 PM CST")
+        for index in (1, 2, 3):
+            self.assertEqual(widest.nth(index).text_content().strip(), "999,999,999 A")
+        for width in WIDTHS:
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": 768})
+                page.wait_for_timeout(100)
+                style = page.locator(WRAP).evaluate(WRAP_STYLE)
+                LOG.info(
+                    "%s px wide: container scrollWidth %s, clientWidth %s",
+                    width,
+                    style["scroll"],
+                    style["client"],
+                )
+                self.assertLessEqual(style["scroll"], style["client"])
+                self.assertLessEqual(style["tableRight"], style["wrapRight"] + 0.5)
+                scroll, client = page.evaluate(PAGE_SCROLL)
+                self.assertLessEqual(scroll, client)
+                self.assertEqual(style["overflow"], "hidden")
+
+
+@tag("browser")
+class ShellControlTests(ForecastPageMixin, LiveTestCase):
+    """UI-05, UI-16, E16: the 40 px select and the system-blue button with the blue focus ring,
+    and axe on the Forecast and empty History variants."""
+
+    def pages(self):
+        yield "/history/", self.load(city="Austin")
+        yield "/forecast/", self.forecast(forecast_rows())
+
+    def test_the_button_is_system_blue_and_the_select_is_192px_wide(self):
+        self.stub_fetch([row()])
+        for path, page in self.pages():
+            with self.subTest(path=path):
+                button = page.locator("button.button-primary")
+                style = button.evaluate(CONTROL_STYLE)
+                self.assertEqual(style["background"], "rgb(0, 102, 204)")
+                self.assertEqual(style["colour"], WHITE)
+                self.assertEqual((style["height"], style["radius"]), ("40px", "8px"))
+                button.hover()
+                self.assertEqual(button.evaluate(CONTROL_STYLE)["background"], "rgb(0, 88, 176)")
+                select = page.locator("select#city-select").evaluate(CONTROL_STYLE)
+                self.assertEqual((select["height"], select["radius"]), ("40px", "8px"))
+                self.assertGreaterEqual(select["width"], 192)
+
+    def test_tab_reaches_the_select_then_the_button_with_the_blue_ring(self):
+        self.stub_fetch([row()])
+        for path, page in self.pages():
+            with self.subTest(path=path):
+                reached = []
+                for press in range(1, 6):
+                    page.keyboard.press("Tab")
+                    reached.append(page.evaluate("document.activeElement.tagName"))
+                    if press > 3:
+                        self.assertEqual(page.evaluate(OUTLINE), RING, f"press {press}")
+                        if path == "/history/":
+                            name = "select" if press == 4 else "button"
+                            shot(page, f"focus-{name}-1366x768")
+                self.assertEqual(reached, ["A", "A", "A", "SELECT", "BUTTON"])
+
+    def scan(self, page, name):
+        findings = axe_findings(page)
+        self.assertGreater(findings["passes"], 0, "axe did not run")
+        self.assertEqual(
+            findings["violations"],
+            [],
+            f"axe violations in {name}: "
+            + "; ".join(
+                f"{v['id']} ({v['impact']}) {v['targets']}" for v in findings["violations"]
+            ),
+        )
+
+    def test_axe_finds_nothing_on_forecast_or_the_empty_history(self):
+        page = self.forecast(forecast_rows())
+        self.scan(page, "Forecast with rows")
+        self.database_banner_on_reload(page)
+        self.scan(page, "Forecast with the database banner")
+        page = self.forecast([], city="")
+        self.scan(page, "Forecast empty")
+        page = self.load(city="Austin")
+        page.goto(f"{self.live_server_url}/history/")
+        self.scan(page, "History empty")

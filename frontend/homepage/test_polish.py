@@ -369,3 +369,78 @@ class PanelRuleTests(StylesheetTestCase):
                 with self.subTest(selector=text):
                     self.assertNotIn("--error-", body)
                     self.assertNotIn("-bg", body)
+
+
+class FormTableRuleTests(StylesheetTestCase):
+    """UI-05 to UI-08, UI-15: the select and primary button, the boxed empty state and the
+    rounded Forecast table container, from the UI-SPEC Form, Empty state and Forecast table rows."""
+
+    def assert_declares(self, selector, expected):
+        rule = self.rule_for(selector)
+        for name, value in expected.items():
+            with self.subTest(selector=selector, declaration=name):
+                self.assertEqual(rule.get(name), value)
+
+    def test_the_select_is_192px_wide_with_8px_corners(self):
+        self.assert_declares(
+            ".city-form select",
+            {
+                "min-width": "192px",
+                "border-radius": "var(--radius-control)",
+                "height": "40px",
+            },
+        )
+
+    def test_the_primary_button_is_system_blue_with_white_text(self):
+        self.assert_declares(
+            ".button-primary",
+            {
+                "background": "var(--color-system-blue)",
+                "color": "var(--color-surface)",
+                "border-radius": "var(--radius-control)",
+                "height": "40px",
+            },
+        )
+
+    def test_the_primary_button_turns_strong_blue_on_hover_and_press(self):
+        for selector in (".button-primary:hover", ".button-primary:active"):
+            self.assert_declares(selector, {"background": "var(--color-system-blue-strong)"})
+
+    def test_the_empty_state_is_a_bordered_white_box(self):
+        self.assert_declares(
+            ".empty-state",
+            {
+                "max-width": "640px",
+                "box-sizing": "border-box",
+                "padding": "var(--space-lg)",
+                "border": "1px solid var(--color-border)",
+                "border-radius": "var(--radius-card)",
+                "background": "var(--color-surface)",
+            },
+        )
+
+    def test_the_table_container_is_a_rounded_white_box_up_to_960px(self):
+        self.assert_declares(
+            ".table-wrap",
+            {
+                "max-width": "960px",
+                "box-sizing": "border-box",
+                "border": "1px solid var(--color-border)",
+                "border-radius": "var(--radius-card)",
+                "background": "var(--color-surface)",
+            },
+        )
+
+    def test_the_container_clips_from_768px_and_still_scrolls_below_it(self):
+        wide = self.media_rule_for("min-width: 768px", ".table-wrap")
+        self.assertEqual(wide, {"overflow": "hidden"})
+        narrow = self.media_rule_for("max-width: 767px", ".table-wrap")
+        self.assertEqual(narrow, {"overflow-x": "auto"})
+
+    def test_the_caption_header_and_last_row_lines(self):
+        self.assert_declares(
+            ".data-table caption", {"padding": "var(--space-sm) var(--space-md)"}
+        )
+        self.assert_declares(".data-table th", {"border-bottom": "1px solid var(--color-hairline)"})
+        self.assert_declares(".data-table td", {"border-bottom": "1px solid var(--color-hairline)"})
+        self.assert_declares(".data-table tbody tr:last-child td", {"border-bottom": "0"})
