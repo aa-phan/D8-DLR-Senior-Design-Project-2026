@@ -9,7 +9,8 @@ database; the offline prefix above only lets the settings start without the real
 
 Exit status: 0 nothing is open and every bar is met, 1 anything is open or invalid, 3 everything is
 recorded but a bar is missed (a recorded failure is never reported as a pass), 4 everything is
-recorded but the owner waived a human check (complete with waivers: waived is not met, so never 0).
+recorded but the owner waived a human check or recorded that the T&E skeleton is not coming
+(complete with waivers: waived is not met, so never 0).
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -18,6 +19,7 @@ from dlrcore.tests.usability_results import (
     EXIT_MISSED,
     EXIT_OPEN,
     EXIT_WAIVED,
+    SKELETON_LABEL,
     default_paths,
     evaluate,
     report_markdown,
@@ -72,7 +74,7 @@ class Command(BaseCommand):
                 f"everything is recorded but a bar is missed: {', '.join(missed)}", returncode=MISSED
             )
         if code == WAIVED:
-            waived = ", ".join(sorted(evaluation.waivers))
+            names = [*sorted(evaluation.waivers), *([SKELETON_LABEL] if evaluation.no_skeleton else [])]
             raise CommandError(
-                f"complete with waivers, not met: {waived} waived by the owner", returncode=WAIVED
+                f"complete with waivers, not met: {', '.join(names)} waived by the owner", returncode=WAIVED
             )

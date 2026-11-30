@@ -8,7 +8,9 @@ here, so the command stays thin and every rule can be tested without a browser o
 An owner waiver (D-13) is a distinct disposition: the owner decided not to run a human check. It is
 recognised only when the owner's record in TEST-RESULTS.md ("Known limits and waivers") and the
 marker in the evidence file both say so, never from a missing or blank file. A waived check reads
-"waived", never "pass" or "met", and the gate then exits 4 and never 0.
+"waived", never "pass" or "met", and the gate then exits 4 and never 0. The owner's decision to go
+without the T&E skeleton works the same way: only a dated ``OWNER-NO-SKELETON`` line in the same
+section counts, a missing or blank skeleton file alone stays open, and the gate then exits 4 at best.
 
 The pre-registered bars are the lines starting ``- BAR-`` inside the "Pre-registered bars" section
 of TEST-RESULTS.md. The literal prefix appears nowhere else in that document, so the time of the
@@ -74,6 +76,11 @@ SESSION_WAIVERS = ("UI-03", "UI-17")  # the recording sheet's sessions decide bo
 REVIEW_WAIVER = "UI-19"
 EXIT_OPEN, EXIT_MISSED, EXIT_WAIVED = 1, 3, 4
 _WAIVER_LINE = re.compile(rf"^- {WAIVER_RECORD}: (\d{{4}}-\d{{2}}-\d{{2}}) \| ([A-Z0-9, -]+) \| (.+)$")
+# The owner may go without the T&E Software-section skeleton (D-11). Like a waiver, it is recognised only
+# from this explicit dated line in the waivers section, never from a missing or blank file.
+NO_SKELETON_RECORD = "OWNER-NO-SKELETON"  # '- OWNER-NO-SKELETON: YYYY-MM-DD | words'
+_NO_SKELETON_LINE = re.compile(rf"^- {NO_SKELETON_RECORD}: (\d{{4}}-\d{{2}}-\d{{2}}) \| (.+)$")
+SKELETON_LABEL = "T&E skeleton (D-11)"
 
 # The checks whose verdict decides success criterion 3, in the order the report shows them.
 V_UI03 = "UI-03"
@@ -129,6 +136,7 @@ class Evaluation:
     scores: dict = field(default_factory=dict)
     verdicts: dict = field(default_factory=dict)
     waivers: dict = field(default_factory=dict)  # {requirement ID: date}, the recognised waivers only
+    no_skeleton: str | None = None  # the date of the owner's OWNER-NO-SKELETON record, once it is recognised
 
     @property
     def open_items(self):
@@ -141,7 +149,8 @@ class Evaluation:
 
         A verdict that is not a pass or a fail ("not run", "invalid") is never a pass: it reads as
         open, so a check nobody ran cannot close the gate. A recorded failure outranks a waiver, and
-        a waiver (a recognised one, or a "waived" verdict) can never produce 0.
+        a waiver (a recognised one, or a "waived" verdict) can never produce 0. The owner's record
+        that the T&E skeleton is not coming counts the same way: it is exit 4 at best, never 0.
         """
         if self.open_items or not self.verdicts:
             return EXIT_OPEN
@@ -150,7 +159,7 @@ class Evaluation:
             return EXIT_OPEN
         if FAIL in values:
             return EXIT_MISSED
-        return EXIT_WAIVED if self.waivers or WAIVED in values else 0
+        return EXIT_WAIVED if self.waivers or self.no_skeleton or WAIVED in values else 0
 
     @property
     def complete(self):
@@ -278,6 +287,35 @@ def parse_waivers(text):
             else:
                 waivers[identifier] = when
     return waivers, problems
+
+
+def parse_no_skeleton(text):
+    """``(date or None, problems)`` from the owner's OWNER-NO-SKELETON record in TEST-RESULTS.md.
+
+    A record is a line ``- OWNER-NO-SKELETON: YYYY-MM-DD | words`` inside the "Known limits and
+    waivers" section; the same line elsewhere is not a record. A malformed line, a date that is not a
+    date or a second record is [invalid] and nothing is recognised.
+    """
+    found, problems = [], []
+    for line in _sections(text).get(WAIVERS_HEADING, "").splitlines():
+        if not line.startswith(f"- {NO_SKELETON_RECORD}"):
+            continue
+        matched = _NO_SKELETON_LINE.match(line)
+        if matched is None:
+            problems.append(
+                ("invalid", f"TEST-RESULTS.md: a skeleton record is '- {NO_SKELETON_RECORD}: YYYY-MM-DD | words'")
+            )
+            continue
+        try:
+            date.fromisoformat(matched.group(1))
+        except ValueError:
+            problems.append(("invalid", f"TEST-RESULTS.md: the skeleton record date '{matched.group(1)}' is not a date"))
+            continue
+        found.append(matched.group(1))
+    if len(found) > 1:
+        problems.append(("invalid", f"TEST-RESULTS.md: {NO_SKELETON_RECORD} is recorded twice"))
+        found = []
+    return (found[0] if found else None), problems
 
 
 def _settle_waiver(result, declared, identifiers, marked, where):
@@ -609,6 +647,8 @@ def evaluate(paths, *, bars_committed_at=None):
         result.items.append(("human", f"bars not confirmed by the owner (BAR-STATUS is {shown})"))
     declared, problems = parse_waivers(text)
     result.items.extend(problems)
+    no_skeleton, skeleton_problems = parse_no_skeleton(text)
+    result.items.extend(skeleton_problems)
     _evaluate_sheet(paths, result, declared)
     requirements = _read(paths.requirements)
     known = known_requirement_ids(requirements) if requirements is not None else None
@@ -617,7 +657,7 @@ def evaluate(paths, *, bars_committed_at=None):
     review = _evaluate_review(paths, result, known, declared)
     _evaluate_findings(text, result, known, declared)
     dates_ok = _check_dates(result, review)
-    _evaluate_phase_files(paths, result)
+    _evaluate_phase_files(paths, result, no_skeleton)
     _set_verdicts(result, bars_confirmed=bars_confirmed, dates_ok=dates_ok)
     return result
 
@@ -973,14 +1013,29 @@ def _line_count(text, label):
     return int(value) if value is not None and value.isdigit() else None
 
 
-def _evaluate_phase_files(paths, result):
+def _evaluate_phase_files(paths, result, no_skeleton=None):
     phase = Path(paths.phase_dir)
     result.scores["live"] = _read_live(_read(phase / LIVE_FILE), result.items)
     result.scores["observation"] = _read_observation(
         _read(phase / OBSERVATION_FILE), result.bars, result.items
     )
     skeleton = _read(phase / SKELETON_FILE)
-    if skeleton is None or not skeleton.strip():
+    provided = skeleton is not None and bool(skeleton.strip())
+    if provided:
+        if no_skeleton:
+            result.items.append(
+                ("invalid", f"TEST-RESULTS.md records {NO_SKELETON_RECORD} but {SKELETON_FILE} exists")
+            )
+    elif no_skeleton:
+        result.no_skeleton = no_skeleton
+        result.items.append(
+            (
+                "waived",
+                f"{SKELETON_FILE} not provided; owner record {NO_SKELETON_RECORD} ({no_skeleton}), "
+                "generic tables in TEST-RESULTS.md",
+            )
+        )
+    else:
         result.items.append(("human", f"{SKELETON_FILE} not provided by the owner (plan 03-07)"))
 
 
@@ -1131,6 +1186,8 @@ def summary_lines(evaluation):
     if evaluation.waivers:
         shown = "; ".join(f"{name} ({when})" for name, when in sorted(evaluation.waivers.items()))
         lines.append(f"Waived by the owner, not met: {shown}")
+    if evaluation.no_skeleton:
+        lines.append(f"{SKELETON_LABEL}: not provided, owner record {evaluation.no_skeleton}, not met")
     lines.append(f"Pending detail-view checks: {scores.get('pending_detail', 0)} (reported, never blocking)")
     return lines
 
@@ -1163,6 +1220,8 @@ def report_markdown(evaluation):
     ] or [["All checks", NOT_RUN]]
     if REVIEW_WAIVER in evaluation.waivers:
         verdict_rows.append(["Domain review (UI-19)", waived_words(evaluation, REVIEW_WAIVER)])
+    if evaluation.no_skeleton:
+        verdict_rows.append([SKELETON_LABEL, f"not provided, owner record ({evaluation.no_skeleton})"])
     out += _table_lines(["Check", "Verdict"], verdict_rows)
     if not scores:
         return "\n".join(out)

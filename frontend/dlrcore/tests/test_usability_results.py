@@ -1156,6 +1156,119 @@ class WaiverTests(GateCase):
         self.assertNotIn("UI-03: pass", shown)
 
 
+# ---------------------------------------------------------------------------------------------
+# The owner's "go without" the T&E skeleton (D-11): an explicit dated record, never inferred
+# ---------------------------------------------------------------------------------------------
+
+NO_SKELETON = "- OWNER-NO-SKELETON: 2026-11-30 | The owner chose to go without the skeleton.\n"
+
+
+class NoSkeletonTests(GateCase):
+    """A missing skeleton closes only through the owner's dated record, and never to exit 0."""
+
+    def run_without(self, record=NO_SKELETON, **overrides):
+        parts = {"results": complete_results(waivers=record), "skeleton": None}
+        parts.update(overrides)
+        return self.run_gate(**parts)
+
+    def invalid_texts(self, evaluation):
+        return [t for t in texts(evaluation.items) if t.startswith("[invalid]")]
+
+    def test_a_record_with_no_skeleton_file_is_waived_and_exits_four_never_zero(self):
+        evaluation = self.run_without()
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.no_skeleton, "2026-11-30")
+        self.assertEqual(evaluation.exit_code, ur.EXIT_WAIVED)
+        self.assertFalse(evaluation.complete)
+        self.assertTrue(evaluation.complete_with_waivers)
+        self.assertTrue(any(t.startswith("[waived]") and "03-TE-SKELETON.md" in t for t in texts(evaluation.items)))
+
+    def test_a_blank_skeleton_file_with_the_record_is_waived_too(self):
+        evaluation = self.run_without(skeleton="  \n")
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.exit_code, 4)
+
+    def test_a_missing_skeleton_without_the_record_is_never_inferred_and_stays_open(self):
+        for skeleton in (None, "  \n"):
+            evaluation = self.run_gate(skeleton=skeleton)
+            self.assertEqual(evaluation.exit_code, 1, skeleton)
+            self.assertIsNone(evaluation.no_skeleton)
+            self.assertTrue(any("03-TE-SKELETON.md" in t for t in self.open_texts(evaluation)), skeleton)
+
+    def test_the_record_over_a_real_skeleton_is_a_contradiction_not_a_waiver(self):
+        evaluation = self.run_without(skeleton="# T&E skeleton\n")
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertIsNone(evaluation.no_skeleton)
+        self.assertTrue(any("exists" in t for t in self.invalid_texts(evaluation)))
+
+    def test_a_real_skeleton_without_the_record_changes_nothing(self):
+        evaluation = self.run_gate()
+        self.assertEqual(evaluation.exit_code, 0)
+        self.assertIsNone(evaluation.no_skeleton)
+
+    def test_the_record_never_yields_exit_zero_even_with_every_check_met(self):
+        sheet = sheet_text(*five_testers(), make_row("R1", viewport="1366x768"))
+        evaluation = self.run_without(sheet=sheet)
+        self.assertEqual(set(evaluation.verdicts.values()), {ur.PASS})
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.exit_code, 4)
+        self.assertEqual(ur.Evaluation(verdicts={"Live value match": ur.PASS}, no_skeleton="2026-11-30").exit_code, 4)
+
+    def test_an_open_item_or_a_recorded_failure_outranks_the_record(self):
+        self.assertEqual(self.run_without(observation=None).exit_code, 1)
+        self.assertEqual(self.run_without(live="Source: live\nMismatches: 2\nUnclaimed: 0\nIndeterminate: 0\n").exit_code, 3)
+
+    def test_the_record_and_the_usability_waivers_stand_together(self):
+        parts = {
+            "results": waived_results(WAIVE_ALL + NO_SKELETON),
+            "sheet": waived_sheet(),
+            "review": waived_review(),
+            "skeleton": None,
+        }
+        evaluation = self.run_gate(**parts)
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.exit_code, 4)
+        self.assertEqual(evaluation.no_skeleton, "2026-11-30")
+        self.assertEqual(set(evaluation.waivers), {"UI-03", "UI-17", "UI-19"})
+
+    def test_the_record_does_not_waive_a_usability_check(self):
+        evaluation = self.run_without(sheet=blank_sheet())
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertEqual(evaluation.waivers, {})
+
+    def test_the_record_parses_the_date_and_ignores_other_sections(self):
+        self.assertEqual(ur.parse_no_skeleton(complete_results(waivers=NO_SKELETON)), ("2026-11-30", []))
+        outside = complete_results(extra="\n" + NO_SKELETON)
+        self.assertEqual(ur.parse_no_skeleton(outside), (None, []))
+
+    def test_bad_records_are_invalid_and_waive_nothing(self):
+        cases = {
+            "bad date": "- OWNER-NO-SKELETON: 2026-13-40 | words\n",
+            "no date": "- OWNER-NO-SKELETON: words only\n",
+            "no words": "- OWNER-NO-SKELETON: 2026-11-30\n",
+            "twice": NO_SKELETON + NO_SKELETON,
+        }
+        for label, record in cases.items():
+            found, problems = ur.parse_no_skeleton(complete_results(waivers=record))
+            self.assertIsNone(found, label)
+            self.assertEqual({tag for tag, _ in problems}, {"invalid"}, label)
+            evaluation = self.run_without(record=record)
+            self.assertEqual(evaluation.exit_code, 1, label)
+            self.assertIsNone(evaluation.no_skeleton, label)
+
+    def test_the_record_is_not_an_owner_waiver_of_a_usability_check(self):
+        waivers, problems = ur.parse_waivers(complete_results(waivers=NO_SKELETON))
+        self.assertEqual((waivers, problems), ({}, []))
+
+    def test_the_output_names_the_record_and_the_report_never_calls_it_met(self):
+        shown = "\n".join(ur.summary_lines(self.run_without()))
+        self.assertIn("T&E skeleton (D-11): not provided, owner record 2026-11-30, not met", shown)
+        report = ur.report_markdown(self.run_without())
+        self.assertIn("| T&E skeleton (D-11) | not provided, owner record (2026-11-30) |", report)
+        for forbidden in ("BAR-", "PENDING-", "—", "–"):
+            self.assertNotIn(forbidden, report)
+
+
 class CommandTests(GateCase):
     def call(self, *args, **overrides):
         out = StringIO()
@@ -1202,6 +1315,18 @@ class CommandTests(GateCase):
             call_command("check_results", stdout=StringIO())
         self.assertEqual(caught.exception.returncode, 4)
         self.assertIn("complete with waivers", str(caught.exception))
+        self.assertIn("not met", str(caught.exception))
+
+    def test_exit_four_for_the_skeleton_record_alone_names_it(self):
+        paths = self.build(results=complete_results(waivers=NO_SKELETON), skeleton=None)
+        with (
+            mock.patch("dlrcore.management.commands.check_results.default_paths", return_value=paths),
+            mock.patch.object(ur, "bars_commit_time", return_value=BARS_AT),
+            self.assertRaises(CommandError) as caught,
+        ):
+            call_command("check_results", stdout=StringIO())
+        self.assertEqual(caught.exception.returncode, 4)
+        self.assertIn("T&E skeleton (D-11)", str(caught.exception))
         self.assertIn("not met", str(caught.exception))
 
     def test_the_output_lists_the_bars_the_scores_and_the_detail_count(self):
