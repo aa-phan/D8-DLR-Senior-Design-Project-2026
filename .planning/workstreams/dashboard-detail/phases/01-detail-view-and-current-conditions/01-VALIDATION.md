@@ -40,9 +40,17 @@ Filled in by the planner from the plans' `<automated>` commands.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 01-01-01 | 01 | 1 | DET-01 | — | °F/mph/W/m² vectors, round half up | unit | `python manage.py test citydetail.tests.test_formatting` | ❌ W0 | ⬜ pending |
-| 01-01-02 | 01 | 1 | DET-01, DET-02, DET-05, DET-06 | T-01 / — | rating_basis and alerts HTML-escaped | unit | `python manage.py test citydetail.tests.test_view` | ❌ W0 | ⬜ pending |
-| 01-02-01 | 02 | 2 | DATA-03 | — | finished strings, opaque `valid_time`, poll stops when hidden | integration + browser | `python manage.py test citydetail.tests.test_endpoint` | ❌ W0 | ⬜ pending |
+| 01-01-01 | 01 | 1 | (routing) | T-01-02 | slug maps via fixed key_for_slug; unknown slug -> 200 no card; no input reaches a DB key | unit | `python manage.py test citydetail.tests.test_view --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-01-02 | 01 | 1 | DET-01 | — | °F/mph/W/m² vectors, round half up; None -> dash never 0; no strftime | unit | `python manage.py test citydetail.tests.test_formatting --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-01-03 | 01 | 1 | DET-01, DET-02, DET-05, DET-06 | T-01-01 / T-01-05 | rating_basis/alerts HTML-escaped; no number for cold_start/failed/NULL; one [data-city] only | unit | `python manage.py test citydetail.tests.test_view --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-01-04 | 01 | 1 | (cross-cut) | T-01-03 / T-01-04 | wording guard scoped by selector; cross-city scan; key/host leak | unit | `python manage.py test citydetail.tests.test_wording citydetail.tests.test_no_cross_city citydetail.tests.test_no_secret_in_output --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-02-01 | 02 | 2 | DATA-03 | T-01-07 | finished strings + whole seconds + opaque `valid_time`; GET-only; no secret leak | integration | `python manage.py test citydetail.tests.test_endpoint --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-02-02 | 02 | 2 | DATA-03 | T-01-06 | detail.js textContent-only; no innerHTML/Date/setInterval; no pop-up/sound | unit (static) | `python manage.py test citydetail.tests.test_script_static --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-02-03 | 02 | 2 | DATA-03 | — | poll rewrites in place on valid_time change; collapse survives; stop-when-hidden | browser | `python manage.py test citydetail.tests.test_detail_browser` | ❌ W0 | ⬜ pending |
+| 01-03-02 | 03 | 3 | DATA-03 | T-01-10 | citydetail installed; app tests resolve through project URLconf | integration | `python manage.py test citydetail --exclude-tag browser` | ❌ W0 | ⬜ pending |
+| 01-03-03 | 03 | 3 | DATA-03 | T-01-10 | route swap: name 'city' -> detail page (200, not 302); reverse('city') resolves | integration | `python manage.py test citydetail --exclude-tag browser` | ❌ W0 | ⬜ pending |
+
+> Checkpoint tasks (01-03-01 human-verify get_city_newest shape; 01-03-04 human-action Aaron hand-off) are human-gated and carry no `<automated>` command.
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
