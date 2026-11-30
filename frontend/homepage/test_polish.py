@@ -248,3 +248,16 @@ class ToolbarRuleTests(StylesheetTestCase):
     def test_no_grid_rule_is_added_for_the_toolbar(self):
         grids = [text for text, _ in self.all_rules if ".city-grid" in text]
         self.assertEqual(len(grids), 3)
+
+
+class CardRuleTests(StylesheetTestCase):
+    """UI-SPEC "City card" row and the "Spacing" height budget: the rounded, roomier card."""
+
+    def test_the_card_has_12px_corners_and_24px_padding(self):
+        card = self.rule_for(".city-link")
+        self.assertEqual(card.get("border-radius"), "var(--radius-card)")
+        self.assertEqual(card.get("padding-block"), "var(--space-lg)")
+        self.assertEqual(card.get("padding-inline"), "var(--space-lg)")
+
+    def test_the_summary_block_keeps_16px_below_it(self):
+        self.assertEqual(self.rule_for(".overview-summary").get("margin-bottom"), "var(--space-md)")

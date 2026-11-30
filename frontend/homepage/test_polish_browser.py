@@ -13,9 +13,10 @@ has tests of its own, because the runner would collect it again from this module
 import logging
 
 from django.test import tag
+from playwright.sync_api import expect
 
-from dlrcore.tests.fixtures import rows_all_states
-from homepage.test_overview_browser import OverviewLiveTestCase, shot
+from dlrcore.tests.fixtures import CITY_KEYS, rows_all_states
+from homepage.test_overview_browser import OverviewLiveTestCase, shot, worst_case_rows
 
 LOG = logging.getLogger(__name__)
 
@@ -138,3 +139,47 @@ class ToolbarTests(OverviewLiveTestCase):
             self.assertGreaterEqual(box["x"], 0)
             self.assertLessEqual(box["x"] + box["width"], 320)
         shot(page, "nav-320x568")
+
+
+CARD_BOXES = """(keys) => keys.map(k => { const r = document.querySelector(`[data-city='${k}']`).getBoundingClientRect();
+                                       return {top: r.top, left: r.left, bottom: r.bottom}; })"""
+CARD_BUDGET = 752
+
+
+@tag("browser")
+class OverviewFitTests(OverviewLiveTestCase):
+    """UI-01, OVR-01, E12: the rounded, 24 px padded cards still sit in one row with every bottom
+    at or under 752 px on a 1366 by 768 window, in the tallest content the overview can show."""
+
+    def assert_fits(self, page, name):
+        boxes = page.evaluate(CARD_BOXES, list(CITY_KEYS))
+        self.assertEqual(self.card_order(page), list(CITY_KEYS))
+        self.assertEqual({round(box["top"], 1) for box in boxes}, {round(boxes[0]["top"], 1)})
+        lefts = [box["left"] for box in boxes]
+        self.assertEqual(lefts, sorted(lefts))
+        self.assertEqual(len(set(lefts)), 4)
+        largest = max(box["bottom"] for box in boxes)
+        LOG.info("%s at 1366x768: largest card bottom %.2f px of %s", name, largest, CARD_BUDGET)
+        self.assertLessEqual(largest, CARD_BUDGET)
+
+    def test_all_states_fit_inside_752px(self):
+        page = self.open(rows_all_states(), width=1366, height=768)
+        self.assert_fits(page, "all states")
+
+    def test_the_worst_case_fits_inside_752px(self):
+        page = self.open(worst_case_rows(), width=1366, height=768)
+        self.assert_fits(page, "worst case")
+
+    def test_never_had_data_fits_inside_752px(self):
+        page, _ = self.open_loading(lambda route: route.abort())
+        expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
+            "Data unavailable"
+        )
+        self.assert_fits(page, "never had data")
+
+    def test_the_card_has_12px_corners_and_24px_padding(self):
+        page = self.open(rows_all_states(), width=1366, height=768)
+        style = page.locator("a.city-link").first.evaluate(
+            "el => { const s = getComputedStyle(el); return [s.borderTopLeftRadius, s.paddingTop]; }"
+        )
+        self.assertEqual(style, ["12px", "24px"])

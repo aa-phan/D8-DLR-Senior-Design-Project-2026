@@ -397,7 +397,7 @@ button:focus-visible {
 /* Overview: summary lines and the four city cards (Phase 2, D-01 to D-18) */
 
 .overview-summary {
-    margin-bottom: var(--space-sm);
+    margin-bottom: var(--space-md);
 }
 
 .overview-summary p {
@@ -448,11 +448,11 @@ button:focus-visible {
     flex: 1;
     box-sizing: border-box;
     min-width: 0;
-    padding-block: var(--space-md);
+    padding-block: var(--space-lg);
     padding-inline: var(--space-lg);
     border: 1px solid var(--color-border);
     border-top: 4px solid var(--neutral-edge);
-    border-radius: var(--radius);
+    border-radius: var(--radius-card);
     background: var(--color-surface);
     color: var(--color-text);
     text-decoration: none;
