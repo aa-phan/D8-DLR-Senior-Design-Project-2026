@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: UI polish
 status: executing
-stopped_at: Phase 4 UI-SPEC approved
-last_updated: "2026-11-30T21:05:24.890Z"
-last_activity: 2026-11-29
-last_activity_desc: Phase 03 execution started
-state_head: c51ac6c96d2f7c36bdd7d1097b090394f9fe71ba
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-11-30T21:17:17.954Z"
+last_activity: 2026-11-30
+last_activity_desc: Phase 04 execution started
+state_head: b06d7f97f51756169e55b79329fa8a3fc14b275c
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 31
-  completed_plans: 27
+  completed_plans: 28
   percent: 50
 milestone_name: Operator Dashboard
 milestone: null
@@ -28,14 +28,14 @@ See: .planning/PROJECT.md and this workstream's
 **Core value:** A grid operator who does not know the system can tell, in five seconds, which
 city lines are rated above or below normal, which are on their normal rating, and which have late
 data, and a late or untrusted dynamic rating never looks current.
-**Current focus:** Phase 03 — Integration and usability review
+**Current focus:** Phase 04 — UI polish
 
 ## Current Position
 
-Phase: 04 (UI polish) — READY TO EXECUTE
-Plan: 8 of 8
+Phase: 04 (UI polish) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
-Last activity: 2026-11-29 — Phase 03 execution started
+Last activity: 2026-11-30 — Phase 04 execution started
 
 Progress: [█████░░░░░] 50%
 
@@ -113,6 +113,7 @@ Progress: [█████░░░░░] 50%
 - [Phase 03]: D-13 human sessions waived by owner 2026-11-29; UI-03, UI-17, UI-19 deferred, not met
 - [Phase 03]: Lag bar set to 300 s end to end (option-300), confirmed by the owner 2026-11-29 in commit 2c44a9e
 - [Phase 03]: 03-08: owner went without the T&E skeleton (2026-11-30); OWNER-NO-SKELETON record accepted by check_results, exit 4 at best, generic Paste map instead
+- [Phase 04]: 04-01: selected nav segment keeps its 1px --color-border edge (3.10 to 1 on --neutral-bg); system blue confined to focus ring and current-nav underline
 
 ### Blockers/Concerns
 
@@ -128,9 +129,9 @@ Progress: [█████░░░░░] 50%
 
 ## Session
 
-**Last session:** 2026-11-30T20:41:13.043Z
-**Stopped at:** Phase 4 UI-SPEC approved
-**Resume file:** .planning/workstreams/software-dashboard/phases/04-ui-polish/04-UI-SPEC.md
+**Last session:** 2026-11-30T21:17:17.569Z
+**Stopped at:** Completed 04-01-PLAN.md
+**Resume file:** None
 
 ## Performance Metrics
 
@@ -162,3 +163,4 @@ Progress: [█████░░░░░] 50%
 | Phase 03 P06 | 16 min | 3 tasks | 5 files |
 | Phase 03 P07 | 120min | 3 tasks | 8 files |
 | Phase 03 P08 | 35min | 2 tasks | 5 files |
+| Phase 04 P01 | 11 min | 2 tasks | 5 files |
