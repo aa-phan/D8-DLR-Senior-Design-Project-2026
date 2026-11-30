@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: UI polish
 status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-11-30T21:27:50.695Z"
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-11-30T21:45:53.760Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 04 execution started
-state_head: 234e2532f91e9082ef108691c0f8f8d2072a2514
+state_head: d8344eb3c76b806d88779d88ffef38fa5bd14a93
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 31
-  completed_plans: 29
+  completed_plans: 30
   percent: 50
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 04 (UI polish) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-11-30 — Phase 04 execution started
 
@@ -115,6 +115,8 @@ Progress: [█████░░░░░] 50%
 - [Phase 03]: 03-08: owner went without the T&E skeleton (2026-11-30); OWNER-NO-SKELETON record accepted by check_results, exit 4 at best, generic Paste map instead
 - [Phase 04]: 04-01: selected nav segment keeps its 1px --color-border edge (3.10 to 1 on --neutral-bg); system blue confined to focus ring and current-nav underline
 - [Phase 04]: A3: 12px card corner kept; no height fallback needed (largest bottom 737.59 of 752)
+- [Phase 04]: 04-03: overflow hidden kept on .table-wrap from 768px; the widest content (999,999,999 A in all amp columns, 12:00 PM CST label) never overflowed at 768, 1024, 1280, 1366 or 1920, so the overflow-x auto fallback was not needed
+- [Phase 04]: 04-03: each .city-panel role rule declares only border-top-color with its own edge token, so the History band follows data-role from live.js with no script edit and no error token reaches a panel
 
 ### Blockers/Concerns
 
@@ -130,8 +132,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session
 
-**Last session:** 2026-11-30T21:27:50.187Z
-**Stopped at:** Completed 04-02-PLAN.md
+**Last session:** 2026-11-30T21:45:53.190Z
+**Stopped at:** Completed 04-03-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -166,3 +168,4 @@ Progress: [█████░░░░░] 50%
 | Phase 03 P08 | 35min | 2 tasks | 5 files |
 | Phase 04 P01 | 11 min | 2 tasks | 5 files |
 | Phase 04 P02 | 14min | 2 tasks | 3 files |
+| Phase 04 P03 | 11min | 2 tasks | 3 files |
