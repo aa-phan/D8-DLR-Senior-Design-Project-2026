@@ -130,7 +130,7 @@ Plans:
 
 Dependency waiver: the dashboard-detail dependency is unmet and waived by 03-CONTEXT D-01; the detail view's share is listed as pending in TEST-RESULTS.md (D-02).
 
-**Plans:** 4/8 plans executed
+**Plans:** 5/8 plans executed
 
 Plans:
 **Wave 1**
@@ -140,7 +140,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 03-04-PLAN.md - value_match and observe_refresh commands; live value match attempted once (wave 2)
-- [ ] 03-05-PLAN.md - TEST-RESULTS.md with pre-registered bars committed alone, recording sheet, scoring and the check_results gate (wave 2)
+- [x] 03-05-PLAN.md - TEST-RESULTS.md with pre-registered bars committed alone, recording sheet, scoring and the check_results gate (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 03-06-PLAN.md - Domain review template, facilitator protocol, automated evidence and pending detail-view checks in TEST-RESULTS.md, Whole user experience row set to partial (wave 3)
@@ -157,4 +157,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
 | 2. Overview page | 7/7 | Complete    | 2026-11-29 |
-| 3. Integration and usability review | 4/8 | In Progress | - |
+| 3. Integration and usability review | 5/8 | In Progress | - |

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Integration and usability review
 status: executing
-stopped_at: Completed 03-04-PLAN.md
-last_updated: "2026-11-30T04:43:19.041Z"
+stopped_at: Completed 03-05-PLAN.md
+last_updated: "2026-11-30T05:05:44.086Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 4b2bbd8135ed23a0ee1cd36ae509d795a07af178
+state_head: f7e8fbf41ae76750edc2f9c51f6a854566bbb838
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 23
+  completed_plans: 24
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 03 (Integration and usability review) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -101,6 +101,9 @@ Progress: [███████░░░] 67%
 - [Phase 03]: Fixture valid_time is launch minus the row age, so every tester sees identical states and ages count up; answer keys derive from build_payload (03-03)
 - [Phase 03]: 03-04: a failed or empty read of either table is no observation (returncode 2), never a Forecast pass
 - [Phase 03]: 03-04: observation lags are rounded up in seconds; a lag equal to the bar is within it, one second more is over
+- [Phase 03]: Exactly five valid T rows decide UI-03 and UI-17; a sixth valid row is invalid until extras are marked discarded.
+- [Phase 03]: check_results exits 1 while any human, results or invalid item is open, 3 for a recorded missed bar, 0 only when every bar is met; verdicts not run or invalid never close the gate.
+- [Phase 03]: Pre-registered bars stay at status proposed with BAR-LAG-S 120 per D-12; owner confirms both and decides 300 s at plan 03-07.
 
 ### Blockers/Concerns
 
@@ -116,8 +119,8 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T04:43:17.558Z
-**Stopped at:** Completed 03-04-PLAN.md
+**Last session:** 2026-11-30T05:05:43.738Z
+**Stopped at:** Completed 03-05-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -146,3 +149,4 @@ Progress: [███████░░░] 67%
 | Phase 03 P02 | 12 min | 3 tasks | 8 files |
 | Phase 03 P03 | 6 min | 2 tasks | 9 files |
 | Phase 03 P04 | 40min | 3 tasks | 5 files |
+| Phase 03 P05 | 19 min | 3 tasks | 5 files |
