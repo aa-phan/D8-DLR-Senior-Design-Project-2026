@@ -235,15 +235,20 @@ button:focus-visible {
     gap: var(--space-sm);
     box-sizing: border-box;
     width: 100%;
+    min-height: 48px;
     padding: var(--space-sm) var(--space-md);
     border: 1px solid var(--error-edge);
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
     background: var(--error-bg);
     color: var(--error-text);
 }
 
 .banner p {
     margin: 0;
+}
+
+.banner [data-slot="banner-time"] {
+    font-weight: var(--weight-semibold);
 }
 
 .banner-icon {
@@ -287,7 +292,7 @@ button:focus-visible {
     min-height: 32px;
     padding: var(--space-xs) var(--space-sm);
     border: 1px solid;
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
     font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
     line-height: 1.2;
@@ -344,7 +349,9 @@ button:focus-visible {
     min-height: calc(var(--text-headline) * 1.2);
     font-size: var(--text-headline);
     font-weight: var(--weight-semibold);
+    letter-spacing: -0.01em;
     line-height: 1.2;
+    text-wrap: balance;
 }
 
 .amps-line,
@@ -406,11 +413,15 @@ button:focus-visible {
 }
 
 .summary-count {
+    font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
 }
 
 .summary-named {
     font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
 }
 
 /* Row-major, so the fixed order holds at every width. Four columns from 1100 px. */
@@ -504,6 +515,7 @@ button:focus-visible {
     margin-top: auto;
     padding-top: var(--space-sm);
     color: var(--color-text-muted);
+    text-wrap: balance;
 }
 
 .card-name-row {
@@ -622,6 +634,18 @@ button:focus-visible {
 .data-table .numeric {
     text-align: right;
     font-variant-numeric: tabular-nums;
+}
+
+/* Large monitors get the roomier padding; viewport-based, so a state change moves nothing. */
+
+@media (min-width: 1600px) and (min-height: 900px) {
+    .page {
+        padding-top: var(--space-xl);
+    }
+
+    .city-link {
+        padding-block: var(--space-xl);
+    }
 }
 
 /* Nothing on these pages animates; this guard keeps it that way for users who ask. */
