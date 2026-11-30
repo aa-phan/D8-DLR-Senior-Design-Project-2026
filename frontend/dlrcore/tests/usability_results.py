@@ -966,9 +966,16 @@ def _evaluate_findings(text, result, known, declared):
     """The findings table of TEST-RESULTS.md, then every pending marker in the document."""
     parsed = parse_findings(text)
     result.items.extend(parsed.items)
-    if parsed.waived and not declared:
+    # The findings come from the sessions, so only the sessions' waiver explains a findings line that
+    # says none were collected. A review-only waiver leaves real sessions whose findings must be written.
+    missing = [name for name in SESSION_WAIVERS if name not in declared]
+    if parsed.waived and missing:
         result.items.append(
-            ("invalid", "TEST-RESULTS.md: the findings are marked waived but there is no owner waiver record")
+            (
+                "invalid",
+                "TEST-RESULTS.md: the findings are marked waived but there is no owner waiver record "
+                f"for the sessions ({', '.join(missing)})",
+            )
         )
     result.items.extend(
         check_findings(parsed.rows, known, "TEST-RESULTS.md", sources=FINDING_SOURCES)

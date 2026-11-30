@@ -1197,7 +1197,9 @@ class WaiverTests(GateCase):
                 results=waived_results(WAIVE_SESSIONS), sheet=waived_sheet(), review=review_text()
             ),
             "review waived, sessions real": self.run_gate(
-                results=waived_results(WAIVE_REVIEW), sheet=every_row_real, review=waived_review()
+                results=waived_results(WAIVE_REVIEW, findings="No findings."),
+                sheet=every_row_real,
+                review=waived_review(),
             ),
         }
         for label, evaluation in cases.items():
@@ -1220,7 +1222,9 @@ class WaiverTests(GateCase):
         self.assertEqual(failed.exit_code, 3)
         rows = five_testers(t2_s="30")
         slow = self.run_gate(
-            results=waived_results(WAIVE_REVIEW), sheet=sheet_text(*rows), review=waived_review()
+            results=waived_results(WAIVE_REVIEW, findings="No findings."),
+            sheet=sheet_text(*rows),
+            review=waived_review(),
         )
         self.assertEqual(slow.exit_code, 3)
 
@@ -1297,6 +1301,37 @@ class WaiverTests(GateCase):
         evaluation = self.run_gate(results=complete_results(findings=FINDINGS_WAIVED))
         self.assertEqual(evaluation.exit_code, 1)
         self.assertTrue(any("no owner waiver record" in t for t in self.invalid_texts(evaluation)))
+
+    def test_a_review_only_waiver_does_not_explain_a_waived_findings_line_over_real_sessions(self):
+        real_sessions = sheet_text(*five_testers(), make_row("R1", viewport="1366x768"))
+        evaluation = self.run_gate(
+            results=waived_results(WAIVE_REVIEW), sheet=real_sessions, review=waived_review()
+        )
+        self.assertEqual(evaluation.exit_code, 1)  # was 4: the findings line was accepted on any waiver
+        self.assertTrue(any("for the sessions (UI-03, UI-17)" in t for t in self.invalid_texts(evaluation)))
+        # the same sessions with the findings actually written stay exit 4
+        written = self.run_gate(
+            results=waived_results(WAIVE_REVIEW, findings=results_table(("T1", "UI-03"))),
+            sheet=real_sessions,
+            review=waived_review(),
+        )
+        self.assertEqual(written.exit_code, 4)
+
+    def test_a_waiver_for_only_one_of_the_two_session_checks_does_not_explain_it_either(self):
+        for record in (
+            "- OWNER-WAIVER: 2026-11-29 | UI-03, UI-19 | words\n",
+            "- OWNER-WAIVER: 2026-11-29 | UI-17, UI-19 | words\n",
+        ):
+            evaluation = self.run_waived(results=waived_results(record))
+            self.assertEqual(evaluation.exit_code, 1, record)
+            self.assertTrue(any("for the sessions" in t for t in self.invalid_texts(evaluation)), record)
+
+    def test_the_sessions_waiver_explains_a_waived_findings_line(self):
+        evaluation = self.run_gate(
+            results=waived_results(WAIVE_SESSIONS), sheet=waived_sheet(), review=review_text()
+        )
+        self.assertFalse([t for t in self.invalid_texts(evaluation) if "for the sessions" in t])
+        self.assertEqual(evaluation.exit_code, 4)
 
     def test_the_waiver_line_in_the_findings_is_not_no_findings(self):
         parsed = ur.parse_findings(waived_results())
