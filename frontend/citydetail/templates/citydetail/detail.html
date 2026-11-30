@@ -1,0 +1,11 @@
+{% extends "dlrcore/base.html" %}
+{% block title %}{% if city %}{{ city.name }} details{% else %}City details{% endif %} - Line ratings{% endblock %}
+{% block heading %}Rating details{% endblock %}
+{% block content %}
+{% if city %}
+{# Task 3 fills the shared card and the four detail sections here. #}
+{% else %}<section class="empty-state">
+<h2>Choose a city</h2>
+<p>That city was not found. Go back to the ratings and pick one.</p>
+</section>{% endif %}
+{% endblock %}
