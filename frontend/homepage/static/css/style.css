@@ -190,9 +190,10 @@ button:focus-visible {
 .city-form select {
     box-sizing: border-box;
     height: 40px;
+    min-width: 192px;
     padding: var(--space-sm);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
     background: var(--color-surface);
     color: var(--color-text);
     font: inherit;
@@ -207,8 +208,8 @@ button:focus-visible {
     height: 40px;
     padding: var(--space-sm) var(--space-md);
     border: 0;
-    border-radius: var(--radius);
-    background: var(--color-accent);
+    border-radius: var(--radius-control);
+    background: var(--color-system-blue);
     color: var(--color-surface);
     font: inherit;
     font-weight: var(--weight-semibold);
@@ -217,7 +218,7 @@ button:focus-visible {
 
 .button-primary:hover,
 .button-primary:active {
-    background: var(--color-text);
+    background: var(--color-system-blue-strong);
 }
 
 /* Banner: the slot is always present so a banner moves nothing below it */
@@ -573,7 +574,12 @@ button:focus-visible {
 /* Empty state, notes and helpers */
 
 .empty-state {
+    box-sizing: border-box;
     max-width: 640px;
+    padding: var(--space-lg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
 }
 
 .empty-state h2 {
@@ -610,7 +616,17 @@ button:focus-visible {
 /* Data table (used by the Forecast page) */
 
 .table-wrap {
-    max-width: 100%;
+    box-sizing: border-box;
+    max-width: 960px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+@media (min-width: 768px) {
+    .table-wrap {
+        overflow: hidden;
+    }
 }
 
 @media (max-width: 767px) {
@@ -626,13 +642,14 @@ button:focus-visible {
 }
 
 .data-table caption {
-    padding-bottom: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
     color: var(--color-text-muted);
     text-align: left;
 }
 
 .data-table th {
     padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-hairline);
     background: var(--neutral-bg);
     font-weight: var(--weight-semibold);
     text-align: left;
@@ -642,6 +659,10 @@ button:focus-visible {
     height: 40px;
     padding: var(--space-sm) var(--space-md);
     border-bottom: 1px solid var(--color-hairline);
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: 0;
 }
 
 .data-table .numeric {
