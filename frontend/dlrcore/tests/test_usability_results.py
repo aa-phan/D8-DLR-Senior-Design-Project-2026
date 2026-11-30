@@ -403,6 +403,41 @@ class ScoringTests(SimpleTestCase):
         task_3 = self.tasks(five_testers())["tasks"][2]
         self.assertEqual((task_3["successes"], task_3["verdict"]), (5, "pass"))
 
+    def test_the_minimum_successes_come_from_the_existing_ui_03_bar_scaled_to_the_testers(self):
+        self.assertEqual(ur.min_successes(BARS), 4)  # 4 of 5, no new bar
+        self.assertEqual(ur.min_successes(BARS, required=1), 1)  # the R1 repeat needs its one success
+        bars = {"BAR-UI03-MIN-CORRECT": ("3", "")}
+        self.assertEqual((ur.min_successes(bars), ur.min_successes(bars, 1)), (3, 1))
+        bars = {"BAR-UI03-MIN-CORRECT": ("5", "")}
+        self.assertEqual((ur.min_successes(bars), ur.min_successes(bars, 1)), (5, 1))
+        self.assertEqual(self.tasks(five_testers())["min_successes"], 4)
+
+    def test_a_task_most_testers_fail_does_not_pass_on_the_median_of_one_success(self):
+        rows = five_testers()
+        for row in rows[1:]:
+            row.update(t1_answer=wrong_city(KEY_B["not_trust"]))  # four wrong answers on task 1
+        rows[0]["t1_s"] = "6"
+        result = self.tasks(rows)
+        task_1 = result["tasks"][0]
+        self.assertEqual((task_1["successes"], task_1["failures"], task_1["median_s"]), (1, 4, Decimal("6")))
+        self.assertEqual(task_1["verdict"], "fail")  # the median alone was 6 s, within the 10 s bar
+        self.assertEqual(result["verdict"], "fail")
+
+    def test_four_successes_meet_the_minimum_and_three_do_not(self):
+        rows = five_testers()
+        rows[4].update(t2_s="cap")
+        self.assertEqual(self.tasks(rows)["tasks"][1]["verdict"], "pass")  # 4 of 5
+        rows[3].update(t2_s="cap")
+        task_2 = self.tasks(rows)["tasks"][1]
+        self.assertEqual((task_2["successes"], task_2["verdict"]), (3, "fail"))  # 3 of 5, median 8 s
+
+    def test_r1_needs_its_one_success_and_stays_out_of_the_t_verdict(self):
+        rows = [*five_testers(), make_row("R1", viewport="1366x768", t1_answer=wrong_city(KEY_B["not_trust"]))]
+        loaded, _ = load(*rows)
+        r1 = ur.score_tasks(loaded, KEY_B, BARS, required=1, group="R")
+        self.assertEqual((r1["min_successes"], r1["tasks"][0]["verdict"], r1["verdict"]), (1, "fail", "fail"))
+        self.assertEqual(ur.score_tasks(loaded, KEY_B, BARS)["verdict"], "pass")
+
     def test_the_task_verdict_fails_when_any_task_fails_and_passes_when_all_pass(self):
         self.assertEqual(self.tasks(five_testers())["verdict"], "pass")
         self.assertEqual(self.tasks(five_testers(t2_s="30"))["verdict"], "fail")
@@ -1101,6 +1136,20 @@ class FullGateTests(GateCase):
         self.assertEqual(evaluation.exit_code, 0)
         self.assertTrue(evaluation.complete)
         self.assertEqual(set(evaluation.verdicts.values()), {ur.PASS})
+
+    def test_a_task_failed_by_most_testers_exits_three_never_zero(self):
+        rows = five_testers()
+        for row in rows[1:]:
+            row.update(t3_done="no", t3_s="cap")
+        evaluation = self.run_gate(sheet=sheet_text(*rows))
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.verdicts["Response time (UI-17)"], ur.FAIL)
+        self.assertEqual(evaluation.exit_code, 3)
+
+    def test_the_report_and_summary_state_the_minimum_successes(self):
+        evaluation = self.run_gate()
+        self.assertIn("at least 4 correct", "\n".join(ur.summary_lines(evaluation)))
+        self.assertIn("A task is met only with at least 4 correct", ur.report_markdown(evaluation))
 
     def test_an_open_item_exits_one(self):
         evaluation = self.run_gate(skeleton=None)

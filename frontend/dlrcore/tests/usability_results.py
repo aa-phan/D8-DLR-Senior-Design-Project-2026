@@ -596,6 +596,16 @@ def score_five_second(rows, key_a, bars, *, required=FIVE, group="T"):
     }  # fmt: skip
 
 
+def min_successes(bars, required=FIVE):
+    """The successes a timed task needs: the UI-03 "N of five" count, scaled up to ``required`` testers.
+
+    Rounded up, so the five testers need exactly the bar (4 of 5) and the single R1 repeat needs its
+    one success. The bar is read from ``BAR-UI03-MIN-CORRECT``: no separate bar exists for it.
+    """
+    needed = int(bars["BAR-UI03-MIN-CORRECT"][0])
+    return -(-needed * required // FIVE)  # ceiling of needed * required / FIVE
+
+
 def _task_outcome(row, number, key_b, cap):
     """(success, seconds) of one task for one row; (None, None) when the row has not filled it."""
     answer, seconds = row[f"t{number}"]
@@ -612,18 +622,23 @@ def score_tasks(rows, key_b, bars, *, required=FIVE, group="T"):
     """UI-17 response time: per task, successes out of attempts and the median of the successes.
 
     A wrong answer, an unfinished task ("cap") or a time over the cap is a failure, left out of the
-    median and counted beside it (BAR-RULE-TASKS). A task with no success fails.
+    median and counted beside it (BAR-RULE-TASKS says failures count against task success). A task is
+    met only with enough successes and a median within the bar: the success count is the same
+    "N of five testers" bar as UI-03 (``BAR-UI03-MIN-CORRECT``), scaled to the number of testers
+    (one of one for the R1 repeat), so no new bar is needed. A task with too few successes fails
+    whatever its median, and a task with no success fails.
     """
     valid = _scored(rows, group)
     cap = Decimal(bars["BAR-TASK-CAP-S"][0])
     limit = bars["BAR-RT-MEDIAN-S"][0]
+    minimum = min_successes(bars, required)
     tasks, complete = [], True
     for number in range(1, TASK_COUNT + 1):
         outcomes = [_task_outcome(row, number, key_b, cap) for row in valid]
         complete = complete and all(success is not None for success, _ in outcomes)
         times = [seconds for success, seconds in outcomes if success]
         median = statistics.median(times) if times else None
-        if median is None:
+        if median is None or len(times) < minimum:
             verdict = FAIL
         else:
             verdict = PASS if at_most(median, limit) else FAIL
@@ -644,7 +659,10 @@ def score_tasks(rows, key_b, bars, *, required=FIVE, group="T"):
             task["verdict"] = NOT_RUN
     else:
         verdict = PASS if all(task["verdict"] == PASS for task in tasks) else FAIL
-    return {"tasks": tasks, "n": len(valid), "limit_s": limit, "cap_s": cap, "verdict": verdict}
+    return {
+        "tasks": tasks, "n": len(valid), "limit_s": limit, "cap_s": cap,
+        "min_successes": minimum, "verdict": verdict,
+    }  # fmt: skip
 
 
 def satisfaction_mean(rows, bars, *, required=FIVE, group="T"):
@@ -1275,7 +1293,8 @@ def summary_lines(evaluation):
         lines.extend(
             f"Task {task['task']}: {task['successes']} of {task['attempts']} correct, "
             f"{task['failures']} failure(s), median {_show(task['median_s'])} s "
-            f"(bar: at most {tasks['limit_s']} s): {task['verdict']}"
+            f"(bar: median at most {tasks['limit_s']} s, at least {tasks['min_successes']} correct): "
+            f"{task['verdict']}"
             for task in tasks["tasks"]
         )
     sat = scores["satisfaction"]
@@ -1393,13 +1412,18 @@ TASK_NOTE = (
 )
 
 
+def _task_note(block):
+    needed = block["min_successes"]
+    return f"{TASK_NOTE} A task is met only with at least {needed} correct and a median within the bar."
+
+
 def _tasks_report(scores, evaluation):
     out = ["### Timed tasks (UI-17)", ""]
     if scores["tasks"]["verdict"] == WAIVED:
         note = _not_run_waived(evaluation, "UI-17")
         return [*out, note, "", "### Satisfaction (UI-17)", "", note, ""]
     out += _table_lines(TASK_HEADER, _task_rows(scores["tasks"]))
-    out += [TASK_NOTE, "", "### Satisfaction (UI-17)", ""]
+    out += [_task_note(scores["tasks"]), "", "### Satisfaction (UI-17)", ""]
     sat = scores["satisfaction"]
     rows = [[t["tester"], t["rating"], ""] for t in sat["testers"]]
     rows.append([f"Mean (at least {sat['minimum']})", _show(sat["mean"], 2), sat["verdict"]])
