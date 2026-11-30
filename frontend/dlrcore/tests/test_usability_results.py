@@ -385,7 +385,7 @@ class ScoringTests(SimpleTestCase):
     def test_r1_is_scored_separately_with_one_sample(self):
         rows = five_testers() + [make_row("R1", viewport="1366x768", t1_s="9")]
         loaded, _ = load(*rows)
-        r1 = ur.score_tasks([r for r in loaded if r["tester"] == "R1"], KEY_B, BARS, required=1)
+        r1 = ur.score_tasks(loaded, KEY_B, BARS, required=1, group="R")
         self.assertEqual(r1["tasks"][0]["median_s"], Decimal("9"))
         self.assertEqual(ur.score_tasks(loaded, KEY_B, BARS)["tasks"][0]["attempts"], 5)
 
