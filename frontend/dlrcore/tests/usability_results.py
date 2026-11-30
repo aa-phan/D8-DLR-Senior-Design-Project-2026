@@ -220,6 +220,60 @@ def parse_bars(text):
     return bars
 
 
+MAX_BAR_SECONDS = 3600  # an hour: a time bar beyond it is not a usability or hourly-refresh bar
+REQUIRED_BARS = (
+    "BAR-STATUS", "BAR-UI03-MIN-CORRECT", "BAR-RT-MEDIAN-S", "BAR-SAT-MEAN", "BAR-TASK-CAP-S", "BAR-LAG-S",
+)  # fmt: skip
+
+
+def validate_bars(bars):
+    """[invalid] items for every required bar that is missing, not a number or not a sane bar.
+
+    A bar that cannot be read must stop the gate with a message, not crash the scoring, and a bar
+    that any result would meet (zero correct required, a median bar at or above the cap, a mean bar
+    of 1) is no bar at all. The sane ranges: the UI-03 count 1 to 5, the median bar above 0 and below
+    the cap, the cap above 0, both up to an hour, the mean between 1 (exclusive) and 5, the lag bar a
+    whole number of seconds from 1 up to an hour.
+    """
+    problems = []
+
+    def bad(key, why):
+        problems.append(("invalid", f"TEST-RESULTS.md: {key} {why}"))
+
+    def number(key):
+        value = bars[key][0]
+        try:
+            return _decimal(value)
+        except ValueError:
+            bad(key, f"is '{value}', not a number")
+            return None
+
+    for key in REQUIRED_BARS:
+        if key not in bars:
+            bad(key, "is missing")
+    if problems:
+        return problems
+    count = bars["BAR-UI03-MIN-CORRECT"][0]
+    if not re.fullmatch(r"[0-9]+", count):
+        bad("BAR-UI03-MIN-CORRECT", f"is '{count}', not a whole number")
+    elif not 1 <= int(count) <= FIVE:
+        bad("BAR-UI03-MIN-CORRECT", f"is {count}, outside 1 to {FIVE} (of {FIVE} testers)")
+    median, cap, mean = (number(k) for k in ("BAR-RT-MEDIAN-S", "BAR-TASK-CAP-S", "BAR-SAT-MEAN"))
+    if cap is not None and not 0 < cap <= MAX_BAR_SECONDS:
+        bad("BAR-TASK-CAP-S", f"is {cap}, outside above 0 up to {MAX_BAR_SECONDS} s")
+        cap = None
+    if median is not None and not 0 < median <= MAX_BAR_SECONDS:
+        bad("BAR-RT-MEDIAN-S", f"is {median}, outside above 0 up to {MAX_BAR_SECONDS} s")
+    elif median is not None and cap is not None and median >= cap:
+        bad("BAR-RT-MEDIAN-S", f"is {median}, not below the {cap} s cap, so every success would meet it")
+    if mean is not None and not 1 < mean <= 5:
+        bad("BAR-SAT-MEAN", f"is {mean}, outside above 1 up to 5 (ratings run 1 to 5)")
+    lag = bars["BAR-LAG-S"][0]
+    if not re.fullmatch(r"[0-9]+", lag) or not 1 <= int(lag) <= MAX_BAR_SECONDS:
+        bad("BAR-LAG-S", f"is '{lag}', not a whole number of seconds from 1 up to {MAX_BAR_SECONDS}")
+    return problems
+
+
 def bars_uncommitted(path):
     """True when a bar line in ``path`` differs from HEAD (an edit that is not committed yet).
 
@@ -697,6 +751,10 @@ def evaluate(paths, *, bars_committed_at=None):
     else:
         result.bars_dirty = bars_uncommitted(paths.results) is True
         result.bars_committed_at = bars_commit_time(paths.results)
+    bar_problems = validate_bars(result.bars)
+    if bar_problems:  # scoring needs every bar: stop here with the reasons, never a traceback
+        result.items.extend(bar_problems)
+        return result
     status = result.bars.get("BAR-STATUS", ("", ""))[0]
     bars_confirmed = status.startswith("confirmed")
     if not bars_confirmed:

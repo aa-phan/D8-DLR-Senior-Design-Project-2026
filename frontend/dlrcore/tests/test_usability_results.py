@@ -814,6 +814,107 @@ class FindingsTests(GateCase):
         self.assertTrue(any("Findings by requirement ID" in t and "PENDING-HUMAN" in t for t in shown))
 
 
+def results_with_bar(key, line=None):
+    """The complete results document with one bar line replaced by ``line``, or removed when None."""
+    text = complete_results()
+    pattern = re.compile(rf"^- {key}\b.*\n?", re.MULTILINE)
+    assert pattern.search(text), key
+    return pattern.sub("" if line is None else f"{line}\n", text, count=1)
+
+
+class BarValidationTests(GateCase):
+    """WR-03: a bar that is missing, unreadable or meaningless is an [invalid] item, never a crash."""
+
+    def test_the_real_bars_are_valid(self):
+        self.assertEqual(ur.validate_bars(BARS), [])
+
+    def assert_invalid_bar(self, key, results, label):
+        evaluation = self.run_gate(results=results)  # must not raise
+        self.assertEqual(evaluation.exit_code, 1, label)
+        self.assertFalse(evaluation.verdicts, label)
+        shown = self.open_texts(evaluation)
+        self.assertTrue(any(t.startswith("[invalid]") and key in t for t in shown), (label, shown))
+        self.assertTrue(ur.report_markdown(evaluation), label)  # the report survives too
+        self.assertEqual(ur.summary_lines(evaluation), [], label)
+
+    def test_every_required_bar_missing_is_invalid_not_a_key_error(self):
+        for key in ur.REQUIRED_BARS:
+            self.assert_invalid_bar(key, results_with_bar(key), f"{key} removed")
+
+    def test_a_bar_in_the_words_form_is_invalid(self):
+        for key in ur.REQUIRED_BARS:
+            if key == "BAR-STATUS":
+                continue  # a status with no value reads as "not confirmed", an open item, never met
+            self.assert_invalid_bar(key, results_with_bar(key, f"- {key} (words only)"), f"{key} (words)")
+
+    def test_a_status_without_a_value_is_not_confirmed(self):
+        evaluation = self.run_gate(results=results_with_bar("BAR-STATUS", "- BAR-STATUS (words only)"))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertTrue(any("bars not confirmed" in t for t in self.open_texts(evaluation)))
+
+    def test_a_bar_that_is_not_a_number_is_invalid(self):
+        numeric = [k for k in ur.REQUIRED_BARS if k != "BAR-STATUS"]
+        for key in numeric:
+            for value in ("4 of 5", "4 stars", "", "NaN", "ten", "1e999999"):
+                results = results_with_bar(key, f"- {key}: {value} | words")
+                self.assert_invalid_bar(key, results, f"{key}: {value!r}")
+
+    def test_a_bar_that_any_result_would_meet_is_invalid(self):
+        cases = {
+            "BAR-UI03-MIN-CORRECT": ("0", "6", "-1", "4.5"),
+            "BAR-RT-MEDIAN-S": ("0", "-5", "60", "75", "1e999999"),  # at or above the 60 s cap, or absurd
+            "BAR-TASK-CAP-S": ("0", "-1", "3601", "1e999999"),
+            "BAR-SAT-MEAN": ("1", "0", "5.1", "-3"),
+            "BAR-LAG-S": ("0", "-1", "1.5", "5 s", "3601", "99999999999"),
+        }
+        for key, values in cases.items():
+            for value in values:
+                results = results_with_bar(key, f"- {key}: {value} | words")
+                self.assert_invalid_bar(key, results, f"{key}: {value}")
+
+    def test_a_cap_at_or_below_the_median_bar_makes_the_median_bar_meaningless(self):
+        for cap in ("10", "5"):
+            results = results_with_bar("BAR-TASK-CAP-S", f"- BAR-TASK-CAP-S: {cap} | words")
+            self.assert_invalid_bar("BAR-RT-MEDIAN-S", results, f"cap {cap}")
+
+    def test_the_edge_values_that_are_sane_are_accepted(self):
+        accepted = {
+            "BAR-UI03-MIN-CORRECT": ("1", "5"),
+            "BAR-SAT-MEAN": ("1.1", "5", "5.0"),
+            "BAR-LAG-S": ("1", "120"),
+            "BAR-RT-MEDIAN-S": ("0.5", "59.9"),
+        }
+        for key, values in accepted.items():
+            for value in values:
+                bars = dict(BARS)
+                bars[key] = (value, "")
+                self.assertEqual(ur.validate_bars(bars), [], f"{key}: {value}")
+
+    def test_the_command_still_prints_the_reasons_for_an_invalid_bar(self):
+        paths = self.build(results=results_with_bar("BAR-SAT-MEAN", "- BAR-SAT-MEAN: 4 stars | words"))
+        for args in ((), ("--report",)):
+            out = StringIO()
+            with (
+                mock.patch("dlrcore.management.commands.check_results.default_paths", return_value=paths),
+                mock.patch.object(ur, "bars_commit_time", return_value=BARS_AT),
+                self.assertRaises(CommandError) as caught,
+            ):
+                call_command("check_results", *args, stdout=out)
+            self.assertEqual(caught.exception.returncode, 1)
+            self.assertTrue(out.getvalue())
+        self.assertIn("[invalid] TEST-RESULTS.md: BAR-SAT-MEAN is '4 stars', not a number", self.call_plain(paths))
+
+    def call_plain(self, paths):
+        out = StringIO()
+        with (
+            mock.patch("dlrcore.management.commands.check_results.default_paths", return_value=paths),
+            mock.patch.object(ur, "bars_commit_time", return_value=BARS_AT),
+            self.assertRaises(CommandError),
+        ):
+            call_command("check_results", stdout=out)
+        return out.getvalue()
+
+
 class DateOrderTests(GateCase):
     def test_a_bars_commit_one_second_before_the_first_session_is_valid(self):
         evaluation = self.run_gate(bars_at=FIRST_SESSION - timedelta(seconds=1))
