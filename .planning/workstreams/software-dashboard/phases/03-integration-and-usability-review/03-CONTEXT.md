@@ -50,6 +50,9 @@ All decisions below are the orchestrator's recommendations, accepted by the owne
 - **D-11:** Phase 3 writes its results into one Markdown document in this workstream (`docs/TEST-RESULTS.md`), laid out to paste into the Test and Evaluation Report's Software section. It does not edit the Test and Evaluation Report itself, which is untracked in the main checkout and owned by the whole team.
 - **D-12:** SW-F12's end-to-end half is covered from the dashboard side only: observe that a new hourly row written by the Data Science pipeline appears on the overview within one 2-minute refresh, with timestamps recorded. Nothing in the pipeline is triggered or changed. Full-system integration (weather input to rating through the Data Science pipeline and PSS/E) is a cross-team test and is out of this phase's scope.
 
+### Deferred by the owner (2026-11-30)
+- **D-13:** Recruiting the five testers (D-03) and naming the domain reviewer (D-04) are deferred by the owner. Planning and building proceed without them: the fixtures, the session script, the timing method, the dated bars, the results template, the value-match command and the fault checks are all built now. The tester sessions (UI-03, UI-17) and the domain review (UI-19) are left as one blocking human checkpoint at the end of the phase. Until they run, success criterion 3 stays open and the phase cannot be verified complete.
+
 ### Claude's Discretion
 - How the value-match command and the fixture mode are built (management command, test-only view, settings flag), within D-06 and D-09.
 - The results document's internal layout, as long as it carries the bars dated before the first session, per-tester results by number, task success out of N, the domain review record, the fault screenshots and the pending detail-view item.
@@ -112,6 +115,7 @@ All decisions below are the orchestrator's recommendations, accepted by the owne
 <deferred>
 ## Deferred Ideas
 
+- Recruiting the five testers and naming the domain reviewer (D-13). The sessions and the review run once they exist.
 - Full-system integration test (weather input through the Data Science pipeline and PSS/E to the dashboard): cross-team, outside this workstream (D-12).
 - The detail view's share of the value match and the review: runs after dashboard-detail Phase 2 (D-02).
 - Fixing the owner-accepted Phase 2 limits (WR-01 to WR-03) if testers flag them: a later phase.
