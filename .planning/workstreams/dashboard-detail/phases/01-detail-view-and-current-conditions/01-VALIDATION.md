@@ -57,6 +57,9 @@ Filled in by the planner from the plans' `<automated>` commands.
 - [ ] `citydetail/tests/test_detail_browser.py` — Playwright: poll in place, collapse persists, stop when hidden
 - [ ] `citydetail/tests/test_wording.py`, `test_no_cross_city.py`, `test_no_secret_in_output.py` — the three foundation guards run against this app
 - [ ] Stub for `dlrcore.datalayer.get_city_newest` until it ships
+- [ ] Hygiene and static-script checks for `citydetail` and `detail.js` (the foundation `SCANNED` lists do not cover the new app)
+- [ ] View test: exactly one `[data-city]` element on a known-city page, none on the unknown-slug page
+- [ ] Route takeover: four foundation tests assert the old `/city/<slug>/` 302; coordinate with Aaron (see RESEARCH Pitfall 7)
 
 ---
 

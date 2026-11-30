@@ -6,13 +6,37 @@
 
 ## Summary
 
-This is not a greenfield phase. The shared foundation (`frontend/dlrcore/`) already exists and is complete: a cached data layer, pure state rules, hand-built formatting, a page shell, a city card, a banner, and a ~17 kB plain-JavaScript live script. The Phase 1 job is to add **one new Django app** (`frontend/citydetail/`) with its own views, templates, one stylesheet, one small JSON endpoint, one small script, and its own tests — reusing `dlrcore` wholesale and editing none of it (`[VERIFIED: FOUNDATION-INTERFACE.md:3,465-472]`).
+This is not a greenfield phase. The shared foundation (`frontend/dlrcore/`) already exists and is complete: a cached data layer, pure state rules, hand-built formatting, a page shell, a city card, a banner, and a 25,311-byte plain-JavaScript live script (post-merge; it was ~17 kB before software-dashboard Phase 2). The Phase 1 job is to add **one new Django app** (`frontend/citydetail/`) with its own views, templates, one stylesheet, one small JSON endpoint, one small script, and its own tests — reusing `dlrcore` wholesale and editing none of it (`[VERIFIED: FOUNDATION-INTERFACE.md:3,465-472]`).
 
-The page has two halves. The **top** is the shared card, banner and freshness, rendered exactly as the worked `_city_page` view does today (`[VERIFIED: frontend/homepage/views.py:26-66]`): read `get_latest_ratings()`, `build_payload(result)`, pass `live`, `loading`, `panel_cities`, the city entry, `payload`/`banner`/`unavailable_payload`, extend `dlrcore/base.html`, include `_city_panel.html`, and let `live.js` keep it fresh. The **bottom** is new: four sections (weather drivers, next-hour forecast, about-this-rating, technical details) fed by a **separate** read, `get_city_newest(city_key)`, that Aaron (software-dashboard) adds to `dlrcore.datalayer`, plus a separate detail JSON endpoint and a separate detail script that polls it and rewrites the sections in place.
+The page has two halves. The **top** is the shared card, banner and freshness, rendered exactly as the worked `_city_page` view does today (`[VERIFIED: frontend/homepage/views.py:35-76]`; post-merge line numbers): read `get_latest_ratings()`, `build_payload(result)`, pass `live`, `loading`, `panel_cities`, the city entry, `payload`/`banner`/`unavailable_payload`, extend `dlrcore/base.html`, include `_city_panel.html`, and let `live.js` keep it fresh. The **bottom** is new: four sections (weather drivers, next-hour forecast, about-this-rating, technical details) fed by a **separate** read, `get_city_newest(city_key)`, that Aaron (software-dashboard) adds to `dlrcore.datalayer`, plus a separate detail JSON endpoint and a separate detail script that polls it and rewrites the sections in place.
 
 The single largest grounding result: the anon publishable key has **`SELECT on public.city_rating` directly** plus a permissive read policy — not only the `latest_rating` view (`[VERIFIED: supabase/migrations/20261026195124_expose_latest_rating.sql:128-139]`). This is why `get_city_newest` must read `city_rating` and **not** `latest_rating`: the detail page needs 8 raw columns the view does not expose (`station_id`, `temp_source`, `wind_source`, `solar_source`, `wind_speed_ms`, `wind_direction_deg`, `air_temp_c`, `wind_perp_ms`) — the view's select list lacks all of them (`[VERIFIED: supabase/migrations/20261026195124_expose_latest_rating.sql:48-85]`).
 
 **Primary recommendation:** Build `frontend/citydetail/` as a thin consumer that follows the `_city_page` pattern for the top and mirrors the `live.js` contract (poll, no-store, one-in-flight, stop-when-hidden, text-and-attributes-only, monotonic timer, no wall clock) for the bottom. The first plan **cannot** render real detail data until Aaron ships `get_city_newest`; plan against the D-02 signature and stub `dlrcore.datalayer.get_city_newest` in tests until it lands.
+
+## Post-merge re-check (2026-11-30, after merging origin/feature/dashboard)
+
+This file was first written against the pre-merge tree. The merge brought in software-dashboard Phases 2-3 (overview at `/`, shared slug map, split headline, summary recount, axe/contrast/value-match tooling). Re-verified against the merged tree; the findings below **override** any conflicting statement lower in this file.
+
+**Unchanged (still true):** `get_city_newest` is **still absent** from `dlrcore/datalayer.py` (that file is untouched by the merge; `get_latest_ratings` at line 188, `get_day_ahead_upcoming` at line 197), so A1/Open Question 1 stand. The `_city_page` pattern, `payload.py` entry shape (adds keys only), `states.py` rules, `datalayer.py`, `supabase.py`, `city_rating` schema facts, and every D-0x decision are unchanged. `dlrcore/tests/fixtures.py` `row()` is still `latest_rating`-shaped; the merge only adds `rows_all_states()` after it.
+
+**Changed — the planner must act on these:**
+
+1. **The route `/city/<slug>/` already exists, and the overview cards already link to it.** `frontend/frontend/urls.py:23` is `path("city/<str:slug>/", views.city_redirect, name="city")`, a temporary 302 to `/history/?category=<Name>` (unknown slug: 302 to `/`). `homepage/views.py` uses `reverse("city", ...)` in two places (the card `href` at line 108 and the `?category=` redirect at line 90). Its docstring says "dashboard-detail takes this route over later", and `dlrcore/states.py:44-61` supplies the shared map: `CITY_SLUGS`, `slug_for_key`, `key_for_slug`. So:
+   - **D-11/D-12 are partly obsolete.** There is no "Details link to add to `home.html`": `home.html` is no longer the landing page (only History/Forecast extend it), and the overview cards **are** the entry. The shared-file edit is a **replacement** of the existing `urls.py` line (point `city/<slug>/` at the detail view, add `city/<slug>/data/`), not an addition; plus `INSTALLED_APPS` (one line, `settings.py:94-103`).
+   - **URL name.** D-11 locks `city_detail`, but `homepage/views.py:90,108` call `reverse("city")`. Either (a) register the detail view under the existing name `city` (no homepage edit, recommended), or (b) use `city_detail` and edit two `homepage/views.py` lines. Needs a decision before planning locks the URL task (see Open Question 6).
+   - **Use `dlrcore.states.key_for_slug`**, not a new `KEY_BY_SLUG` dict (the Code Example below is superseded).
+   - **`city_redirect` becomes dead code** and four existing foundation tests assert the old behavior (see Pitfall 7).
+2. **`base.html` still has no head or script block.** FOUNDATION-INTERFACE.md ("Changing the foundation") says a head block for a second stylesheet is "the one template change the detail workstream is known to need" and is made in software-dashboard. Until then `detail.html` can only add its stylesheet/script from inside `{% block content %}` (a `<link rel="stylesheet">` is valid in body; `<script defer>` works), or Aaron adds the block. See Pitfall 8.
+3. **`live.js` owns the attribute `data-city`.** `validPayload` (line 606) and `renderSummary` (line 379) query every `[data-city]` element in `main`, and `validPayload` rejects the whole payload if any such element's key is not a city in the payload. The detail sections must **not** use `data-city` (use another hook, e.g. `data-detail-city` or none). See Pitfall 9.
+4. **`live.js` size/contract changed.** 25,311 bytes (cap `MAX_BYTES = 26 * 1000` in `test_script_static.py`), `window.DLRLive` frozen at line 822; fetch/poll lifecycle at lines 699-820; `showVariant` (194-240) falls back to the old `headline` slot when the page has no `headline-figure` slot, so the existing `_city_panel.html` still works unchanged on the detail page. `test_script_static.py` FORBIDDEN list gained `alert(`, `confirm(`, `prompt(`, `new Audio` (no pop-up/sound on a state change); the detail script's own static test should carry the same list.
+5. **The panel no longer matches the overview card.** The overview card (`overview.html`) is its own markup with `headline-figure`/`headline-words`, `provisional`, `until`, and an estimate label; `_city_panel.html` (which the detail page includes) has only the plain `headline`, no Provisional badge, no "Current until", no estimate label. The detail page's top therefore matches the card's state, headline and freshness (success criterion 1) but **not** these three extras. Flag to the owner: should the detail top show "Provisional" / "Current until" / the estimate label? (Open Question 7). The panel now includes `_state_badge.html` (shared by both).
+6. **Wording guard gained an `allow=` parameter** (`violations(text, allow=())`, `test_wording.py`): exact, case-sensitive phrase replacement, used for the capitalised STA-05 "Provisional" badge only. It does **not** cover `rating_basis` text (lower-case "provisional", "static", "UTC"), so Pitfall 2's scope-by-selector rule still applies. `every_page_response` now yields the overview instead of Home; the guard still only covers `dlrcore`/`homepage` pages, so the detail workstream's own copy of the check is still needed.
+7. **Foundation tests that mention `/city/...`** and will change when the route is taken over (all are Aaron's files; detail does not edit them): `homepage/test_overview.py` (lines ~139-170), `dlrcore/tests/test_no_secret_in_output.py` (line 69), `dlrcore/tests/test_page_time_bound.py` (line 193), `homepage/test_overview_browser.py` (`CardNavigationTests`, written to accept either `/history/` or `/city/` landing).
+8. **`ONE_CARD_URL` in `dlrcore/tests/browser.py` is `/history/`.** History is Phase 2 territory (replace/redirect), so Phase 1 does not change it; the detail app's own browser tests load their own URL by subclassing `PlaywrightTestCase`/`LiveTestCase`.
+9. **`test_hygiene.py` `SCANNED = ("dlrcore", "homepage", "frontend")`** (no `print`, no secret literal, `requests` only in `dlrcore.supabase`) does not cover `citydetail`; `test_no_cross_city.py` `SCANNED` (line 15) is still `("dlrcore", "homepage")`. Both are foundation files; run the same checks in the detail app's own tests (already planned for the cross-city scan; add hygiene).
+10. **Citation drift (do not trust old line numbers):** `_city_page` is `homepage/views.py:35-76`; `formatting.py`: `amps_display` 58, `whole_percent` 66, `headline_for_percent` 85, `parse_timestamp` 110, `central_time_display` 136, `central_datetime_display` 147 (hand-built clock helpers 125-157; a new `split_headline` at 94 is the only addition, no °F/mph/UTC helper); `payload.py`: entry `reasons` 110, `banner_for` 224; `states.py`: `CITIES` 31, `decide_state` 241; `test_wording.py` word list ~35-58; `test_no_secret_in_output.py` static-file scan ~103-119; `live.js` panel/age/banner/poll code is at the line numbers named above. FOUNDATION-INTERFACE.md grew by 91 lines, so every `FOUNDATION-INTERFACE.md:NNN` cite in this file is stale: find the passage by its section heading ("Changing the foundation", "Test helpers", "The page script").
+11. **No new constraint from software-dashboard Phases 2-3 on the detail page itself.** Phase 3's dependency on the detail workstream is waived (03-CONTEXT D-01); TEST-RESULTS.md lists the detail view's share as pending; the README Pages table row for `/city/<slug>/` says "temporary redirect to History ... until the detail view ships" and will need a one-line update when the route is taken over (tell Aaron). The UI-SPEC's stylesheet rule stands (FOUNDATION-INTERFACE.md "Stylesheet ownership": link `style.css`, own file for detail-only rules, no new tokens).
 
 <user_constraints>
 ## User Constraints (from CONTEXT.md)
@@ -130,10 +154,10 @@ The single largest grounding result: the anon publishable key has **`SELECT on p
 ### System Architecture Diagram
 
 ```
-  Operator clicks "Details" on a city card (homepage/home.html, D-12)
+  Operator clicks a city card on the overview (overview.html already links /city/<slug>/)
         |
         v
-  GET /city/<slug>/   (URL name city_detail, detail app urls.py, D-11)
+  GET /city/<slug>/   (replaces the temporary city_redirect; URL name city or city_detail, see Post-merge re-check)
         |
         v
   +-------------------------- detail view (citydetail/views.py) --------------------------+
@@ -191,10 +215,11 @@ frontend/citydetail/                      # new app (startapp)
 **When to use:** The top half of the detail page follows this exactly.
 **Example:**
 ```python
-# Source: frontend/homepage/views.py:26-66 (the worked example, FOUNDATION-INTERFACE.md:180-221)
+# Source: frontend/homepage/views.py:35-76 (the worked example; FOUNDATION-INTERFACE.md "A new page")
+from dlrcore.states import key_for_slug
 @never_cache
 def city_detail(request, slug):
-    key = KEY_BY_SLUG.get(slug)            # slug -> city key, 4 fixed slugs (D-11)
+    key = key_for_slug(slug)               # shared slug map, exact and case sensitive; None = no city (D-11)
     context = {"nav": "", "city": None, ...}
     if key is None:
         return render(request, "citydetail/detail.html", context)  # page, no card, 200
@@ -285,7 +310,7 @@ with mock.patch("dlrcore.datalayer.get_city_newest") as m:
 | Live service config | None new. The read uses the existing Supabase publishable key via `dlrcore` (DATA-01); no new service, tag, or dashboard. | None |
 | OS-registered state | None. No scheduled task, no process registration. | None |
 | Secrets/env vars | None new. `SUPABASE_URL`/`SUPABASE_PUBLISHABLE_KEY` are read by `dlrcore.settings`/`supabase` only; the detail app never touches them `[VERIFIED: frontend/frontend/settings.py:30-31; frontend/dlrcore/supabase.py:51-55]`. | None |
-| Build artifacts | Three shared-file edits are needed and must be flagged to Aaron (D-12): `frontend/frontend/urls.py` (one `path("city/", include(...))`), `frontend/frontend/settings.py` `INSTALLED_APPS` (add `citydetail`, currently `['dlrcore','homepage']` `[VERIFIED: frontend/frontend/settings.py:94-103]`), `frontend/homepage/templates/home.html` (the "Details" link). | Plan each as its own small, reversible edit; tell Aaron. |
+| Build artifacts | Shared-file edits to flag to Aaron (post-merge, D-12 revised): `frontend/frontend/urls.py` (**replace** line 23, the `city_redirect` route, with the detail include; do not add a second `city/<slug>/` route or the first match wins), `frontend/frontend/settings.py` `INSTALLED_APPS` (add `citydetail`, currently `['dlrcore','homepage']` `[VERIFIED: frontend/frontend/settings.py:94-103]`), `frontend/homepage/views.py` (`city_redirect`, lines 126-139, becomes dead; removal and the four foundation tests listed in Pitfall 7 are Aaron's), `frontend/README.md` Pages table row for `/city/<slug>/` (says "temporary redirect"). **No `home.html` edit**: the overview cards already link to `/city/<slug>/`. | Plan each as its own small, reversible edit; tell Aaron. |
 
 ## Common Pitfalls
 
@@ -319,21 +344,33 @@ with mock.patch("dlrcore.datalayer.get_city_newest") as m:
 **Why it happens:** `age_minutes`/`is_stale`/`is_provisional` are computed-at-request-time columns of the view, not stored on the table.
 **How to avoid:** The detail sections label by the row's own `valid_time` (D-09), not by an age column. Freshness for the top half still comes from the card (which reads the view). The detail "as of" uses `central_time_display(parse_timestamp(row["valid_time"]))`.
 
+### Pitfall 7: Taking over `/city/<slug>/` breaks four foundation tests that assert the temporary redirect
+**What goes wrong:** Replacing `city_redirect` makes these existing tests fail: `homepage/test_overview.py` `test_each_slug_redirects_to_history_for_its_city` and `test_an_unknown_slug_redirects_to_the_overview` (302s), `test_following_a_city_link_ends_on_history_with_that_panel` (redirect chain), the `/city/austin/` and `/city/atlantis/` 302 assertions in `dlrcore/tests/test_no_secret_in_output.py:69` and `dlrcore/tests/test_page_time_bound.py:193`. D-11 also directly contradicts the old unknown-slug behavior (302 to `/`) by requiring 200 with no card.
+**Why it happens:** The overview phase built the route as a placeholder and wrote tests against it; the detail workstream is told not to edit foundation tests (FOUNDATION-INTERFACE.md "Changing the foundation").
+**How to avoid:** Plan a coordination task: the detail plan that swaps the route is paired with a note to Aaron (software-dashboard) to update or retire those tests in the same merge, and adds the detail page states to `every_page_response` and `citydetail` to the two `SCANNED` tuples. Until then the detail workstream runs the equivalent checks in its own tests. The browser tests (`CardNavigationTests`) already accept either landing and need no change. A plan task that edits the foundation tests itself would contradict the locked ground rule, so make it a checkpoint, not a silent edit.
+
+### Pitfall 8: No place to add the detail stylesheet or script
+**What goes wrong:** `dlrcore/base.html` has `{% block title %}`, `heading`, `nav` and `content` only: there is no `<head>` block and no scripts block, so `detail.css` and `detail.js` cannot be linked through the normal extension points.
+**Why it happens:** The shell was built for one stylesheet and one script; FOUNDATION-INTERFACE.md says the second-stylesheet head block is "the one template change the detail workstream is known to need" and is made by software-dashboard.
+**How to avoid:** Pick one in the plan and say so: (a) ask Aaron to add `{% block head %}` and `{% block scripts %}` (additive) before the first template task; or (b) link `<link rel="stylesheet">` and `<script src defer>` from inside `{% block content %}` of `detail.html` (valid HTML, no foundation edit; the detail script and `live.js` are independent, so their load order does not matter). Do not edit `base.html` from this workstream.
+
+### Pitfall 9: `data-city` on any detail element can reject the whole live payload
+**What goes wrong:** `live.js` `validPayload` rejects an answer (and the page falls to its unavailable handling) when any `[data-city]` element in `main` carries a key that is not in the payload; `renderSummary` counts every `[data-city]` as a card. A detail section marked `data-city="austin"` (slug, lower case) is not a city key and would trip it.
+**Why it happens:** `data-city` is the foundation's panel hook (`FOUNDATION-INTERFACE.md` hook table, `live.js:182,379,606`).
+**How to avoid:** Use `data-city` only on the one included `_city_panel.html` section (its value is the city **key**, e.g. `AUSTIN`). Give the detail sections different hooks (e.g. `data-detail-section="drivers"`) and add a view test that exactly one `[data-city]` exists on a known-city page and none on the unknown-slug page.
+
 ## Code Examples
 
-### Slug ↔ city-key mapping (D-11) — the four published slugs
+### Slug ↔ city-key mapping (D-11) — use the shared map
 ```python
-# Source: D-11 (CONTEXT) + CITIES tuple (frontend/dlrcore/states.py:31-36)
-# The internal key never appears in a URL or on screen.
-KEY_BY_SLUG = {
-    "austin": "AUSTIN",
-    "corpus-christi": "CORPUS_CHRISTI",
-    "midland": "MIDLAND",
-    "el-paso": "EL_PASO",
-}
-# URL: path("<slug:slug>/", views.city_detail, name="city_detail")
-#      path("<slug:slug>/data/", views.city_detail_data, name="city_detail_data")
-# included under "city/" in frontend/frontend/urls.py
+# Source: frontend/dlrcore/states.py:44-61 (CITY_SLUGS, slug_for_key, key_for_slug), added by software-dashboard Phase 2.
+# The four slugs are austin, corpus-christi, midland, el-paso. The internal key never appears in a URL or on screen.
+from dlrcore.states import key_for_slug, slug_for_key     # do NOT define a second dict
+# URL (replaces frontend/frontend/urls.py:23, the temporary city_redirect):
+#      path("city/", include("citydetail.urls"))  with  "<str:slug>/" -> city_detail  and  "<str:slug>/data/" -> city_detail_data
+#      (use <str:slug>, not <slug:slug>: unknown or odd slugs must reach the view and render the no-card page, D-11)
+# The URL name must stay resolvable as reverse("city", args=[slug]) for homepage/views.py:90,108,
+# or those two lines change with it (Open Question 6).
 ```
 
 ### Composing a detail section's "Details for" / "as of" line
@@ -418,6 +455,17 @@ details_time = central_time_display(vt) if vt else None # "2:00 PM CST" or None
    - What we know: `banner_for` reads only the card's read status, so it will NOT fire when only `get_city_newest` fails `[VERIFIED: frontend/dlrcore/payload.py:147-163]`. UI-SPEC moves that case to the note slot.
    - Recommendation: implement the note-slot handling (UI-SPEC); the plan should treat the detail-read failure as a per-section state, independent of the shared banner. Flag the D-03 wording amendment to the owner.
 
+6. **URL name for the detail route (post-merge).**
+   - What we know: D-11 says `city_detail`; the existing name `city` is used by `homepage/views.py:90,108` (`reverse("city", ...)`) and by the overview tests.
+   - Recommendation: register the detail view as `name="city"` (zero edits in `homepage`) and drop the `city_detail` name, or keep `city_detail` and ask Aaron for the two-line `reverse` change. Owner/Aaron decision; flag in the first plan.
+
+7. **Provisional badge, "Current until" and estimate label on the detail top (post-merge).**
+   - What we know: the overview card shows them; `_city_panel.html` (used by the detail page) does not. Success criterion 1 asks only for state, headline and freshness.
+   - Recommendation: plan to the criterion (panel as is); flag to the owner that the detail top will not show those three extras unless Aaron adds them to the shared panel.
+
+8. **Foundation-test updates when the route is taken over (post-merge, Pitfall 7).**
+   - Recommendation: a `checkpoint:human-action` in the route-swap plan; Aaron updates or retires the four redirect tests and extends `SCANNED`/`every_page_response`.
+
 ## Environment Availability
 
 | Dependency | Required By | Available | Version | Fallback |
@@ -468,6 +516,11 @@ details_time = central_time_display(vt) if vt else None # "2:00 PM CST" or None
 - [ ] `citydetail/tests/test_detail_browser.py` — Playwright: poll-in-place, collapse persists, stop-when-hidden, no blink/scroll/focus-move
 - [ ] `citydetail/tests/test_wording.py` / `test_no_cross_city.py` / `test_no_secret_in_output.py` — the three guards re-run against this app until Aaron adds its states/app to the foundation tests (CONTEXT discretion; `test_no_cross_city.SCANNED` is currently `("dlrcore","homepage")` `[VERIFIED: frontend/dlrcore/tests/test_no_cross_city.py:15]`)
 - [ ] Stub helper for `get_city_newest` (`mock.patch("dlrcore.datalayer.get_city_newest")`) until Aaron ships it
+- [ ] Hygiene checks for `citydetail` (no `print`, no secret literal, no `requests` import) — `test_hygiene.py` `SCANNED` is `("dlrcore", "homepage", "frontend")` and does not cover the new app
+- [ ] A static test for `detail.js` mirroring `test_script_static.py` (FORBIDDEN list now includes `alert(`, `confirm(`, `prompt(`, `new Audio` as well as `innerHTML`, `Date`, `localStorage`, `location.reload`)
+- [ ] View test: exactly one `[data-city]` element on a known-city page, none on the unknown-slug page (Pitfall 9)
+- [ ] Reuse `dlrcore.tests.fixtures.rows_all_states()` (one row per city in a different state) for the card half; build `city_rating`-shaped rows only for the detail half
+- [ ] Route-takeover coordination with Aaron: four foundation tests assert the old 302 (Pitfall 7)
 
 ## Security Domain
 
@@ -524,6 +577,8 @@ details_time = central_time_display(vt) if vt else None # "2:00 PM CST" or None
 - Architecture: HIGH — the worked `_city_page` + `live.js` contracts were read verbatim; the detail app is a thin, documented consumer
 - Pitfalls: HIGH — each is tied to a verified file/line (view omissions, wording word list, NULL forecast status, computed-only columns)
 - Open questions: the only genuine unknown is Aaron's final `get_city_newest` signature (A1), which D-01 explicitly gates the first real-data plan behind
+
+**Post-merge re-check:** 2026-11-30 (see the section after the Summary). Sources re-read after the merge: `homepage/views.py`, `homepage/templates/{home,overview}.html`, `frontend/urls.py`, `dlrcore/{payload,states,formatting}.py` diffs, `dlrcore/static/dlrcore/live.js` (selectors, size), `dlrcore/templates/dlrcore/{base,_city_panel,_state_badge}.html`, the test-file diffs for wording, secret, script-static and fixtures, `test_hygiene.py`, `test_no_cross_city.py`, `homepage/test_overview*.py`, `README.md`, FOUNDATION-INTERFACE.md "Changing the foundation", HANDOFF.md (only its setup text changed).
 
 **Research date:** 2026-11-30
 **Valid until:** 2026-12-30 (stable repo; re-check once `get_city_newest` ships and the DATA-03/DET-06 doc edits land)
