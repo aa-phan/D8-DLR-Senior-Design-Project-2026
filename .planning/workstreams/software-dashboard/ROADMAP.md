@@ -128,7 +128,28 @@ Plans:
   3. The five-second test (UI-03) and the ISO 9241 usability review are run with recorded results: task success out of N attempts, the operator response time against a numeric bar the team sets before the test, and each finding filed against a requirement ID.
   4. The dashboard results are ready to replace the placeholders in the Test and Evaluation Report's Software section.
 
-**Plans**: TBD
+Dependency waiver: the dashboard-detail dependency is unmet and waived by 03-CONTEXT D-01; the detail view's share is listed as pending in TEST-RESULTS.md (D-02).
+
+**Plans:** 8 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md - Value-match checker: independent oracle, slot collector, comparer, fixture twin and negative controls (wave 1)
+- [ ] 03-02-PLAN.md - Five injected faults on the overview with screenshots; ch. 5.2 sentence for the missing-status display (wave 1)
+- [ ] 03-03-PLAN.md - Tester fixtures A and B with payload-derived keys and the DEBUG-only five-second runner (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-04-PLAN.md - value_match and observe_refresh commands; live value match attempted once (wave 2)
+- [ ] 03-05-PLAN.md - TEST-RESULTS.md with pre-registered bars committed alone, recording sheet, scoring and the check_results gate (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-06-PLAN.md - Domain review template, facilitator protocol, automated evidence and pending detail-view checks in TEST-RESULTS.md, Whole user experience row set to partial (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion; human checkpoints)*
+- [ ] 03-07-PLAN.md - Pre-flight, owner freezes the bars and the lag bar, then the team runs the review, sessions, live value match, hourly observation and T&E skeleton (wave 4, checkpoints)
+
+**Wave 5** *(blocked on 03-07)*
+- [ ] 03-08-PLAN.md - Result tables from check_results, paste map to the T&E skeleton, final gate (wave 5)
 
 ## Progress
 
@@ -136,4 +157,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
 | 2. Overview page | 7/7 | Complete    | 2026-11-29 |
-| 3. Integration and usability review | 0/TBD | Not started | - |
+| 3. Integration and usability review | 0/8 | Not started | - |
