@@ -4,13 +4,26 @@
 
 This is the one place Phase 3 writes its results (decision D-11). It is laid out to paste into the Software section of the Test and Evaluation report. It does not edit that report, which belongs to the whole team.
 
-Three markers show what is still open:
+Every result section is filled. The two markers that held a place for a person's action or for automated output have all been replaced, and none remains. One marker is still used on purpose:
 
-- PENDING-HUMAN: a person must act (run a session, write a review, confirm a bar). The gate stays open until it is gone.
-- PENDING-RESULTS: plan 03-06 or 03-08 fills the section from automated output. The gate stays open until it is gone.
 - PENDING-DETAIL: a detail-view check (decision D-02) that is reported and never blocks.
 
-The section layout will be adapted to the Software-section skeleton from the Test and Evaluation report in plan 03-08, once the owner provides it in plan 03-07.
+The owner chose on 2026-11-30 to go without the Software-section skeleton from the Test and Evaluation report, so no section here is laid out against it. The Paste map below lists one generic paste-ready table or section per criterion, and the owner maps them into the T&E report. That choice is recorded as OWNER-NO-SKELETON under Known limits and waivers.
+
+## Paste map
+
+No skeleton exists, so this map does not name T&E placeholders. Each row below is one criterion, the section of this document that holds its table or lines, and its status. Copy the tables as they stand; each states the command and the date that produced it.
+
+| Criterion | Paste from | What it holds | Status |
+| --- | --- | --- | --- |
+| Criterion 1, value match | Criterion 1: displayed values match their source rows | The fixture twin run and the live run table | pass: 175 fields live, 0 mismatches |
+| Criterion 2, injected faults | Criterion 2: injected faults show the documented display | Five fault rows with the proving test and the screenshot | pass |
+| SW-F12, refresh observation | SW-F12 end to end: a new hourly row reaches the overview | The bar, the cities observed and the per-city lag table | pass: 4 of 4 cities within 300 s |
+| Criterion 3, usability (UI-03, UI-17, UI-19) | Criterion 3: usability review | The domain review, five-second test and timed-task sections, each reading not run | waived by owner, not met |
+| Findings | Findings by requirement ID | No table: the findings were waived, none were collected | waived by owner |
+| ISO 9241 rows (SW-NF3) | ISO 9241 rows this evidence supports (SW-NF3) | Six rows, each saying what the evidence shows | partial, not claimed as met |
+| Pending detail-view checks | Pending detail-view checks (D-02) | One line per check, to run when the detail view exists | pending by design, never blocking |
+| Limits and waivers | Known limits and waivers | The owner records, the dependency waiver and every accepted limit | for the report author to cite |
 
 ## Pre-registered bars
 
@@ -33,6 +46,13 @@ Bars dated: 2026-11-29
 ## Criterion 1: displayed values match their source rows
 
 The value-match checker compares every displayed value, unit label and Central Time label with what the source row implies. Its oracle is written from the requirement text and shares no code with the dashboard. It has two runs: a fixture twin that lives in the test suite (so it cannot silently rot), and a run against the live database.
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| Fixture twin (plan 03-01) | 42 tests: 12 in headless Chromium, 30 without a browser | OK, none skipped |
+| Live run (plan 03-04) | 175 fields over the overview, History and Forecast pages for four cities, at 1366 by 768 | 0 mismatches, 0 unclaimed, 0 indeterminate: pass |
+
+The live figures are copied from 03-VALUE-MATCH-LIVE.md and the verdict matches `manage.py check_results --report`, generated on 2026-11-30.
 
 ### Fixture twin (plan 03-01)
 
@@ -124,15 +144,15 @@ One hourly write is one observation, so this shows that write cycle met the bar,
 
 ## ISO 9241 rows this evidence supports (SW-NF3)
 
-SW-NF3 asks that operators interpret ratings and alerts without additional guidance, and its acceptance is the SW-F12 usability review. The rows below are the ISO 9241-11 outcomes (effectiveness, efficiency, satisfaction) and the ISO 9241-210 rows (users involved, design driven by evaluation, whole user experience) that this evidence supports. The status column repeats the status in ISO-9241-TRACEABILITY.md; the result column says what is shown so far. Cells that depend on the sessions read PENDING-RESULTS until plan 03-08 fills them from `check_results --report`. No row is claimed as more complete than its evidence.
+SW-NF3 asks that operators interpret ratings and alerts without additional guidance, and its acceptance is the SW-F12 usability review. The rows below are the ISO 9241-11 outcomes (effectiveness, efficiency, satisfaction) and the ISO 9241-210 rows (users involved, design driven by evaluation, whole user experience) that this evidence supports. The status column repeats the status in ISO-9241-TRACEABILITY.md; the result column says what is shown so far. The owner waived the sessions and the review on 2026-11-29, so the cells that depend on them say not run and claim nothing. The cells were filled on 2026-11-30 from the tables above, which come from `manage.py check_results --report`. No row is claimed as more complete than its evidence.
 
 | Principle | Part | Requirement IDs | Status in ISO-9241-TRACEABILITY.md | Result |
 | --- | --- | --- | --- | --- |
-| Effectiveness | ISO 9241-11 | UI-03 | covered | Five-second test and task success against the pre-registered bars. PENDING-RESULTS until the five sessions are run. |
-| Efficiency | ISO 9241-11 | UI-17 (response time) | gap (approved) | Median seconds per timed task against the bar. PENDING-RESULTS until the sessions are run. |
-| Satisfaction | ISO 9241-11 | UI-17 (satisfaction rating) | gap (approved) | Mean of the 1 to 5 ratings against the bar. PENDING-RESULTS until the sessions are run. |
-| Users involved throughout design and development | ISO 9241-210 | UI-03, UI-19 | partial | The domain review recorded in DOMAIN-REVIEW.md before session 1, and the five testers. PENDING-RESULTS until the review and the sessions are done. |
-| Design driven and refined by user-centred evaluation | ISO 9241-210 | UI-03 | process evidence | Findings filed against requirement IDs in the findings table above. PENDING-RESULTS until the findings are in. |
+| Effectiveness | ISO 9241-11 | UI-03 | covered | Not run (waived by owner, 2026-11-29). No tester answered the five-second questions or the timed tasks, so no effectiveness result exists. The value match (175 fields live, 0 mismatches) shows the displayed values equal their source rows. That is evidence about the display, not about testers. |
+| Efficiency | ISO 9241-11 | UI-17 (response time) | gap (approved) | Not run (waived by owner, 2026-11-29). No task was timed, so there is no median against the response-time bar. The only timing evidence is the SW-F12 data lag (97, 27, 79 and 11 s write to page, against 300 s). That measures data timeliness, not how fast a person completes a task. |
+| Satisfaction | ISO 9241-11 | UI-17 (satisfaction rating) | gap (approved) | Not run (waived by owner, 2026-11-29). No rating was collected, so there is no mean against the satisfaction bar. |
+| Users involved throughout design and development | ISO 9241-210 | UI-03, UI-19 | partial | Not run (waived by owner, 2026-11-29). No domain review took place and no tester took part, so the row shows no user involvement and stays partial. |
+| Design driven and refined by user-centred evaluation | ISO 9241-210 | UI-03 | process evidence | No findings were collected, because the review and the sessions did not run, and the findings table says so. Only automated checks (the value match and the five fault displays) are on record; nothing here comes from user evaluation. |
 | Whole user experience | ISO 9241-210 | UI-03, UI-16 | partial | The overview, History and Forecast pages are reviewed in SD-3. The detail view's share is pending until dashboard-detail Phase 2 completes (D-02), so this row stays partial; it was process evidence before Phase 3. |
 
 The Efficiency and Satisfaction rows keep the status gap (approved), which the owner approved at plan 01-03. The traceability list needs at least three gap rows, and the third is the ISA-101 Performance row.
@@ -175,7 +195,10 @@ PENDING-DETAIL: the Whole user experience row of ISO-9241-TRACEABILITY.md is rev
 
 Each limit has its reason and who accepted it. A bar that is missed after the sessions is written here as missed, with a finding against its requirement ID; plan 03-08 adds it.
 
-- OWNER-WAIVER: 2026-11-29 | UI-03, UI-17, UI-19 | The owner waived the human usability work on 2026-11-29 ("we don't need testers and reviewers"): the five-second test (UI-03), the timed tasks and the satisfaction rating (UI-17) and the ISO 9241 domain review (UI-19) were not run, by the owner's decision and not because of any result. Their results read "not run (waived by owner)". A waived check is not passed and not met, and criterion 3 is not claimed as met. No tester session, rating, time, reviewer or finding exists, and none is invented. No bar line was changed by the waiver. check_results reports these checks as waived and exits 4 (complete with waivers) once everything else is complete, never 0. The waiver can be withdrawn: remove this line and the waiver markers in DOMAIN-REVIEW.md, USABILITY-RECORDING-SHEET.csv and the findings section below, then run the sessions. The T&E Software-section skeleton (D-11) and the hourly observation (SW-F12) are not part of this waiver and stay open.
+Bars missed: none. `manage.py check_results` on 2026-11-30 reports no failed verdict: the live value match and the SW-F12 lag pass, and the three usability verdicts are waived, which is neither a pass nor a miss. Criterion 3 is not claimed as met.
+
+- OWNER-WAIVER: 2026-11-29 | UI-03, UI-17, UI-19 | The owner waived the human usability work on 2026-11-29 ("we don't need testers and reviewers"): the five-second test (UI-03), the timed tasks and the satisfaction rating (UI-17) and the ISO 9241 domain review (UI-19) were not run, by the owner's decision and not because of any result. Their results read "not run (waived by owner)". A waived check is not passed and not met, and criterion 3 is not claimed as met. No tester session, rating, time, reviewer or finding exists, and none is invented. No bar line was changed by the waiver. check_results reports these checks as waived and exits 4 (complete with waivers) once everything else is complete, never 0. The waiver can be withdrawn: remove this line and the waiver markers in DOMAIN-REVIEW.md, USABILITY-RECORDING-SHEET.csv and the findings section below, then run the sessions. The T&E Software-section skeleton (D-11) and the hourly observation (SW-F12) were not part of this waiver: the observation was recorded on 2026-11-30 (see its section), and the skeleton has its own record on the next line.
+- OWNER-NO-SKELETON: 2026-11-30 | The owner said "go without" the T&E Software-section skeleton, so 03-TE-SKELETON.md will not be provided and none is written. This document is not laid out against it: the Paste map lists generic paste-ready tables, one per criterion, and the owner maps them into the T&E report. The record is the owner's decision and not a result. check_results reads a missing skeleton as complete only because of this line, shows it as waived, and exits 4 at best, never 0. To withdraw it, remove this line and supply 03-TE-SKELETON.md.
 - Dependency waiver (D-01). The ROADMAP says Phase 3 depends on the last phase of the dashboard-detail workstream. That dependency is unmet: 0 of 2 phases complete on 2026-11-30. The owner waived it on 2026-11-30, so Phase 3 runs on the overview, the History page and the Forecast page. The detail view's share of criterion 1 and criterion 3 is listed under Pending detail-view checks and does not block the gate (D-02). The waiver is deliberate and reversible: the detail view's share is added later without redoing these results.
 - Task 3 lands on the History page. "Open El Paso's details and come back." opens the History page for El Paso, which says "Rating history is not available on this page yet.", because the detail view is not built. A tester finding about it is filed against OVR-03 or DET-03, and the task wording is not changed.
 - Cards may grow taller when a state changes (WR-01 and WR-02, owner-accepted Phase 2 limits). Testers may notice; any finding is filed against UI-04 and not fixed in Phase 3.

@@ -282,7 +282,10 @@ class ResultsEvidenceTests(SimpleTestCase):
         whole = " ".join(by_name["Whole user experience"])
         self.assertIn("partial", whole)
         self.assertNotRegex(whole, r"(?i)\bcovered\b")
-        self.assertIn("PENDING-RESULTS", " ".join(" ".join(row) for row in rows))
+        for outcome in ("Effectiveness", "Efficiency", "Satisfaction"):
+            with self.subTest(outcome=outcome):
+                self.assertIn("waived by owner, 2026-11-29", by_name[outcome][4])  # nothing is claimed
+        self.assertNotIn("PENDING-RESULTS", " ".join(" ".join(row) for row in rows))
 
     def test_known_limits_hold_the_waiver_and_every_accepted_limit(self):
         section = self.sections[LIMITS]
@@ -308,3 +311,140 @@ class ResultsEvidenceTests(SimpleTestCase):
     def test_no_em_or_en_dash(self):
         self.assertNotIn(EM_DASH, self.text)
         self.assertNotIn(EN_DASH, self.text)
+
+
+PASTE_MAP = "Paste map"
+PASTE_HEADER = ["Criterion", "Paste from", "What it holds", "Status"]
+OBSERVATION_PATH = ur.PHASE_DIR / ur.OBSERVATION_FILE
+SKELETON_PATH = ur.PHASE_DIR / ur.SKELETON_FILE
+WAIVED_SECTIONS = ("Domain review (UI-19)", "Five-second test (UI-03)", "Timed tasks and satisfaction (UI-17)")
+SF12 = "SW-F12 end to end: a new hourly row reaches the overview"
+USABILITY = "Criterion 3: usability review"
+
+
+def headings_of(text):
+    return {line.lstrip("#").strip() for line in text.splitlines() if re.match(r"^#{1,6} ", line)}
+
+
+def table_lines(section):
+    return [line.strip() for line in section.splitlines() if line.strip().startswith("|")]
+
+
+def subsection(section, name):
+    return section.split(f"### {name}")[1].split("###")[0]
+
+
+class FinishedResultsTests(SimpleTestCase):
+    """The finished state of TEST-RESULTS.md: every figure from the gate, nothing the evidence does not show."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.text = read(RESULTS_TEXT_PATH)
+        cls.sections = ur._sections(cls.text)
+        cls.evaluation = ur.evaluate(ur.default_paths())
+        cls.report = ur.report_markdown(cls.evaluation)
+
+    def test_the_paste_map_points_every_criterion_at_an_existing_heading(self):
+        header, rows = table_rows(self.sections[PASTE_MAP])
+        self.assertEqual(header, PASTE_HEADER)
+        headings = headings_of(self.text)
+        for row in rows:
+            with self.subTest(row=row[0]):
+                self.assertTrue(all(row), row)
+                self.assertIn(row[1], headings)
+        pasted = " ".join(row[1] for row in rows)
+        for needle in ("Criterion 1", "Criterion 2", "SW-F12", "Criterion 3", "ISO 9241", "Pending detail-view"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, pasted)
+        order = list(self.sections)
+        self.assertLess(order.index(PASTE_MAP), order.index("Pre-registered bars"))
+
+    def test_a_skeleton_is_mapped_placeholder_by_placeholder_or_the_owner_recorded_going_without(self):
+        if SKELETON_PATH.is_file() and SKELETON_PATH.read_text(encoding="utf-8").strip():
+            left = " ".join(row[0] for row in table_rows(self.sections[PASTE_MAP])[1])
+            for line in SKELETON_PATH.read_text(encoding="utf-8").splitlines():
+                placeholder = line.lstrip("#").strip()
+                if placeholder:
+                    with self.subTest(placeholder=placeholder):
+                        self.assertIn(placeholder, left)
+        else:
+            found, problems = ur.parse_no_skeleton(self.text)
+            self.assertEqual(problems, [])
+            self.assertIsNotNone(found, "no skeleton file and no OWNER-NO-SKELETON record")
+            self.assertEqual(self.evaluation.no_skeleton, found)
+            self.assertNotEqual(self.evaluation.exit_code, 0)
+
+    def test_no_pending_human_or_results_marker_and_the_detail_lines_remain(self):
+        self.assertNotIn("PENDING-HUMAN", self.text)
+        self.assertNotIn("PENDING-RESULTS", self.text)
+        lines = [line for line in self.text.splitlines() if line.startswith("PENDING-DETAIL:")]
+        self.assertGreaterEqual(len(lines), 13)
+        self.assertEqual(self.evaluation.open_items, [])
+
+    def test_every_missed_bar_is_named_and_filed_or_none_is_missed(self):
+        missed = [name for name, verdict in self.evaluation.verdicts.items() if verdict == ur.FAIL]
+        limits = self.sections[LIMITS]
+        if not missed:
+            self.assertIn("Bars missed: none", limits)
+            return
+        self.assertIn("Bars missed", limits)
+        findings = ur.parse_findings(self.text)
+        filed = " ".join(f"{row['Source']} {row['Requirement ID']} {row['Finding']}" for row in findings.rows)
+        for name in missed:
+            with self.subTest(bar=name):
+                self.assertIn(name, limits)
+                self.assertIn("Results", filed)
+
+    def test_the_bar_lines_were_changed_by_exactly_two_commits(self):
+        import shutil
+        import subprocess
+
+        tool = shutil.which("git")
+        self.assertIsNotNone(tool, "git is needed to count the commits that changed a bar line")
+        relative = str(RESULTS_TEXT_PATH.resolve().relative_to(ur.REPO_ROOT))
+        done = subprocess.run(
+            [tool, "log", "-G", ur.BAR_PREFIX, "--oneline", "--", relative],
+            cwd=ur.REPO_ROOT, capture_output=True, text=True, check=True,
+        )  # fmt: skip
+        self.assertEqual(len(done.stdout.strip().splitlines()), 2, done.stdout)
+
+    def test_waived_sections_claim_nothing(self):
+        section = self.sections[USABILITY]
+        for name in WAIVED_SECTIONS:
+            body = subsection(section, name)
+            with self.subTest(section=name):
+                self.assertIn("2026-11-29", body)
+                self.assertRegex(body, r"(?i)(not run|waived)")
+                self.assertNotRegex(body, r"(?i)\bmedian of\b|\bmean of\b|\d+ of 5 testers (answered|were)")
+        self.assertIn("not met", section)
+
+    def test_the_gate_tables_are_copied_not_retyped(self):
+        review = subsection(self.sections[USABILITY], "Domain review (UI-19)")
+        observed = self.sections[SF12]
+        gate_lines = {line.strip() for line in self.report.splitlines()}
+        for line in table_lines(review) + table_lines(observed)[:3]:
+            with self.subTest(line=line):
+                self.assertIn(line, gate_lines)
+
+    def test_the_per_city_lag_rows_equal_the_observation_file(self):
+        observation = OBSERVATION_PATH.read_text(encoding="utf-8")
+        section = self.sections[SF12]
+        rows = table_lines(observation)
+        self.assertGreaterEqual(len(rows), 5)
+        for line in rows:
+            with self.subTest(line=line[:40]):
+                self.assertIn(line, section)
+        self.assertIn("300", section)
+        self.assertIn("4 of 4", section)
+
+    def test_the_iso_rows_are_filled_and_claim_no_more_than_the_waived_evidence(self):
+        header, rows = table_rows(self.sections[ISO_ROWS])
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            with self.subTest(principle=row[0]):
+                self.assertTrue(all(row), row)
+                self.assertNotRegex(row[4], r"PENDING-")
+        by_name = {row[0]: row for row in rows}
+        for name in ("Effectiveness", "Efficiency", "Satisfaction"):
+            self.assertIn("Not run", by_name[name][4])

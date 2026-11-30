@@ -75,13 +75,17 @@ class BarsTests(SimpleTestCase):
 
 
 class ResultsGateTests(SimpleTestCase):
-    def test_check_results_is_open_while_a_human_item_remains(self):
+    def test_the_real_gate_is_complete_with_waivers_and_has_nothing_open(self):
         out = StringIO()
         with self.assertRaises(CommandError) as caught:
             call_command("check_results", stdout=out)
-        self.assertEqual(caught.exception.returncode, 1)
-        self.assertIn("[human]", out.getvalue())
-        self.assertNotIn("bars not confirmed", out.getvalue())  # the owner confirmed them on 2026-11-29
+        self.assertEqual(caught.exception.returncode, 4)  # never 0: three checks and the skeleton are waived
+        shown = out.getvalue()
+        for tag in ("[human]", "[invalid]", "[results]"):
+            self.assertNotIn(tag, shown)
+        self.assertIn("[waived]", shown)
+        self.assertIn("T&E skeleton (D-11): not provided, owner record 2026-11-30, not met", shown)
+        self.assertNotIn("bars not confirmed", shown)  # the owner confirmed them on 2026-11-29
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1344,7 +1348,7 @@ class CommandTests(GateCase):
         out = StringIO()
         with self.assertRaises(CommandError) as caught:
             call_command("check_results", "--report", stdout=out)
-        self.assertEqual(caught.exception.returncode, 1)  # the observation and the skeleton are still open
+        self.assertEqual(caught.exception.returncode, 4)  # complete with waivers, never 0
         output = out.getvalue()
         self.assertIn("| Check | Verdict |", output)
         self.assertRegex(output, r"\| UI-03 \| waived by owner \(2026-11-29\) \|")
@@ -1379,14 +1383,20 @@ class ReportTests(GateCase):
 
 
 class RealDocumentTests(SimpleTestCase):
-    def test_the_real_documents_are_pending_not_broken(self):
+    def test_the_real_documents_are_finished_with_only_waivers_and_the_detail_line_left(self):
         evaluation = ur.evaluate(ur.default_paths())
-        self.assertEqual([i for i in evaluation.items if i[0] == "invalid"], [])
-        shown = texts(evaluation.items)
-        self.assertTrue(any(t.startswith("[human]") for t in shown))
-        self.assertTrue(any(t.startswith("[results]") for t in shown))
-        self.assertFalse([t for t in shown if "TEST-RESULTS.md not written" in t])
-        self.assertEqual(evaluation.exit_code, 1)
+        self.assertEqual(evaluation.open_items, [])
+        self.assertEqual({tag for tag, _ in evaluation.items}, {"waived", "detail"})
+        self.assertEqual(evaluation.exit_code, 4)
+        self.assertEqual(evaluation.no_skeleton, "2026-11-30")
+        self.assertNotIn(ur.FAIL, evaluation.verdicts.values())
+        self.assertEqual(evaluation.verdicts["SW-F12 lag"], ur.PASS)
+        self.assertEqual(evaluation.verdicts["Live value match"], ur.PASS)
+
+    def test_the_real_skeleton_record_is_the_owners_dated_line_and_no_skeleton_file_exists(self):
+        found, problems = ur.parse_no_skeleton(ur.RESULTS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual((found, problems), ("2026-11-30", []))
+        self.assertFalse((ur.PHASE_DIR / ur.SKELETON_FILE).exists())
 
     def test_the_real_findings_section_says_the_findings_were_waived_not_that_there_were_none(self):
         parsed = ur.parse_findings(ur.RESULTS_PATH.read_text(encoding="utf-8"))
