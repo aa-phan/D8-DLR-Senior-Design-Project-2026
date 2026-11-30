@@ -5,6 +5,11 @@ sessions, the domain review and the live checks are recorded, and it cannot be s
 that were edited after the first session. Everything that parses, dates, scores or compares lives
 here, so the command stays thin and every rule can be tested without a browser or a database.
 
+An owner waiver (D-13) is a distinct disposition: the owner decided not to run a human check. It is
+recognised only when the owner's record in TEST-RESULTS.md ("Known limits and waivers") and the
+marker in the evidence file both say so, never from a missing or blank file. A waived check reads
+"waived", never "pass" or "met", and the gate then exits 4 and never 0.
+
 The pre-registered bars are the lines starting ``- BAR-`` inside the "Pre-registered bars" section
 of TEST-RESULTS.md. The literal prefix appears nowhere else in that document, so the time of the
 last commit that changed such a line (``git log -G``) is the time the bars last changed (UI-17).
@@ -17,7 +22,7 @@ import shutil
 import statistics
 import subprocess
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
@@ -50,8 +55,9 @@ SHEET_HEADER = (
     "satisfaction",
 )  # fmt: skip
 TESTER = re.compile(r"^(T[1-9]|R1)$")
+WAIVER_MARK = "WAIVED-BY-OWNER"  # the owner's marker in a file; a waived sheet row carries it as its status
 VALID, DISCARDED, PENDING = "valid", "discarded", "PENDING-HUMAN"
-STATUSES = (VALID, DISCARDED, PENDING)
+STATUSES = (VALID, DISCARDED, PENDING, WAIVER_MARK)
 VIEWPORTS = ("1920x1080", "1366x768")
 BROWSERS = ("chrome", "chromium")
 EXPOSURE_RANGE = (Decimal("4.9"), Decimal("5.6"))
@@ -60,7 +66,14 @@ DISPLAY_NAMES = {name.casefold(): name for _key, name in CITIES}
 QUESTIONS = ("normal", "late", "above")
 TASK_COUNT = 3
 FIVE = 5  # testers whose figures decide UI-03 and UI-17
-PASS, FAIL, NOT_RUN, INVALID = "pass", "fail", "not run", "invalid"
+PASS, FAIL, NOT_RUN, INVALID, WAIVED = "pass", "fail", "not run", "invalid", "waived"
+WAIVER_RECORD = "OWNER-WAIVER"  # '- OWNER-WAIVER: YYYY-MM-DD | UI-03, UI-17 | words' in the waivers section
+WAIVERS_HEADING = "Known limits and waivers"
+WAIVABLE = ("UI-03", "UI-17", "UI-19")  # the human checks the owner may waive (D-13)
+SESSION_WAIVERS = ("UI-03", "UI-17")  # the recording sheet's sessions decide both
+REVIEW_WAIVER = "UI-19"
+EXIT_OPEN, EXIT_MISSED, EXIT_WAIVED = 1, 3, 4
+_WAIVER_LINE = re.compile(rf"^- {WAIVER_RECORD}: (\d{{4}}-\d{{2}}-\d{{2}}) \| ([A-Z0-9, -]+) \| (.+)$")
 
 # The checks whose verdict decides success criterion 3, in the order the report shows them.
 V_UI03 = "UI-03"
@@ -69,6 +82,7 @@ V_SATISFACTION = "Satisfaction (UI-17)"
 V_LAG = "SW-F12 lag"
 V_LIVE = "Live value match"
 USABILITY_VERDICTS = (V_UI03, V_RESPONSE, V_SATISFACTION)
+WAIVER_OF = {V_UI03: "UI-03", V_RESPONSE: "UI-17", V_SATISFACTION: "UI-17"}  # verdict name to waived ID
 
 REVIEW_ROLES = ("grid operator", "Power Systems team member acting as an operator")
 REVIEW_HEADER = ["#", "Requirement ID", "Finding", "Severity"]
@@ -114,6 +128,7 @@ class Evaluation:
     bars_committed_at: datetime | None = None
     scores: dict = field(default_factory=dict)
     verdicts: dict = field(default_factory=dict)
+    waivers: dict = field(default_factory=dict)  # {requirement ID: date}, the recognised waivers only
 
     @property
     def open_items(self):
@@ -121,21 +136,29 @@ class Evaluation:
 
     @property
     def exit_code(self):
-        """0 nothing open and every bar met, 1 anything open or invalid, 3 recorded but a bar missed.
+        """0 nothing open and every bar met, 1 anything open or invalid, 3 recorded but a bar missed,
+        4 everything is recorded but an owner waiver stands in for a check.
 
         A verdict that is not a pass or a fail ("not run", "invalid") is never a pass: it reads as
-        open, so a check nobody ran cannot close the gate.
+        open, so a check nobody ran cannot close the gate. A recorded failure outranks a waiver, and
+        a waiver (a recognised one, or a "waived" verdict) can never produce 0.
         """
         if self.open_items or not self.verdicts:
-            return 1
+            return EXIT_OPEN
         values = set(self.verdicts.values())
         if values & {NOT_RUN, INVALID}:
-            return 1
-        return 3 if FAIL in values else 0
+            return EXIT_OPEN
+        if FAIL in values:
+            return EXIT_MISSED
+        return EXIT_WAIVED if self.waivers or WAIVED in values else 0
 
     @property
     def complete(self):
         return self.exit_code == 0
+
+    @property
+    def complete_with_waivers(self):
+        return self.exit_code == EXIT_WAIVED
 
 
 def _split_bar(key, rest):
@@ -217,6 +240,67 @@ def _read(path):
         return Path(path).read_text(encoding="utf-8")
     except (FileNotFoundError, NotADirectoryError):
         return None
+
+
+# --- owner waivers ---------------------------------------------------------------------------
+
+
+def parse_waivers(text):
+    """``({requirement ID: date}, problems)`` from the owner's records in TEST-RESULTS.md.
+
+    A record is a line ``- OWNER-WAIVER: YYYY-MM-DD | UI-03, UI-17 | words`` inside the "Known limits
+    and waivers" section; the same line elsewhere is not a record. A malformed line, a date that is not
+    a date, an ID the owner cannot waive or an ID waived twice is [invalid], and that ID is not waived.
+    """
+    waivers, problems = {}, []
+    for line in _sections(text).get(WAIVERS_HEADING, "").splitlines():
+        if not line.startswith(f"- {WAIVER_RECORD}"):
+            continue
+        found = _WAIVER_LINE.match(line)
+        if found is None:
+            problems.append(
+                ("invalid", f"TEST-RESULTS.md: a waiver record is '- {WAIVER_RECORD}: YYYY-MM-DD | IDs | words'")
+            )
+            continue
+        when, identifiers, _words = found.groups()
+        try:
+            date.fromisoformat(when)
+        except ValueError:
+            problems.append(("invalid", f"TEST-RESULTS.md: the waiver date '{when}' is not a date"))
+            continue
+        for identifier in (part.strip() for part in identifiers.split(",")):
+            if identifier not in WAIVABLE:
+                problems.append(
+                    ("invalid", f"TEST-RESULTS.md: '{identifier}' cannot be waived (only {', '.join(WAIVABLE)})")
+                )
+            elif identifier in waivers:
+                problems.append(("invalid", f"TEST-RESULTS.md: {identifier} is waived twice"))
+            else:
+                waivers[identifier] = when
+    return waivers, problems
+
+
+def _settle_waiver(result, declared, identifiers, marked, where):
+    """Recognise a waiver only when the owner's record and the file's marker agree.
+
+    A marker with no record, or a record with no marker, is an [invalid] item and waives nothing.
+    A file that is merely blank or missing never reaches here as ``marked``.
+    """
+    missing_record = [name for name in identifiers if name not in declared]
+    recorded = [name for name in identifiers if name in declared]
+    if marked and not missing_record:
+        for name in identifiers:
+            result.waivers[name] = declared[name]
+        return True
+    if marked:
+        result.items.append(
+            ("invalid", f"{where} is marked waived but TEST-RESULTS.md has no owner waiver for {', '.join(missing_record)}")
+        )
+    elif recorded:
+        result.items.append(
+            ("invalid", f"TEST-RESULTS.md records an owner waiver for {', '.join(recorded)} but {where} is not marked waived")
+        )
+    return False
 
 
 # --- the recording sheet ---------------------------------------------------------------------
@@ -383,6 +467,10 @@ def load_sheet(path_or_text):
             continue
         if row["status"] == VALID:
             row.update(_parse_valid_row(row, problems))
+        elif row["status"] == WAIVER_MARK:
+            filled = [name for name in SHEET_HEADER[2:] if row[name]]
+            if filled:  # a waiver carries no data: nothing is invented for a session that did not run
+                problems.append(("invalid", f"{tester}: a row waived by the owner holds data ({', '.join(filled)})"))
         rows.append(row)
     return rows, problems
 
@@ -519,13 +607,15 @@ def evaluate(paths, *, bars_committed_at=None):
     if not bars_confirmed:
         shown = status or "missing"
         result.items.append(("human", f"bars not confirmed by the owner (BAR-STATUS is {shown})"))
-    _evaluate_sheet(paths, result)
+    declared, problems = parse_waivers(text)
+    result.items.extend(problems)
+    _evaluate_sheet(paths, result, declared)
     requirements = _read(paths.requirements)
     known = known_requirement_ids(requirements) if requirements is not None else None
     if known is None:
         result.items.append(("human", "REQUIREMENTS.md not found, so finding IDs cannot be checked"))
-    review = _evaluate_review(paths, result, known)
-    _evaluate_findings(text, result, known)
+    review = _evaluate_review(paths, result, known, declared)
+    _evaluate_findings(text, result, known, declared)
     dates_ok = _check_dates(result, review)
     _evaluate_phase_files(paths, result)
     _set_verdicts(result, bars_confirmed=bars_confirmed, dates_ok=dates_ok)
@@ -535,7 +625,18 @@ def evaluate(paths, *, bars_committed_at=None):
 # --- the recording sheet, as the gate reads it -------------------------------------------------
 
 
-def _evaluate_sheet(paths, result):
+def _sessions_waived(rows, result):
+    """True when all of T1 to T5 are marked waived. A mix of waived and other rows is [invalid]."""
+    waived = {row["tester"] for row in rows if row["status"] == WAIVER_MARK}
+    wanted = {f"T{number}" for number in range(1, FIVE + 1)}
+    if waived and not wanted <= waived:
+        result.items.append(
+            ("invalid", "the owner's waiver must mark all of T1 to T5 on the sheet; some rows are waived and some are not")
+        )
+    return wanted <= waived
+
+
+def _evaluate_sheet(paths, result, declared):
     """Read the recording sheet: its problems, its open rows and the UI-03 and UI-17 scores."""
     text = _read(paths.sheet)
     missing = text is None
@@ -548,6 +649,12 @@ def _evaluate_sheet(paths, result):
     for row in rows:
         if row["status"] == PENDING:
             result.items.append(("human", f"{row['tester']}: session not recorded ({PENDING})"))
+    waived = _settle_waiver(
+        result, declared, SESSION_WAIVERS, _sessions_waived(rows, result), "the recording sheet"
+    )
+    if waived:
+        when = ", ".join(sorted({declared[name] for name in SESSION_WAIVERS}))
+        result.items.append(("waived", f"UI-03 and UI-17 sessions waived by the owner ({when})"))
     now = datetime.now(timezone.utc)
     key_a, key_b = answer_key("a", now), answer_key("b", now)
     starts = [r["start"] for r in rows if r["status"] == VALID and isinstance(r.get("start"), datetime)]
@@ -567,9 +674,12 @@ def _evaluate_sheet(paths, result):
         result.items.append(
             ("invalid", f"{count} valid tester rows, expected five; mark the extra rows discarded")
         )
+    if waived:
+        for name in ("five_second", "tasks", "satisfaction"):
+            result.scores[name]["verdict"] = WAIVED
     parts = {"UI-03": ("five_second",), "UI-17": ("tasks", "satisfaction")}
     for code, names in parts.items():
-        if missing or count > FIVE:
+        if missing or count > FIVE or waived:
             break
         if any(result.scores[name]["verdict"] == NOT_RUN for name in names):
             result.items.append(
@@ -653,18 +763,27 @@ class Findings:
     no_findings: bool = False
     pending: bool = False
     found_table: bool = False
+    waived: bool = False
     items: list = field(default_factory=list)
 
 
 def _read_findings(section, header, label):
-    """A findings section as Findings: its rows, the explicit 'No findings.', and structure items."""
+    """A findings section as Findings: its rows, the explicit 'No findings.', and structure items.
+
+    A line starting ``WAIVED-BY-OWNER:`` says no findings were collected because the owner waived the
+    sessions or the review; it is not 'No findings.' and never reads as one.
+    """
     found, rows, problems = _table(section, header, label)
     result = Findings(rows=rows, found_table=found, items=problems)
-    result.no_findings = any(line.strip() == "No findings." for line in section.splitlines())
+    lines = [line.strip() for line in section.splitlines()]
+    result.no_findings = "No findings." in lines
+    result.waived = any(line.startswith(f"{WAIVER_MARK}:") for line in lines)
     result.pending = any(_is_placeholder(row) for row in rows)
     if result.no_findings and rows:
         result.items.append(("invalid", f"{label}: has both 'No findings.' and finding rows"))
-    elif not rows and not result.no_findings:
+    elif result.no_findings and result.waived:
+        result.items.append(("invalid", f"{label}: has both 'No findings.' and a waiver line"))
+    elif not rows and not result.no_findings and not result.waived:
         result.items.append(("human", f"{label}: write 'No findings.' or add a finding row"))
     return result
 
@@ -685,6 +804,7 @@ class DomainReview:
     start: datetime | None = None
     findings: list = field(default_factory=list)
     no_findings: bool = False
+    waived: bool = False
     items: list = field(default_factory=list)
 
 
@@ -699,9 +819,24 @@ def parse_domain_review(text):
     A missing or PENDING-HUMAN field is [human]; a role other than the two D-04 roles, or a start
     without a date, time and offset, is [invalid]. The findings are a table or the explicit line
     "No findings." (UI-19).
+
+    A ``- Waiver: WAIVED-BY-OWNER`` line marks the review as waived by the owner. The fields and the
+    findings are then not read, but a Review start that is a real date and time contradicts the marker
+    and is [invalid]: nothing is recorded for a review that did not happen.
     """
     review = DomainReview()
     name = "DOMAIN-REVIEW.md"
+    marker = _line_field(text, "Waiver")
+    if marker is not None and marker.startswith(WAIVER_MARK):
+        review.waived = True
+        start = _line_field(text, "Review start") or ""
+        try:
+            _start(start)
+        except ValueError:
+            return review
+        review.waived = False  # a contradiction waives nothing
+        review.items.append(("invalid", f"{name}: marked waived but holds a Review start ({start})"))
+        return review
     for label, attribute in (("Reviewer", "reviewer"), ("Reviewer role", "role"), ("Review start", "start")):
         value = _line_field(text, label)
         if value is None:
@@ -732,23 +867,30 @@ def parse_domain_review(text):
     return review
 
 
-def _evaluate_review(paths, result, known):
+def _evaluate_review(paths, result, known, declared):
     text = _read(paths.review)
     if text is None:
         result.items.append(("human", "DOMAIN-REVIEW.md not written"))
         result.scores["review"] = None
+        _settle_waiver(result, declared, (REVIEW_WAIVER,), False, "DOMAIN-REVIEW.md")
         return None
     review = parse_domain_review(text)
     result.items.extend(review.items)
     result.items.extend(check_findings(review.findings, known, "DOMAIN-REVIEW.md"))
     result.scores["review"] = review
+    if _settle_waiver(result, declared, (REVIEW_WAIVER,), review.waived, "DOMAIN-REVIEW.md"):
+        result.items.append(("waived", f"UI-19 domain review waived by the owner ({declared[REVIEW_WAIVER]})"))
     return review
 
 
-def _evaluate_findings(text, result, known):
+def _evaluate_findings(text, result, known, declared):
     """The findings table of TEST-RESULTS.md, then every pending marker in the document."""
     parsed = parse_findings(text)
     result.items.extend(parsed.items)
+    if parsed.waived and not declared:
+        result.items.append(
+            ("invalid", "TEST-RESULTS.md: the findings are marked waived but there is no owner waiver record")
+        )
     result.items.extend(
         check_findings(parsed.rows, known, "TEST-RESULTS.md", sources=FINDING_SOURCES)
     )
@@ -924,7 +1066,8 @@ def _set_verdicts(result, *, bars_confirmed, dates_ok):
             result.verdicts[name] = INVALID
     elif not bars_confirmed:
         for name in USABILITY_VERDICTS:
-            result.verdicts[name] = NOT_RUN
+            if result.verdicts[name] != WAIVED:  # a waiver does not depend on the bars
+                result.verdicts[name] = NOT_RUN
     if not result.open_items:
         for name, verdict in result.verdicts.items():
             if verdict in (NOT_RUN, INVALID):
@@ -932,6 +1075,11 @@ def _set_verdicts(result, *, bars_confirmed, dates_ok):
 
 
 # --- what the command prints -------------------------------------------------------------------
+
+
+def waived_words(evaluation, identifier):
+    """``waived by owner (date)`` for a recognised waiver; the only wording a waived row may show."""
+    return f"waived by owner ({evaluation.waivers[identifier]})"
 
 
 def _show(value, places=None):
@@ -948,21 +1096,30 @@ def summary_lines(evaluation):
     if not scores:
         return lines
     five = scores["five_second"]
-    lines.append(
-        f"UI-03: {five['correct']} of {five['n']} testers correct "
-        f"(bar: at least {five['needed']} of {FIVE}): {five['verdict']}"
-    )
-    tasks = scores["tasks"]
-    for task in tasks["tasks"]:
+    if five["verdict"] == WAIVED:
+        lines.append(f"UI-03: not run, {waived_words(evaluation, V_UI03)}")
+    else:
         lines.append(
+            f"UI-03: {five['correct']} of {five['n']} testers correct "
+            f"(bar: at least {five['needed']} of {FIVE}): {five['verdict']}"
+        )
+    tasks = scores["tasks"]
+    if tasks["verdict"] == WAIVED:
+        lines.append(f"Timed tasks (UI-17): not run, {waived_words(evaluation, 'UI-17')}")
+    else:
+        lines.extend(
             f"Task {task['task']}: {task['successes']} of {task['attempts']} correct, "
             f"{task['failures']} failure(s), median {_show(task['median_s'])} s "
             f"(bar: at most {tasks['limit_s']} s): {task['verdict']}"
+            for task in tasks["tasks"]
         )
     sat = scores["satisfaction"]
-    lines.append(
-        f"Satisfaction: mean {_show(sat['mean'], 2)} (bar: at least {sat['minimum']}): {sat['verdict']}"
-    )
+    if sat["verdict"] == WAIVED:
+        lines.append(f"Satisfaction (UI-17): not run, {waived_words(evaluation, 'UI-17')}")
+    else:
+        lines.append(
+            f"Satisfaction: mean {_show(sat['mean'], 2)} (bar: at least {sat['minimum']}): {sat['verdict']}"
+        )
     live, seen = scores["live"], scores["observation"]
     lines.append(f"Live value match: mismatches {_show(live['mismatches'])}: {live['verdict']}")
     lines.append(
@@ -971,6 +1128,9 @@ def summary_lines(evaluation):
     )
     lines.append("Verdicts:")
     lines.extend(f"  {name}: {verdict}" for name, verdict in evaluation.verdicts.items())
+    if evaluation.waivers:
+        shown = "; ".join(f"{name} ({when})" for name, when in sorted(evaluation.waivers.items()))
+        lines.append(f"Waived by the owner, not met: {shown}")
     lines.append(f"Pending detail-view checks: {scores.get('pending_detail', 0)} (reported, never blocking)")
     return lines
 
@@ -997,21 +1157,32 @@ def report_markdown(evaluation):
     """
     scores = evaluation.scores
     out = ["### Verdicts", ""]
-    verdict_rows = list(evaluation.verdicts.items()) or [("All checks", NOT_RUN)]
+    verdict_rows = [
+        [name, waived_words(evaluation, WAIVER_OF.get(name, name)) if verdict == WAIVED else verdict]
+        for name, verdict in evaluation.verdicts.items()
+    ] or [["All checks", NOT_RUN]]
+    if REVIEW_WAIVER in evaluation.waivers:
+        verdict_rows.append(["Domain review (UI-19)", waived_words(evaluation, REVIEW_WAIVER)])
     out += _table_lines(["Check", "Verdict"], verdict_rows)
     if not scores:
         return "\n".join(out)
-    out += _five_second_report(scores)
-    out += _tasks_report(scores)
-    out += _repeat_report(scores)
-    out += _review_report(scores)
+    out += _five_second_report(scores, evaluation)
+    out += _tasks_report(scores, evaluation)
+    out += _repeat_report(scores, evaluation)
+    out += _review_report(scores, evaluation)
     out += _phase_report(scores)
     return "\n".join(out)
 
 
-def _five_second_report(scores):
+def _not_run_waived(evaluation, identifier):
+    return f"Not run: {waived_words(evaluation, identifier)}."
+
+
+def _five_second_report(scores, evaluation):
     five, rows = scores["five_second"], scores["rows"]
     out = ["### Five-second test (UI-03)", ""]
+    if five["verdict"] == WAIVED:
+        return [*out, _not_run_waived(evaluation, V_UI03), ""]
     marks = {t["tester"]: t for t in five["testers"]}
     per_tester = []
     for row in (r for r in rows if r["tester"].startswith("T")):
@@ -1053,8 +1224,11 @@ TASK_NOTE = (
 )
 
 
-def _tasks_report(scores):
+def _tasks_report(scores, evaluation):
     out = ["### Timed tasks (UI-17)", ""]
+    if scores["tasks"]["verdict"] == WAIVED:
+        note = _not_run_waived(evaluation, "UI-17")
+        return [*out, note, "", "### Satisfaction (UI-17)", "", note, ""]
     out += _table_lines(TASK_HEADER, _task_rows(scores["tasks"]))
     out += [TASK_NOTE, "", "### Satisfaction (UI-17)", ""]
     sat = scores["satisfaction"]
@@ -1063,19 +1237,27 @@ def _tasks_report(scores):
     return out + _table_lines(["Tester", "Rating (1 to 5)", "Verdict"], rows)
 
 
-def _repeat_report(scores):
+def _repeat_report(scores, evaluation):
     out = ["### Repeat at 1366 by 768 (R1, reported separately)", ""]
     block = scores["r1_tasks"]
     if not block["n"]:
+        waived = any(r["tester"] == "R1" and r["status"] == WAIVER_MARK for r in scores["rows"])
+        if waived and "UI-17" in evaluation.waivers:
+            return [*out, f"R1 {_not_run_waived(evaluation, 'UI-17').lower()}", ""]
         return [*out, "R1 not run.", ""]
     out += _table_lines(TASK_HEADER, _task_rows(block))
     rating = scores["r1_satisfaction"]["testers"][0]["rating"]
     return [*out, f"R1 satisfaction rating: {rating}. R1 is not part of the UI-03 or UI-17 figures.", ""]
 
 
-def _review_report(scores):
+def _review_report(scores, evaluation):
     review = scores.get("review")
     out = ["### Domain review (UI-19)", ""]
+    if review is not None and review.waived and REVIEW_WAIVER in evaluation.waivers:
+        words = waived_words(evaluation, REVIEW_WAIVER)
+        return out + _table_lines(
+            ["Field", "Value"], [[label, words] for label in ("Reviewer", "Reviewer role", "Review start", "Findings")]
+        )
 
     def shown(value):
         return value if value else "not run"

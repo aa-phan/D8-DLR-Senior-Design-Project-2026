@@ -6,15 +6,13 @@ UI-19 asks a domain user to review the overview design before the Phase 3 tester
 
 The review covers the overview design only. The detail view is not built yet, so its absence does not block this review. The reviewer agrees to be named in this file, because UI-19 requires a name; no other person is named anywhere in the repository.
 
-The facilitator fills the three lines below and the findings table. Replace each PENDING-HUMAN value on the three lines with the real value.
+The owner waived this review on 2026-11-29 ("we don't need testers and reviewers"). It was not held, so nothing below is a result: no reviewer, role, start time or finding exists, and none is invented. The waiver is recorded in TEST-RESULTS.md under Known limits and waivers, and `manage.py check_results` reports UI-19 as waived by the owner (not passed, not met). To withdraw the waiver, remove the Waiver line, replace the three "not run" values with the real ones (reviewer's name written with the reviewer's agreement; role exactly one of: grid operator; Power Systems team member acting as an operator; start in ISO 8601 with the offset, for example 2026-12-03T15:00-06:00), remove the owner waiver line from TEST-RESULTS.md, hold the review and fill the findings table.
 
-- Reviewer: PENDING-HUMAN
-  The reviewer's name, written with the reviewer's agreement.
-- Reviewer role: PENDING-HUMAN
-  Exactly one of: grid operator; Power Systems team member acting as an operator.
-- Review start: PENDING-HUMAN
-  ISO 8601 with the offset, for example 2026-12-03T15:00-06:00.
-- Screens reviewed: the overview with fixture A and fixture B at 1920 by 1080
+- Waiver: WAIVED-BY-OWNER 2026-11-29
+- Reviewer: not run (waived by owner)
+- Reviewer role: not run (waived by owner)
+- Review start: not run (waived by owner)
+- Screens reviewed: the overview with fixture A and fixture B at 1920 by 1080 (planned, not reviewed)
 
 ## How to run the review
 
@@ -72,8 +70,6 @@ A finding that fits no ID goes under the nearest ID, with "nearest ID, owner to 
 
 ## Findings
 
-| # | Requirement ID | Finding | Severity |
-| --- | --- | --- | --- |
-| PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN |
+Not run (waived by owner on 2026-11-29). No review took place, so nothing is recorded here. This is not a review with no findings.
 
-When the review has no findings, replace the whole table with the single line `No findings.`
+If the waiver is withdrawn and the review is held, record each finding as a row of a table with the columns `#`, `Requirement ID`, `Finding` and `Severity`; when the review has no findings, write the single line `No findings.`

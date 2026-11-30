@@ -1,6 +1,7 @@
 """Tests for the criterion 3 gate: bars, sheet, scoring, review, findings, date order (UI-03, UI-17, UI-19)."""
 
 import csv
+import re
 import shutil
 import subprocess
 import tempfile
@@ -34,7 +35,7 @@ class BarsTests(SimpleTestCase):
         self.assertEqual(bars["BAR-SAT-MEAN"][0], "4.0")
         self.assertEqual(bars["BAR-TASK-CAP-S"][0], "60")
         self.assertIn("BAR-LAG-S", bars)
-        self.assertEqual(bars["BAR-LAG-S"][0], "120")
+        self.assertEqual(bars["BAR-LAG-S"][0], "300")  # the owner's choice on 2026-11-29 (option 1)
         self.assertIn("300", bars["BAR-LAG-S"][1])
 
     def test_all_eleven_bar_lines_are_present(self):
@@ -74,12 +75,13 @@ class BarsTests(SimpleTestCase):
 
 
 class ResultsGateTests(SimpleTestCase):
-    def test_check_results_is_open_while_the_bars_are_proposed(self):
+    def test_check_results_is_open_while_a_human_item_remains(self):
         out = StringIO()
         with self.assertRaises(CommandError) as caught:
             call_command("check_results", stdout=out)
         self.assertEqual(caught.exception.returncode, 1)
-        self.assertIn("bars not confirmed", out.getvalue())
+        self.assertIn("[human]", out.getvalue())
+        self.assertNotIn("bars not confirmed", out.getvalue())  # the owner confirmed them on 2026-11-29
 
 
 # ---------------------------------------------------------------------------------------------
@@ -133,6 +135,20 @@ def five_testers(**changes):
     return [make_row(f"T{number}", **changes) for number in range(1, 6)]
 
 
+def marked_sheet(status):
+    """T1 to T5 and R1, every row carrying only the given status and no data."""
+    return sheet_text(*({"tester": tester, "status": status} for tester in ("T1", "T2", "T3", "T4", "T5", "R1")))
+
+
+def blank_sheet():
+    """The sheet as the facilitator received it, before any session or waiver."""
+    return marked_sheet("PENDING-HUMAN")
+
+
+def waived_sheet():
+    return marked_sheet(ur.WAIVER_MARK)
+
+
 def load(*rows):
     return ur.load_sheet(sheet_text(*rows))
 
@@ -152,10 +168,16 @@ class SheetTests(SimpleTestCase):
             self.assertFalse([c for c in ur.SHEET_HEADER if banned in c], banned)
 
     def test_the_blank_sheet_loads_with_six_pending_rows_and_no_problems(self):
-        rows, problems = ur.load_sheet(ur.SHEET_PATH)
+        rows, problems = ur.load_sheet(blank_sheet())
         self.assertEqual(problems, [])
         self.assertEqual([r["tester"] for r in rows], ["T1", "T2", "T3", "T4", "T5", "R1"])
         self.assertEqual({r["status"] for r in rows}, {"PENDING-HUMAN"})
+
+    def test_the_real_sheet_carries_the_owner_waiver_on_every_row_and_no_data(self):
+        rows, problems = ur.load_sheet(ur.SHEET_PATH)
+        self.assertEqual(problems, [])
+        self.assertEqual([r["tester"] for r in rows], ["T1", "T2", "T3", "T4", "T5", "R1"])
+        self.assertEqual({r["status"] for r in rows}, {ur.WAIVER_MARK})
 
     def test_the_blank_sheet_header_matches_the_module(self):
         first = ur.SHEET_PATH.read_text(encoding="utf-8").splitlines()[0]
@@ -423,12 +445,7 @@ class SheetEvaluationTests(SimpleTestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             results = root / "TEST-RESULTS.md"
-            results.write_text(
-                ur.RESULTS_PATH.read_text(encoding="utf-8").replace(
-                    "- BAR-STATUS: proposed", "- BAR-STATUS: confirmed"
-                ),
-                encoding="utf-8",
-            )
+            results.write_text(complete_results(), encoding="utf-8")
             (root / "sheet.csv").write_text(sheet, encoding="utf-8")
             paths = ur.Paths(
                 results=results,
@@ -440,14 +457,14 @@ class SheetEvaluationTests(SimpleTestCase):
             return ur.evaluate(paths, bars_committed_at=NOW - timedelta(days=3))
 
     def test_the_blank_sheet_yields_human_items_never_format_problems(self):
-        evaluation = self.run_gate(ur.SHEET_PATH.read_text(encoding="utf-8"))
+        evaluation = self.run_gate(blank_sheet())
         pending = [i for i in evaluation.items if "session not recorded" in i[1]]
         self.assertEqual(len(pending), 6)
         self.assertEqual({tag for tag, _ in pending}, {"human"})
         self.assertFalse([i for i in evaluation.items if i[0] == "invalid"])
 
     def test_the_blank_sheet_reports_ui_03_and_ui_17_as_not_run(self):
-        evaluation = self.run_gate(ur.SHEET_PATH.read_text(encoding="utf-8"))
+        evaluation = self.run_gate(blank_sheet())
         shown = texts(evaluation.items)
         self.assertTrue(any("UI-03" in t and "not run" in t for t in shown), shown)
         self.assertTrue(any("UI-17" in t and "not run" in t for t in shown), shown)
@@ -484,9 +501,7 @@ class SheetEvaluationTests(SimpleTestCase):
     def test_a_missing_sheet_is_a_human_item(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            (root / "TEST-RESULTS.md").write_text(
-                ur.RESULTS_PATH.read_text(encoding="utf-8"), encoding="utf-8"
-            )
+            (root / "TEST-RESULTS.md").write_text(complete_results(), encoding="utf-8")
             paths = ur.Paths(
                 results=root / "TEST-RESULTS.md",
                 sheet=root / "missing.csv",
@@ -508,7 +523,8 @@ REVIEW_START = "2026-12-01T09:00:00-06:00"
 OPERATOR_ROLE = "Power Systems team member acting as an operator"
 REQUIREMENTS_TEXT = "- [ ] **UI-03**: a\n- [ ] **UI-04**: b\n- [x] **DATA-01**: c\n- [ ] **OVR-02**: d\n"
 LIVE_OK = "# Value match report\n\nSource: live\nMismatches: 0\nUnclaimed: 0\nIndeterminate: 0\n"
-OBSERVATION_OK = "# Observation\n\nBar: 120 s\nObserved: 4 of 4\nResult: pass\n"
+LAG = BARS["BAR-LAG-S"][0]  # the confirmed lag bar; an observation must quote it exactly
+OBSERVATION_OK = f"# Observation\n\nBar: {LAG} s\nObserved: 4 of 4\nResult: pass\n"
 REVIEW_HEADER = "| # | Requirement ID | Finding | Severity |\n| --- | --- | --- | --- |\n"
 RESULTS_HEADER = "| # | Source | Requirement ID | Finding | Disposition |\n| --- | --- | --- | --- | --- |\n"
 
@@ -531,14 +547,15 @@ def results_table(*rows):
     return RESULTS_HEADER + body
 
 
-def complete_results(status="confirmed", findings="No findings.", extra=""):
+def complete_results(status="confirmed", findings="No findings.", extra="", waivers=""):
     inside, _outside = ur._bars_section(ur.RESULTS_PATH.read_text(encoding="utf-8"))
-    bars = "\n".join(inside).replace("BAR-STATUS: proposed", f"BAR-STATUS: {status}")
+    bars = re.sub(r"BAR-STATUS: \w+", f"BAR-STATUS: {status}", "\n".join(inside), count=1)
+    tail = f"\n## {ur.WAIVERS_HEADING}\n\n{waivers}\n" if waivers else ""
     return (
         "# Dashboard test results (Phase 3)\n\n## How to use this document\n\n"
         "The markers are PENDING-HUMAN, PENDING-RESULTS and PENDING-DETAIL.\n\n"
         f"{bars}\n\n## Criterion 1: values\n\nDone.\n{extra}\n"
-        f"## Findings by requirement ID\n\n{findings}\n"
+        f"## Findings by requirement ID\n\n{findings}\n{tail}"
     )
 
 
@@ -703,7 +720,8 @@ class FindingsTests(GateCase):
         parsed = ur.parse_findings(text)
         self.assertEqual([r["Source"] for r in parsed.rows], ["T1", "Review"])
         self.assertFalse(parsed.pending)
-        placeholder = ur.parse_findings(ur.RESULTS_PATH.read_text(encoding="utf-8"))
+        pending_row = RESULTS_HEADER + "| " + " | ".join(["PENDING-HUMAN"] * 5) + " |\n"
+        placeholder = ur.parse_findings(complete_results(findings=pending_row))
         self.assertTrue(placeholder.pending)
         self.assertTrue(ur.parse_findings(complete_results()).no_findings)
 
@@ -826,24 +844,25 @@ class PhaseFileTests(GateCase):
         self.assertTrue(any("03-OBSERVATION.md not written" in t for t in shown))
 
     def test_not_observed_is_human_never_a_pass(self):
-        evaluation = self.run_gate(observation="Bar: 120 s\nObserved: 0 of 4\nResult: not observed\n")
+        evaluation = self.run_gate(observation=f"Bar: {LAG} s\nObserved: 0 of 4\nResult: not observed\n")
         self.assertEqual(evaluation.verdicts["SW-F12 lag"], ur.NOT_RUN)
         self.assertTrue(any("03-OBSERVATION.md" in t for t in self.open_texts(evaluation)))
 
     def test_the_observation_bar_must_equal_the_lag_bar(self):
-        evaluation = self.run_gate(observation="Bar: 300 s\nObserved: 4 of 4\nResult: pass\n")
+        other = int(LAG) + 60
+        evaluation = self.run_gate(observation=f"Bar: {other} s\nObserved: 4 of 4\nResult: pass\n")
         shown = self.open_texts(evaluation)
         self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in shown), shown)
         self.assertNotEqual(evaluation.verdicts["SW-F12 lag"], ur.PASS)
 
     def test_over_bar_misses_the_lag_bar_and_pass_meets_it(self):
         self.assertEqual(self.run_gate().verdicts["SW-F12 lag"], ur.PASS)
-        over = self.run_gate(observation="Bar: 120 s\nObserved: 4 of 4\nResult: over bar\n")
+        over = self.run_gate(observation=f"Bar: {LAG} s\nObserved: 4 of 4\nResult: over bar\n")
         self.assertEqual(over.verdicts["SW-F12 lag"], ur.FAIL)
         self.assertEqual(over.exit_code, 3)
 
     def test_a_pass_that_observed_fewer_than_four_cities_is_invalid(self):
-        evaluation = self.run_gate(observation="Bar: 120 s\nObserved: 3 of 4\nResult: pass\n")
+        evaluation = self.run_gate(observation=f"Bar: {LAG} s\nObserved: 3 of 4\nResult: pass\n")
         self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in self.open_texts(evaluation)))
 
     def test_a_missing_or_empty_skeleton_is_human(self):
@@ -919,6 +938,224 @@ class FullGateTests(GateCase):
         self.assertIn("[human] TEST-RESULTS.md not written", texts(evaluation.items))
 
 
+# ---------------------------------------------------------------------------------------------
+# Owner waivers (D-13): a distinct disposition, exit 4, never a pass and never 0
+# ---------------------------------------------------------------------------------------------
+
+WAIVE_ALL = "- OWNER-WAIVER: 2026-11-29 | UI-03, UI-17, UI-19 | The owner waived the sessions and the review.\n"
+WAIVE_SESSIONS = "- OWNER-WAIVER: 2026-11-29 | UI-03, UI-17 | The owner waived the sessions.\n"
+WAIVE_REVIEW = "- OWNER-WAIVER: 2026-11-29 | UI-19 | The owner waived the review.\n"
+FINDINGS_WAIVED = "WAIVED-BY-OWNER: no findings were collected because the owner waived the human checks.\n"
+
+
+def waived_results(record=WAIVE_ALL, findings=FINDINGS_WAIVED):
+    return complete_results(findings=findings, waivers=record)
+
+
+def waived_review(start="not run (waived by owner)"):
+    return (
+        "# Domain review\n\n- Waiver: WAIVED-BY-OWNER 2026-11-29\n"
+        f"- Reviewer: not run (waived by owner)\n- Reviewer role: not run (waived by owner)\n"
+        f"- Review start: {start}\n\n## Findings\n\nNot run (waived by owner). Nothing is recorded.\n"
+    )
+
+
+class WaiverTests(GateCase):
+    """The owner's waiver is recognised only from explicit markers, and it is never met or passed."""
+
+    def run_waived(self, **overrides):
+        parts = {"results": waived_results(), "sheet": waived_sheet(), "review": waived_review()}
+        parts.update(overrides)
+        return self.run_gate(**parts)
+
+    def invalid_texts(self, evaluation):
+        return [t for t in texts(evaluation.items) if t.startswith("[invalid]")]
+
+    # the disposition ---------------------------------------------------------------------
+    def test_a_recorded_waiver_with_everything_else_complete_exits_four(self):
+        evaluation = self.run_waived()
+        self.assertEqual(self.open_texts(evaluation), [])
+        self.assertEqual(evaluation.exit_code, ur.EXIT_WAIVED)
+        self.assertEqual(evaluation.exit_code, 4)
+        self.assertTrue(evaluation.complete_with_waivers)
+        self.assertFalse(evaluation.complete)
+
+    def test_waived_checks_read_waived_and_never_pass(self):
+        evaluation = self.run_waived()
+        for name in ("UI-03", "Response time (UI-17)", "Satisfaction (UI-17)"):
+            self.assertEqual(evaluation.verdicts[name], "waived", name)
+        self.assertEqual(
+            evaluation.waivers, {"UI-03": "2026-11-29", "UI-17": "2026-11-29", "UI-19": "2026-11-29"}
+        )
+        self.assertNotIn(ur.PASS, [evaluation.verdicts[n] for n in ("UI-03", "Response time (UI-17)")])
+        self.assertTrue(any(t.startswith("[waived]") and "UI-19" in t for t in texts(evaluation.items)))
+
+    def test_a_waiver_never_yields_exit_zero_in_any_combination(self):
+        every_row_real = sheet_text(*five_testers(), make_row("R1", viewport="1366x768"))
+        cases = {
+            "all waived": self.run_waived(),
+            "sessions waived, review real": self.run_gate(
+                results=waived_results(WAIVE_SESSIONS), sheet=waived_sheet(), review=review_text()
+            ),
+            "review waived, sessions real": self.run_gate(
+                results=waived_results(WAIVE_REVIEW), sheet=every_row_real, review=waived_review()
+            ),
+        }
+        for label, evaluation in cases.items():
+            self.assertNotEqual(evaluation.exit_code, 0, label)
+            self.assertFalse(evaluation.complete, label)
+            self.assertEqual(evaluation.exit_code, 4, label)
+        self.assertEqual(self.run_gate(sheet=every_row_real).exit_code, 0)  # the same files without a waiver
+
+    def test_a_waived_verdict_alone_can_never_close_the_gate_as_met(self):
+        evaluation = ur.Evaluation(verdicts={"UI-03": ur.WAIVED, "Live value match": ur.PASS})
+        self.assertEqual(evaluation.exit_code, 4)
+        evaluation = ur.Evaluation(verdicts={"Live value match": ur.PASS}, waivers={"UI-19": "2026-11-29"})
+        self.assertEqual(evaluation.exit_code, 4)
+        self.assertEqual(ur.Evaluation(verdicts={"Live value match": ur.PASS}).exit_code, 0)
+
+    def test_an_open_item_or_a_recorded_failure_outranks_a_waiver(self):
+        self.assertEqual(self.run_waived(skeleton=None).exit_code, 1)
+        self.assertEqual(self.run_waived(observation=None).exit_code, 1)
+        failed = self.run_waived(live="Source: live\nMismatches: 2\nUnclaimed: 0\nIndeterminate: 0\n")
+        self.assertEqual(failed.exit_code, 3)
+        rows = five_testers(t2_s="30")
+        slow = self.run_gate(
+            results=waived_results(WAIVE_REVIEW), sheet=sheet_text(*rows), review=waived_review()
+        )
+        self.assertEqual(slow.exit_code, 3)
+
+    # a waiver is recognised only from an explicit marker ----------------------------------
+    def test_a_blank_row_without_a_waiver_marker_is_still_open(self):
+        evaluation = self.run_gate(sheet=blank_sheet())
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertEqual(evaluation.waivers, {})
+        pending = [i for i in evaluation.items if "session not recorded" in i[1]]
+        self.assertEqual(len(pending), 6)
+
+    def test_empty_cells_never_read_as_a_waiver(self):
+        for status in ("", "waived", "WAIVED", "Waived-By-Owner"):
+            evaluation = self.run_gate(sheet=marked_sheet(status))
+            self.assertEqual(evaluation.exit_code, 1, status)
+            self.assertEqual(evaluation.waivers, {}, status)
+            self.assertNotIn(ur.WAIVED, evaluation.verdicts.values(), status)
+
+    def test_a_record_with_a_blank_sheet_is_invalid_and_waives_nothing(self):
+        evaluation = self.run_waived(sheet=blank_sheet())
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertNotIn("UI-03", evaluation.waivers)
+        self.assertTrue(any("not marked waived" in t for t in self.invalid_texts(evaluation)))
+
+    def test_a_record_with_a_missing_sheet_or_review_waives_nothing(self):
+        for part in ("sheet", "review"):
+            evaluation = self.run_waived(**{part: None})
+            self.assertEqual(evaluation.exit_code, 1, part)
+            self.assertTrue(any("not marked waived" in t for t in self.invalid_texts(evaluation)), part)
+        self.assertNotIn("UI-19", self.run_waived(review=None).waivers)
+
+    def test_a_marked_sheet_without_the_owner_record_waives_nothing(self):
+        evaluation = self.run_gate(sheet=waived_sheet(), review=waived_review())
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertEqual(evaluation.waivers, {})
+        invalid = " ".join(self.invalid_texts(evaluation))
+        self.assertIn("recording sheet is marked waived", invalid)
+        self.assertIn("DOMAIN-REVIEW.md is marked waived", invalid)
+        self.assertNotIn(ur.WAIVED, evaluation.verdicts.values())
+
+    def test_a_record_for_one_check_does_not_waive_the_other(self):
+        evaluation = self.run_waived(results=waived_results(WAIVE_REVIEW))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertEqual(set(evaluation.waivers), {"UI-19"})
+        self.assertTrue(any("UI-03, UI-17" in t for t in self.invalid_texts(evaluation)))
+
+    def test_a_record_over_real_sessions_is_a_contradiction_not_a_waiver(self):
+        evaluation = self.run_waived(sheet=sheet_text(*five_testers()))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertTrue(any("not marked waived" in t for t in self.invalid_texts(evaluation)))
+
+    def test_a_partly_waived_sheet_is_invalid(self):
+        rows = [make_row("T1"), *({"tester": f"T{n}", "status": ur.WAIVER_MARK} for n in range(2, 6))]
+        evaluation = self.run_waived(sheet=sheet_text(*rows))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertTrue(any("all of T1 to T5" in t for t in self.invalid_texts(evaluation)))
+
+    def test_a_waived_row_that_holds_data_is_invalid_nothing_is_invented(self):
+        rows = [{"tester": "T3", "status": ur.WAIVER_MARK, "satisfaction": "5"}]
+        _rows, problems = load(*rows)
+        self.assertEqual(problems[0][0], "invalid")
+        self.assertIn("T3", problems[0][1])
+        self.assertIn("satisfaction", problems[0][1])
+        sheet = marked_sheet(ur.WAIVER_MARK).replace("T3,WAIVED-BY-OWNER,", "T3,WAIVED-BY-OWNER,2026-12-02T10:00:00-06:00,")
+        self.assertEqual(self.run_waived(sheet=sheet).exit_code, 1)
+
+    def test_a_waived_review_that_holds_a_review_start_is_invalid(self):
+        evaluation = self.run_waived(review=waived_review(start=REVIEW_START))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertTrue(any("holds a Review start" in t for t in self.invalid_texts(evaluation)))
+        self.assertNotIn("UI-19", evaluation.waivers)
+
+    def test_findings_marked_waived_need_the_owner_record(self):
+        evaluation = self.run_gate(results=complete_results(findings=FINDINGS_WAIVED))
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertTrue(any("no owner waiver record" in t for t in self.invalid_texts(evaluation)))
+
+    def test_the_waiver_line_in_the_findings_is_not_no_findings(self):
+        parsed = ur.parse_findings(waived_results())
+        self.assertTrue(parsed.waived)
+        self.assertFalse(parsed.no_findings)
+        self.assertEqual(parsed.items, [])
+        both = ur.parse_findings(waived_results(findings=FINDINGS_WAIVED + "\nNo findings.\n"))
+        self.assertEqual([tag for tag, _ in both.items], ["invalid"])
+
+    # the record itself --------------------------------------------------------------------
+    def test_the_record_parses_ids_and_date(self):
+        waivers, problems = ur.parse_waivers(waived_results(WAIVE_ALL))
+        self.assertEqual(problems, [])
+        self.assertEqual(waivers, dict.fromkeys(("UI-03", "UI-17", "UI-19"), "2026-11-29"))
+
+    def test_a_record_outside_the_waivers_section_is_not_a_record(self):
+        text = complete_results(extra="\n" + WAIVE_ALL)
+        self.assertEqual(ur.parse_waivers(text), ({}, []))
+
+    def test_bad_records_are_invalid_and_waive_nothing(self):
+        cases = {
+            "unknown ID": "- OWNER-WAIVER: 2026-11-29 | UI-04 | words\n",
+            "bad date": "- OWNER-WAIVER: 2026-13-40 | UI-03 | words\n",
+            "no words": "- OWNER-WAIVER: 2026-11-29 | UI-03\n",
+            "no date": "- OWNER-WAIVER: UI-03 | words\n",
+            "twice": WAIVE_REVIEW + WAIVE_REVIEW,
+        }
+        for label, record in cases.items():
+            waivers, problems = ur.parse_waivers(complete_results(waivers=record))
+            self.assertTrue(problems, label)
+            self.assertEqual({tag for tag, _ in problems}, {"invalid"}, label)
+            if label != "twice":
+                self.assertEqual(waivers, {}, label)
+
+    def test_a_bad_record_keeps_the_gate_open(self):
+        evaluation = self.run_waived(results=waived_results("- OWNER-WAIVER: soon | UI-03 | words\n"))
+        self.assertEqual(evaluation.exit_code, 1)
+
+    # what the people see ------------------------------------------------------------------
+    def test_the_report_says_waived_by_owner_with_the_date_and_never_pass(self):
+        report = ur.report_markdown(self.run_waived())
+        self.assertIn("| UI-03 | waived by owner (2026-11-29) |", report)
+        self.assertIn("| Response time (UI-17) | waived by owner (2026-11-29) |", report)
+        self.assertIn("| Satisfaction (UI-17) | waived by owner (2026-11-29) |", report)
+        self.assertIn("| Domain review (UI-19) | waived by owner (2026-11-29) |", report)
+        self.assertIn("R1 not run: waived by owner (2026-11-29)", report)
+        for forbidden in ("BAR-", "PENDING-", "WAIVED-BY-OWNER", "—", "–"):
+            self.assertNotIn(forbidden, report)
+        self.assertNotRegex(report, r"\| (UI-03|Response time \(UI-17\)|Satisfaction \(UI-17\)) \| (pass|met)")
+
+    def test_the_summary_lists_the_waivers_as_not_met(self):
+        shown = "\n".join(ur.summary_lines(self.run_waived()))
+        self.assertIn("UI-03: not run, waived by owner (2026-11-29)", shown)
+        self.assertIn("  UI-03: waived", shown)
+        self.assertIn("Waived by the owner, not met: UI-03 (2026-11-29); UI-17 (2026-11-29); UI-19 (2026-11-29)", shown)
+        self.assertNotIn("UI-03: pass", shown)
+
+
 class CommandTests(GateCase):
     def call(self, *args, **overrides):
         out = StringIO()
@@ -948,6 +1185,25 @@ class CommandTests(GateCase):
         self.assertEqual(code, 3)
         self.assertIn("Response time (UI-17): fail", output)
 
+    def test_exit_four_is_complete_with_waivers_and_names_them(self):
+        code, output = self.call(results=waived_results(), sheet=waived_sheet(), review=waived_review())
+        self.assertEqual(code, 4)
+        self.assertIn("[waived] UI-19 domain review waived by the owner (2026-11-29)", output)
+        self.assertIn("UI-03: waived", output)
+        self.assertNotIn("UI-03: pass", output)
+
+    def test_the_error_for_exit_four_says_waivers_not_met(self):
+        paths = self.build(results=waived_results(), sheet=waived_sheet(), review=waived_review())
+        with (
+            mock.patch("dlrcore.management.commands.check_results.default_paths", return_value=paths),
+            mock.patch.object(ur, "bars_commit_time", return_value=BARS_AT),
+            self.assertRaises(CommandError) as caught,
+        ):
+            call_command("check_results", stdout=StringIO())
+        self.assertEqual(caught.exception.returncode, 4)
+        self.assertIn("complete with waivers", str(caught.exception))
+        self.assertIn("not met", str(caught.exception))
+
     def test_the_output_lists_the_bars_the_scores_and_the_detail_count(self):
         _code, output = self.call(results=complete_results(extra="\nPENDING-DETAIL: later\n"))
         for text in ("BAR-RT-MEDIAN-S: 10", "BAR-SAT-MEAN: 4.0", "UI-03: 5 of 5", "Pending detail-view checks: 1"):
@@ -959,15 +1215,17 @@ class CommandTests(GateCase):
         self.assertIn("| Task | Attempts |", output)
         self.assertIn("5 of 5", output)
 
-    def test_the_real_documents_report_not_run_for_ui_03_and_ui_17(self):
+    def test_the_real_documents_report_ui_03_and_ui_17_as_waived_by_the_owner(self):
         out = StringIO()
         with self.assertRaises(CommandError) as caught:
             call_command("check_results", "--report", stdout=out)
-        self.assertEqual(caught.exception.returncode, 1)
+        self.assertEqual(caught.exception.returncode, 1)  # the observation and the skeleton are still open
         output = out.getvalue()
         self.assertIn("| Check | Verdict |", output)
-        self.assertRegex(output, r"\| UI-03 \| not run \|")
-        self.assertRegex(output, r"\| Response time \(UI-17\) \| not run \|")
+        self.assertRegex(output, r"\| UI-03 \| waived by owner \(2026-11-29\) \|")
+        self.assertRegex(output, r"\| Response time \(UI-17\) \| waived by owner \(2026-11-29\) \|")
+        self.assertRegex(output, r"\| Domain review \(UI-19\) \| waived by owner \(2026-11-29\) \|")
+        self.assertNotRegex(output, r"\| (UI-03|Response time \(UI-17\)) \| (pass|not run) \|")
 
 
 class ReportTests(GateCase):
@@ -1005,7 +1263,20 @@ class RealDocumentTests(SimpleTestCase):
         self.assertFalse([t for t in shown if "TEST-RESULTS.md not written" in t])
         self.assertEqual(evaluation.exit_code, 1)
 
-    def test_the_real_findings_table_is_the_placeholder_row(self):
+    def test_the_real_findings_section_says_the_findings_were_waived_not_that_there_were_none(self):
         parsed = ur.parse_findings(ur.RESULTS_PATH.read_text(encoding="utf-8"))
-        self.assertTrue(parsed.pending)
+        self.assertTrue(parsed.waived)
+        self.assertFalse(parsed.no_findings)
+        self.assertFalse(parsed.pending)
         self.assertEqual(parsed.items, [])
+
+    def test_the_real_documents_record_the_owner_waiver_for_the_three_checks(self):
+        text = ur.RESULTS_PATH.read_text(encoding="utf-8")
+        waivers, problems = ur.parse_waivers(text)
+        self.assertEqual(problems, [])
+        self.assertEqual(waivers, {"UI-03": "2026-11-29", "UI-17": "2026-11-29", "UI-19": "2026-11-29"})
+        evaluation = ur.evaluate(ur.default_paths())
+        self.assertEqual(evaluation.waivers, waivers)
+        for name in ("UI-03", "Response time (UI-17)", "Satisfaction (UI-17)"):
+            self.assertEqual(evaluation.verdicts[name], ur.WAIVED, name)
+        self.assertNotEqual(evaluation.exit_code, 0)

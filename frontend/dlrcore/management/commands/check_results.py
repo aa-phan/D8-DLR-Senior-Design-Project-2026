@@ -8,27 +8,33 @@ lists everything still open, and exits non-zero until the people have done their
 database; the offline prefix above only lets the settings start without the real key.
 
 Exit status: 0 nothing is open and every bar is met, 1 anything is open or invalid, 3 everything is
-recorded but a bar is missed (a recorded failure is never reported as a pass).
+recorded but a bar is missed (a recorded failure is never reported as a pass), 4 everything is
+recorded but the owner waived a human check (complete with waivers: waived is not met, so never 0).
 """
 
 from django.core.management.base import BaseCommand, CommandError
 
 from dlrcore.tests.usability_results import (
+    EXIT_MISSED,
+    EXIT_OPEN,
+    EXIT_WAIVED,
     default_paths,
     evaluate,
     report_markdown,
     summary_lines,
 )
 
-OPEN = 1
-MISSED = 3
+OPEN = EXIT_OPEN
+MISSED = EXIT_MISSED
+WAIVED = EXIT_WAIVED
 
 
 class Command(BaseCommand):
     help = (
         "Check the evidence for criterion 3 (UI-03 five-second test, UI-17 usability bars, UI-19 "
         "domain review, D-13 human checkpoint). Exit 0 when nothing is open and every bar is met, "
-        "1 while anything is open or invalid, 3 when everything is recorded but a bar is missed. "
+        "1 while anything is open or invalid, 3 when everything is recorded but a bar is missed, "
+        "4 when everything is recorded but the owner waived a human check (complete with waivers). "
         "Reads no database; run it with the offline prefix: DJANGO_DEBUG=1 "
         "SUPABASE_URL=https://supabase.invalid SUPABASE_PUBLISHABLE_KEY=offline-not-a-key"
     )
@@ -64,4 +70,9 @@ class Command(BaseCommand):
             missed = [name for name, verdict in evaluation.verdicts.items() if verdict == "fail"]
             raise CommandError(
                 f"everything is recorded but a bar is missed: {', '.join(missed)}", returncode=MISSED
+            )
+        if code == WAIVED:
+            waived = ", ".join(sorted(evaluation.waivers))
+            raise CommandError(
+                f"complete with waivers, not met: {waived} waived by the owner", returncode=WAIVED
             )

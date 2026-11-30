@@ -90,11 +90,7 @@ PENDING-RESULTS: plan 03-08 fills this from the check_results report.
 
 What goes here: one row per finding from a tester debrief, from the domain review, or from the aggregated figures. Source is T1 to T9, R1, Review or Results. Requirement ID is exactly as written in REQUIREMENTS.md (for example UI-04, with an ASCII hyphen and capital letters). Write "No findings." instead of a table if there are none.
 
-| # | Source | Requirement ID | Finding | Disposition |
-| --- | --- | --- | --- | --- |
-| PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN | PENDING-HUMAN |
-
-The facilitator fills this table after each session's debrief.
+WAIVED-BY-OWNER: no tester debriefs and no domain review took place (owner waiver of 2026-11-29, recorded under Known limits and waivers), so no findings were collected from them. This is not a result of no findings: nothing was tested. Plan 03-08 may still add rows with Source Results.
 
 ## SW-F12 end to end: a new hourly row reaches the overview
 
@@ -155,6 +151,7 @@ PENDING-DETAIL: the Whole user experience row of ISO-9241-TRACEABILITY.md is rev
 
 Each limit has its reason and who accepted it. A bar that is missed after the sessions is written here as missed, with a finding against its requirement ID; plan 03-08 adds it.
 
+- OWNER-WAIVER: 2026-11-29 | UI-03, UI-17, UI-19 | The owner waived the human usability work on 2026-11-29 ("we don't need testers and reviewers"): the five-second test (UI-03), the timed tasks and the satisfaction rating (UI-17) and the ISO 9241 domain review (UI-19) were not run, by the owner's decision and not because of any result. Their results read "not run (waived by owner)". A waived check is not passed and not met, and criterion 3 is not claimed as met. No tester session, rating, time, reviewer or finding exists, and none is invented. No bar line was changed by the waiver. check_results reports these checks as waived and exits 4 (complete with waivers) once everything else is complete, never 0. The waiver can be withdrawn: remove this line and the waiver markers in DOMAIN-REVIEW.md, USABILITY-RECORDING-SHEET.csv and the findings section below, then run the sessions. The T&E Software-section skeleton (D-11) and the hourly observation (SW-F12) are not part of this waiver and stay open.
 - Dependency waiver (D-01). The ROADMAP says Phase 3 depends on the last phase of the dashboard-detail workstream. That dependency is unmet: 0 of 2 phases complete on 2026-11-30. The owner waived it on 2026-11-30, so Phase 3 runs on the overview, the History page and the Forecast page. The detail view's share of criterion 1 and criterion 3 is listed under Pending detail-view checks and does not block the gate (D-02). The waiver is deliberate and reversible: the detail view's share is added later without redoing these results.
 - Task 3 lands on the History page. "Open El Paso's details and come back." opens the History page for El Paso, which says "Rating history is not available on this page yet.", because the detail view is not built. A tester finding about it is filed against OVR-03 or DET-03, and the task wording is not changed.
 - Cards may grow taller when a state changes (WR-01 and WR-02, owner-accepted Phase 2 limits). Testers may notice; any finding is filed against UI-04 and not fixed in Phase 3.

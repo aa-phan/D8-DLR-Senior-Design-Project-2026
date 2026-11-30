@@ -41,14 +41,17 @@ class DomainReviewTemplateTests(SimpleTestCase):
         cls.text = read(REVIEW_TEXT_PATH)
         cls.sections = ur._sections(cls.text)
 
-    def test_the_template_parses_as_pending_fields(self):
+    def test_the_record_carries_the_owner_waiver_and_no_invented_review(self):
+        """The owner waived the review on 2026-11-29: no name, role, start or finding may be written."""
         review = ur.parse_domain_review(self.text)
-        tags = {tag for tag, _text in review.items}
-        self.assertEqual(tags, {"human"}, review.items)
-        named = " ".join(text for _tag, text in review.items)
-        for label in ("Reviewer", "Reviewer role", "Review start", "Findings"):
-            with self.subTest(label=label):
-                self.assertIn(label, named)
+        self.assertTrue(review.waived)
+        self.assertEqual(review.items, [])
+        self.assertIsNone(review.reviewer)
+        self.assertIsNone(review.role)
+        self.assertIsNone(review.start)
+        self.assertEqual(review.findings, [])
+        self.assertFalse(review.no_findings)
+        self.assertNotIn("PENDING-HUMAN", self.text)
 
     def test_every_checklist_id_exists(self):
         known = ur.known_requirement_ids(read(ur.REQUIREMENTS_PATH))
@@ -66,13 +69,13 @@ class DomainReviewTemplateTests(SimpleTestCase):
         self.assertNotIn(EM_DASH, self.text)
         self.assertNotIn(EN_DASH, self.text)
 
-    def test_the_gate_reads_the_review_as_pending(self):
+    def test_the_gate_reads_the_review_as_waived_never_as_done(self):
         result = ur.evaluate(ur.default_paths())
         review_items = [item for item in result.items if "DOMAIN-REVIEW.md" in item[1]]
-        self.assertTrue(review_items)
-        self.assertTrue(all(tag == "human" for tag, _text in review_items), review_items)
-        self.assertFalse(any("not written" in text for _tag, text in review_items))
-        self.assertTrue(any("Review start" in text for _tag, text in review_items))
+        self.assertEqual(review_items, [])  # nothing open or invalid about the file itself
+        self.assertIn("UI-19", result.waivers)
+        self.assertTrue(any(tag == "waived" and "UI-19" in text for tag, text in result.items))
+        self.assertNotEqual(result.exit_code, 0)
 
 
 OFFLINE_PREFIX = (
