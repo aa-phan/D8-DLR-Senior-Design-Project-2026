@@ -95,7 +95,7 @@ Part 210 governs how the project works, not what a screen shows, so its evidence
 | Users involved throughout design and development | "users are involved throughout design and development (see 5.3)" | UI-03, UI-19 (G-C, approved) | Users take part only at the Phase 3 test, so this row is partial. G-C adds a domain-user review of the overview design before that test (UI-19) | SD-3 | partial |
 | Design driven and refined by user-centred evaluation | "the design is driven and refined by user-centred evaluation (see 5.4)" | UI-03 | Phase 3 findings are filed against requirement IDs (ROADMAP Phase 3) | SD-3 | process evidence |
 | Iterative process | "the process is iterative (see 5.5)" | none: process only | Phases, plans and plan summaries in the planning documents | SD-1, SD-2, SD-3 | process evidence |
-| Whole user experience | "the design addresses the whole user experience (see 5.6)" | UI-03, UI-16 | The Phase 3 review runs on the overview and the detail view of both workstreams (research judgement) | SD-3 | process evidence |
+| Whole user experience | "the design addresses the whole user experience (see 5.6)" | UI-03, UI-16 | The Phase 3 review covers the overview, History and Forecast pages. The detail view's share is pending until dashboard-detail Phase 2 completes (D-02), so this row is partial; it was process evidence before Phase 3. | SD-3, DD-2 | partial |
 | Multidisciplinary skills and perspectives | "the design team includes multidisciplinary skills and perspectives (see 5.7)" | none: process only | Team composition: the Software, Data Science and Power Systems sub-teams named in REQUIREMENTS.md | SD-1 | process evidence |
 
 ## ISO 9241-171:2025 Software accessibility

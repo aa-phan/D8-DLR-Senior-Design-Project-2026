@@ -32,15 +32,37 @@ Bars dated: 2026-11-29
 
 ## Criterion 1: displayed values match their source rows
 
-What goes here: the value-match result for the overview, from the automated fixture run (plan 03-01) and the live run (03-VALUE-MATCH-LIVE.md), with the count of fields checked and the count of mismatches.
+The value-match checker compares every displayed value, unit label and Central Time label with what the source row implies. Its oracle is written from the requirement text and shares no code with the dashboard. It has two runs: a fixture twin that lives in the test suite (so it cannot silently rot), and a run against the live database.
 
-PENDING-RESULTS: plan 03-06 or 03-08 fills this from the command output.
+### Fixture twin (plan 03-01)
+
+- Command: `cd frontend && .venv/bin/python manage.py test dlrcore.tests.test_valuematch`
+- Run on 2026-11-30 (UTC): 42 tests, OK, none skipped (12 browser tests in headless Chromium, 30 without a browser).
+- Fields checked: every browser test requires each checked field to MATCH, with no MISMATCH, no UNCLAIMED slot and nothing INDETERMINATE. The overview alone has at least 30 fields and the full runs over the overview, History and Forecast pages have at least 100.
+- Pages: the overview (card fields, card order, summary line, banners), the History page and the Forecast page for each of the four cities.
+- Time zones: CST on winter rows, CDT on a July row (3:00 PM CDT, Current until 4:30 PM CDT) and the March DST change (2027-03-14, 1:00 AM CST plus 90 minutes reads 3:30 AM CDT).
+- Proof that the checker can fail (the negative controls): each of these wrong displays is fed to the comparer and must be reported as a MISMATCH or UNCLAIMED: amps off by one, "per wire" missing, CST shown for CDT, a late row shown with its dynamic value, a wrong thousands separator, a wrong middle dot, a visible slot nobody claims, a missing card, a repeated card, and a page edited after it was rendered.
+- Independence: `test_oracle_imports_nothing_from_the_dashboard` fails if the oracle ever imports dashboard code.
+
+### Live run (plan 03-04, 03-VALUE-MATCH-LIVE.md)
+
+Live run: 175 fields checked, 0 mismatches, 0 unclaimed, 0 indeterminate. The run read the real database through the dashboard's data layer, read-only, on 2026-11-30 at 04:38 UTC (Nov 29, 10:38 PM CST). It read 4 `latest_rating` rows and 12 `day_ahead_upcoming` rows and checked the overview, the History page and the Forecast page for each city at 1366 by 768. The two slots left out by name are the screen-reader announcer and the loading placeholder, and the report lists them. No mismatch was found, so no finding is filed against DATA-04 or UI-06.
+
+Command: `cd frontend && .venv/bin/python manage.py value_match`, with `DJANGO_DEBUG=1` in front when no `DJANGO_SECRET_KEY` is set. The report is kept as 03-VALUE-MATCH-LIVE.md (the `--out` option writes it); if the dashboard changes before the report is pasted, run the command again with `--out` and update the figures here. The detail page is not part of this run; its share is listed under Pending detail-view checks.
 
 ## Criterion 2: injected faults show the documented display
 
-What goes here: one row per injected fault (database error, empty table, slow read, stale rows, missing city) with the display the requirements document names and the display observed.
+Faults are injected only at the data-layer boundary, by patching `dlrcore.supabase.fetch` in automated browser tests. The real database is never changed. Each fault is shown on the overview at 1366 by 768 beside three healthy cities, asserted in the displayed words and saved as a full-page screenshot. The five tests are `FaultDisplayTests` in `frontend/homepage/test_fault_injection_browser.py`; they ran OK on 2026-11-30 (UTC) as part of plan 03-02. Screenshot paths are relative to `.planning/workstreams/software-dashboard/phases/03-integration-and-usability-review/`.
 
-PENDING-RESULTS: plan 03-06 or 03-08 fills this from the fault test output.
+| Fault | Injection | Documented display | Where documented | Proved by | Screenshot |
+| --- | --- | --- | --- | --- | --- |
+| Stale row | El Paso row 91 minutes old (`ROW_LATE_91`) | Data late, "Use normal rating", 1,825 A per wire, "Last updated 1 h 31 min ago", clock icon, caution role, no Current until, the old 2,150 A nowhere on the card | ch. 5.2 order 1 and STA-02 | `FaultDisplayTests.test_stale_row_shows_data_late_and_the_normal_rating`; earlier unit proof in `dlrcore/tests/test_states.py` (the `ROW_LATE_91` cases) and `test_wording.py` | `03-screenshots/fault-stale-row.png` |
+| Fallback row | El Paso row with status fallback and reason G4 (`ROW_FALLBACK_G4`) | Normal rating in use, "At normal rating", 1,825 A per wire, the G4 reason sentence, equal icon, neutral role, none of the error colours | ch. 5.2 order 2 and STA-03 | `FaultDisplayTests.test_fallback_row_shows_normal_rating_in_use_without_error_style`; earlier proof in `homepage/tests.py` `FallbackPageTests.test_fallback_is_neutral_and_never_an_error` | `03-screenshots/fault-fallback.png` |
+| Row with no status | El Paso row with the `status` field absent (`ROW_STATUS_MISSING`) | Data late on the normal rating, "Use normal rating", 1,825 A per wire, "Last updated 12 min ago", caution role | `FOUNDATION-INTERFACE.md` state code `data_late` ("a row the table cannot place") and the sentence under the ch. 5.2 table added by plan 03-02 | `FaultDisplayTests.test_missing_status_row_shows_data_late`; earlier proof in `MalformedRowTests.test_unknown_or_missing_status_is_data_late_with_normal_amps` and the wording check `RequirementsDocumentTests.test_ch_5_2_documents_a_row_the_table_cannot_place` | `03-screenshots/fault-missing-status.png` |
+| Database never reached | Every read fails with no earlier success | Four Data unavailable cards and one banner, "Can't reach the rating database. No ratings have been received yet." | ch. 6.8, UI-14 and UI-15 | `FaultDisplayTests.test_database_never_reached_shows_four_unavailable_cards_and_the_never_banner`; earlier proof for one card in `DatabaseBannerTests.test_never_had_data_shows_the_never_banner_and_unavailable_cards` | `03-screenshots/fault-database-never.png` |
+| Database lost after a success | One good read, then every read fails | The one database banner with the time of the last successful read; every card keeps its label and headline | ch. 6.8, UI-14 and UI-15 | `FaultDisplayTests.test_database_lost_after_success_keeps_the_cards_and_shows_the_database_banner`; earlier proof for one card in `DatabaseBannerTests.test_database_down_shows_the_database_banner` | `03-screenshots/fault-database-after-success.png` |
+
+Plan 03-02 recorded that all five screenshots were viewed and show the named display with no address bar, host or key visible. A person reads a picture, so the report author makes the final choice of which pictures to include.
 
 ## Criterion 3: usability review
 
@@ -82,18 +104,65 @@ PENDING-RESULTS: plan 03-08 fills this from 03-OBSERVATION.md.
 
 ## ISO 9241 rows this evidence supports (SW-NF3)
 
-What goes here: the rows of ISO-9241-TRACEABILITY.md that the tester sessions and the review support (effectiveness, efficiency, satisfaction, users involved, design driven by evaluation), each with the figure that supports it.
+SW-NF3 asks that operators interpret ratings and alerts without additional guidance, and its acceptance is the SW-F12 usability review. The rows below are the ISO 9241-11 outcomes (effectiveness, efficiency, satisfaction) and the ISO 9241-210 rows (users involved, design driven by evaluation, whole user experience) that this evidence supports. The status column repeats the status in ISO-9241-TRACEABILITY.md; the result column says what is shown so far. Cells that depend on the sessions read PENDING-RESULTS until plan 03-08 fills them from `check_results --report`. No row is claimed as more complete than its evidence.
 
-PENDING-RESULTS: plan 03-08 fills this from the tables above.
+| Principle | Part | Requirement IDs | Status in ISO-9241-TRACEABILITY.md | Result |
+| --- | --- | --- | --- | --- |
+| Effectiveness | ISO 9241-11 | UI-03 | covered | Five-second test and task success against the pre-registered bars. PENDING-RESULTS until the five sessions are run. |
+| Efficiency | ISO 9241-11 | UI-17 (response time) | gap (approved) | Median seconds per timed task against the bar. PENDING-RESULTS until the sessions are run. |
+| Satisfaction | ISO 9241-11 | UI-17 (satisfaction rating) | gap (approved) | Mean of the 1 to 5 ratings against the bar. PENDING-RESULTS until the sessions are run. |
+| Users involved throughout design and development | ISO 9241-210 | UI-03, UI-19 | partial | The domain review recorded in DOMAIN-REVIEW.md before session 1, and the five testers. PENDING-RESULTS until the review and the sessions are done. |
+| Design driven and refined by user-centred evaluation | ISO 9241-210 | UI-03 | process evidence | Findings filed against requirement IDs in the findings table above. PENDING-RESULTS until the findings are in. |
+| Whole user experience | ISO 9241-210 | UI-03, UI-16 | partial | The overview, History and Forecast pages are reviewed in SD-3. The detail view's share is pending until dashboard-detail Phase 2 completes (D-02), so this row stays partial; it was process evidence before Phase 3. |
+
+The Efficiency and Satisfaction rows keep the status gap (approved), which the owner approved at plan 01-03. The traceability list needs at least three gap rows, and the third is the ISA-101 Performance row.
 
 ## Pending detail-view checks (D-02)
 
 The detail view is not built in this release. The checks below stay open by design and never block the gate.
 
-PENDING-DETAIL: detail-view checks for DET-01 to DET-06 wait for the detail view.
+Each line below is one check, to run when Phase 2 of the dashboard-detail workstream completes. None of them is a defect today.
+
+PENDING-DETAIL: DET-01 weather drivers in degrees F, mph and W/m2 equal the conversion of the `city_rating` values, and show "No weather reading" with no zeros when a value is missing.
+
+PENDING-DETAIL: DET-02 the forecast text follows `forecast_status`, with a range when a forecast exists and no number for `cold_start` or `failed`.
+
+PENDING-DETAIL: DET-03 the history chart points equal the `city_rating` rows for 24 hours and for 7 days.
+
+PENDING-DETAIL: DET-04 the day-ahead rows show the band, the percentage and Central Time, with the label "Planning estimate, not validated. Does not affect the current rating."
+
+PENDING-DETAIL: DET-05 "About this rating" equals `rating_basis` character for character.
+
+PENDING-DETAIL: DET-06 "Technical details" is collapsed by default and lists every diagnostic field.
+
+PENDING-DETAIL: DATA-03 the detail view reads the city's `city_rating` window every 10 minutes and when a newer hour arrives.
+
+PENDING-DETAIL: DATA-04 the detail view reads `day_ahead_upcoming` and `day_ahead_status`.
+
+PENDING-DETAIL: UI-09 the history chart shows the normal-rating line, the shading, the gaps and the settings-change markers.
+
+PENDING-DETAIL: UI-10 the day-ahead outlook is kept separate from the history chart.
+
+PENDING-DETAIL: the value match is extended to the detail page and run again, live and on the fixture twin.
+
+PENDING-DETAIL: task 3 ("Open El Paso's details and come back.") is repeated on the real detail view instead of the History page.
+
+PENDING-DETAIL: the keyboard walk is run again over the detail view (OVR-03, UI-16).
+
+PENDING-DETAIL: the Whole user experience row of ISO-9241-TRACEABILITY.md is reviewed again with the detail view in scope, and moves from partial only if that review supports it.
 
 ## Known limits and waivers
 
-What goes here: anything the evidence does not cover, each with its reason and who accepted it. A missed bar is written here as missed, with a finding against its requirement ID.
+Each limit has its reason and who accepted it. A bar that is missed after the sessions is written here as missed, with a finding against its requirement ID; plan 03-08 adds it.
 
-PENDING-RESULTS: plan 03-08 fills this once the figures are in.
+- Dependency waiver (D-01). The ROADMAP says Phase 3 depends on the last phase of the dashboard-detail workstream. That dependency is unmet: 0 of 2 phases complete on 2026-11-30. The owner waived it on 2026-11-30, so Phase 3 runs on the overview, the History page and the Forecast page. The detail view's share of criterion 1 and criterion 3 is listed under Pending detail-view checks and does not block the gate (D-02). The waiver is deliberate and reversible: the detail view's share is added later without redoing these results.
+- Task 3 lands on the History page. "Open El Paso's details and come back." opens the History page for El Paso, which says "Rating history is not available on this page yet.", because the detail view is not built. A tester finding about it is filed against OVR-03 or DET-03, and the task wording is not changed.
+- Cards may grow taller when a state changes (WR-01 and WR-02, owner-accepted Phase 2 limits). Testers may notice; any finding is filed against UI-04 and not fixed in Phase 3.
+- A Data unavailable city is counted in the summary line but not named (WR-03, an owner-accepted Phase 2 limit). Any finding is filed against OVR-02.
+- The five-second view measures the summary line plus the cards. The summary line names cities by state, for example "Data late: El Paso" and "Below normal: Corpus Christi", so a tester can read some answers off that line. The UI-03 figure is therefore the result of the whole overview, not of the cards alone.
+- Headed Chrome in `--kiosk` mode was not exercised in automation; the checks ran headless. The facilitator's dry run in USABILITY-PROTOCOL.md covers it.
+- Browser: sessions run in Chrome. If the runner has to use Chromium (`--browser chromium`), that is recorded per tester in the `browser` column of the recording sheet.
+- Five testers make every figure descriptive, not statistical. The results are stated as x of 5 and out of N attempts.
+- The satisfaction rating is a single item on a 1 to 5 scale (an assumption recorded in the research, A5), not a validated questionnaire.
+- The end-to-end lag bar (SW-F12) is decided by the owner at plan 03-07. The decision of D-12 was one 2-minute refresh, but a correct system can take about 240 seconds (server cache plus the page's own refresh), so a correct system can exceed a 2-minute figure. The lag bar is fixed before the observation, not after.
+- The live value match covers one run (2026-11-30). It reads the live database at that moment, so it shows that those rows render correctly, not that every future row will.
