@@ -261,3 +261,83 @@ class CardRuleTests(StylesheetTestCase):
 
     def test_the_summary_block_keeps_16px_below_it(self):
         self.assertEqual(self.rule_for(".overview-summary").get("margin-bottom"), "var(--space-md)")
+
+
+TIER = "(min-width: 1600px) and (min-height: 900px)"
+
+
+class SummaryBannerRuleTests(StylesheetTestCase):
+    """UI-SPEC "Typography" rules and the Overview summary, State badge, Banner, Estimate label
+    rows, plus the large-monitor tier of "Spacing"."""
+
+    def test_the_count_line_is_a_20px_tabular_line(self):
+        count = self.rule_for(".summary-count")
+        self.assertEqual(count.get("font-size"), "var(--text-heading)")
+        self.assertEqual(count.get("line-height"), "1.2")
+        self.assertEqual(count.get("font-variant-numeric"), "tabular-nums")
+        self.assertEqual(count.get("font-weight"), "var(--weight-semibold)")
+
+    def test_the_named_line_has_tabular_numerals(self):
+        named = self.rule_for(".summary-named")
+        self.assertEqual(named.get("font-variant-numeric"), "tabular-nums")
+        self.assertNotIn("font-size", named)
+
+    def test_the_summary_lines_carry_no_status_colour(self):
+        for selector in (".overview-summary", ".overview-summary p", ".summary-count", ".summary-named"):
+            with self.subTest(selector=selector):
+                self.assertNotIn("color", self.rule_for(selector))
+
+    def test_the_headline_is_tightened_and_balanced(self):
+        headline = self.rule_for(".headline")
+        self.assertEqual(headline.get("letter-spacing"), "-0.01em")
+        self.assertEqual(headline.get("text-wrap"), "balance")
+        self.assertEqual(headline.get("font-size"), "var(--text-headline)")
+
+    def test_the_estimate_label_is_balanced(self):
+        self.assertEqual(self.rule_for(".city-link > .estimate-label").get("text-wrap"), "balance")
+
+    def test_letter_spacing_is_declared_only_by_the_title_and_headline(self):
+        users = [text for text, body in self.all_rules if "letter-spacing" in body]
+        self.assertEqual(sorted(users), [".headline", "h1"])
+
+    def test_the_badge_and_banner_take_the_control_radius(self):
+        for selector in (".state-badge", ".banner"):
+            with self.subTest(selector=selector):
+                self.assertEqual(self.rule_for(selector).get("border-radius"), "var(--radius-control)")
+
+    def test_the_banner_fills_its_48px_slot(self):
+        self.assertEqual(self.rule_for(".banner").get("min-height"), "48px")
+
+    def test_the_banner_time_is_semibold_without_an_error_token(self):
+        rules = [
+            (text, body)
+            for text, body in self.all_rules
+            if ".banner" in text and "banner-time" in text
+        ]
+        self.assertEqual(len(rules), 1)
+        text, body = rules[0]
+        self.assertEqual(declarations(body), {"font-weight": "var(--weight-semibold)"})
+
+    def test_the_provisional_badge_and_placeholder_bars_keep_the_small_radius(self):
+        for selector in (".provisional-badge", ".placeholder-bar"):
+            with self.subTest(selector=selector):
+                self.assertEqual(self.rule_for(selector).get("border-radius"), "var(--radius)")
+
+    def test_the_large_monitor_tier_holds_exactly_two_rules(self):
+        blocks = [span for span in self.spans if span[2] == TIER]
+        self.assertEqual(len(blocks), 1)
+        start, end, _ = blocks[0]
+        inner = self.source[self.source.index("{", start) + 1:end - 1]
+        rules = [(text.strip(), declarations(body)) for text, body in RULE.findall(inner)]
+        self.assertEqual(
+            rules,
+            [
+                (".page", {"padding-top": "var(--space-xl)"}),
+                (".city-link", {"padding-block": "var(--space-xl)"}),
+            ],
+        )
+
+    def test_the_tier_sits_above_the_reduced_motion_guard(self):
+        tier = [span for span in self.spans if span[2] == TIER][0]
+        last = max(self.spans, key=lambda span: span[0])
+        self.assertLess(tier[0], last[0])

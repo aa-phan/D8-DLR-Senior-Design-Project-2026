@@ -15,6 +15,7 @@ import logging
 from django.test import tag
 from playwright.sync_api import expect
 
+from dlrcore.supabase import UpstreamError
 from dlrcore.tests.fixtures import CITY_KEYS, rows_all_states
 from homepage.test_overview_browser import OverviewLiveTestCase, shot, worst_case_rows
 
@@ -183,3 +184,60 @@ class OverviewFitTests(OverviewLiveTestCase):
             "el => { const s = getComputedStyle(el); return [s.borderTopLeftRadius, s.paddingTop]; }"
         )
         self.assertEqual(style, ["12px", "24px"])
+
+
+TEXT_STYLE = """el => { const s = getComputedStyle(el);
+                       return {size: s.fontSize, weight: s.fontWeight, height: el.getBoundingClientRect().height}; }"""
+PADDING_TOP = """() => [getComputedStyle(document.querySelector('a.city-link')).paddingTop,
+                      getComputedStyle(document.querySelector('main')).paddingTop]"""
+
+
+@tag("browser")
+class SummaryBannerTests(OverviewLiveTestCase):
+    """OVR-02, UI-01, UI-04, UI-14, E13, E14: the 20 px count line, the 48 px banner that moves
+    nothing, the 8 px badge corners and the large-monitor padding tier."""
+
+    def show_database_banner(self, width, height=768):
+        page = self.open(rows_all_states(), width=width, height=height)
+        before = self.boxes(page)
+        self.ttl_zero()
+        self.fetch.side_effect = UpstreamError("connection")
+        self.poll(page)
+        expect(self.banners(page)).to_have_count(1)
+        return page, before
+
+    def test_the_count_line_is_20px_semibold_and_one_24px_line(self):
+        page = self.open(rows_all_states(), width=1366, height=768)
+        style = page.locator("[data-slot='summary-count']").evaluate(TEXT_STYLE)
+        self.assertEqual((style["size"], style["weight"]), ("20px", "600"))
+        self.assertAlmostEqual(style["height"], 24, delta=0.5)
+        self.assertEqual(self.summary(page)[0].count("·"), 3)  # four states listed
+
+    def test_the_database_banner_is_48px_one_line_and_moves_no_card(self):
+        for width in (1366, 1024):
+            with self.subTest(width=width):
+                page, before = self.show_database_banner(width)
+                banner = self.banners(page).first
+                box = banner.bounding_box()
+                LOG.info("banner at %s px wide: %s px tall", width, box["height"])
+                self.assertAlmostEqual(box["height"], 48, delta=0.5)
+                text = banner.locator("p").bounding_box()
+                self.assertAlmostEqual(text["height"], 24, delta=0.5)  # one 24 px line
+                time_style = banner.locator("[data-slot='banner-time']").evaluate(TEXT_STYLE)
+                self.assertEqual(time_style["weight"], "600")
+                self.assertEqual(self.boxes(page), before)
+
+    def test_the_badge_has_8px_corners(self):
+        page = self.open(rows_all_states(), width=1366, height=768)
+        radius = page.locator("p.state-badge").first.evaluate(
+            "el => getComputedStyle(el).borderTopLeftRadius"
+        )
+        self.assertEqual(radius, "8px")
+
+    def test_the_padding_steps_up_on_a_large_monitor(self):
+        page = self.open(rows_all_states(), width=1920, height=1080)
+        self.assertEqual(page.evaluate(PADDING_TOP), ["32px", "32px"])
+        page, _ = self.show_database_banner(1920, 1080)
+        shot(page, "overview-banner-1920x1080")
+        page = self.open(rows_all_states(), width=1366, height=768)
+        self.assertEqual(page.evaluate(PADDING_TOP), ["24px", "24px"])
