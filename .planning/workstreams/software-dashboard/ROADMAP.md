@@ -172,7 +172,7 @@ Plans:
   4. The value-match fixture twin and the fault-injection tests pass on the polished pages, and their screenshots are regenerated.
   5. No new motion, sound or layout shift is introduced (UI-04, UI-11, UI-12), and the status colour roles stay as UI-05 defines them.
 
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans executed
 
 Plans:
 **Wave 1**
@@ -185,4 +185,4 @@ Plans:
 - [x] 04-03-PLAN.md - History panel band and corners, select and primary button, boxed empty states, rounded Forecast table; shell screenshots and axe (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 04-04-PLAN.md - Fault injection, value-match twin and every browser test re-run, 40 screenshots regenerated, full suite and guards, by-eye review (wave 4)
+- [x] 04-04-PLAN.md - Fault injection, value-match twin and every browser test re-run, 40 screenshots regenerated, full suite and guards, by-eye review (wave 4)
