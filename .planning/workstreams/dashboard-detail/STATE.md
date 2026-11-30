@@ -4,18 +4,19 @@ current_phase: 1 of 2 (Detail view and current conditions)
 current_plan: N/A
 status: Not started
 stopped_at: Phase 1 UI-SPEC drafted (not checker-verified)
-last_updated: "2026-11-30T19:27:55.498Z"
-last_activity: 2026-11-25
-last_activity_desc: Workstream created with its roadmap and requirement list
-state_head: 74e974ab6386f868ec990ab41d7ddbd704f00fde
+last_updated: "2026-11-30T20:18:22.133Z"
+last_activity: 2026-11-30
+last_activity_desc: Phase 01 planning complete — 3 plans ready
+state_head: 653043d97adaf3ad0b24444ec710b570a6f9483a
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
+  total_plans: 3
   completed_plans: 0
   percent: 0
 workstream: dashboard-detail
 created: 2026-11-25
+current_phase_name: Detail view and current conditions
 ---
 
 # Project State
@@ -32,8 +33,8 @@ order, ground rules and the starter prompt.
 **Status:** Not started
 **Current Phase:** 1 of 2 (Detail view and current conditions)
 **Waiting on:** software-dashboard Phase 1 (shared data layer, city-state rules, browser script, ISO 9241 traceability list)
-**Last Activity:** 2026-11-25
-**Last Activity Description:** Workstream created with its roadmap and requirement list
+**Last Activity:** 2026-11-30 — Phase 01 planning complete
+**Last Activity Description:** Phase 01 planning complete — 3 plans ready
 
 ## Decisions
 

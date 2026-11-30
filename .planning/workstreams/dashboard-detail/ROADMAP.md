@@ -41,8 +41,13 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
   5. The page reads the city's `city_rating` newest row through the shared data layer and refreshes via a 2-minute poll keyed on the newest row's `valid_time` change, in step with the overview (reworded from "every 10 minutes and on a newer hour" per D-05).
 
 **Plans**: 3 plans
+**Wave 1**
 - [ ] 01-01-PLAN.md — citydetail app + server-rendered page: card top + four sections (DET-01, DET-02, DET-05, DET-06) with formatting primitives and the three re-run foundation guards
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — JSON endpoint + detail.js poller + browser tests (DATA-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — wire into INSTALLED_APPS + route takeover; checkpoints on Aaron's get_city_newest shape and foundation-test coordination
 
 ### Phase 2: History and day-ahead outlook
