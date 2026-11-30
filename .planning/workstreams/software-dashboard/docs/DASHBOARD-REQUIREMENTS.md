@@ -170,6 +170,8 @@ Every card is in exactly one of four states, decided in this order. The first co
 | 3 | `status` is `ok` and the percentage is -1% or lower | **Below normal** | "12% below normal" and the amps | Caution |
 | 4 | `status` is `ok` otherwise | **Weather-based rating** | "+18% above normal", or "Same as normal" at 0%, and the amps | Informational |
 
+A row the table cannot place, such as one with an unknown or missing `status`, takes order 1: the card shows **Data late** with the normal rating, or **Data unavailable** when the normal rating is unknown too (Phase 1 decision 01-04; [`FOUNDATION-INTERFACE.md`](FOUNDATION-INTERFACE.md) state codes).
+
 - **STA-01** The card shows the state label in words and an icon, in addition to colour.
   *Done when:* each state is identifiable on a greyscale screenshot.
 - **STA-02** In the **Data late** state the card does not show the old dynamic value as the headline. It shows the normal rating as the value that applies, and when the last update was ("Last updated 3 h 10 min ago"). This follows the earlier PRD's fail-safe rule SW-NF1. It also follows the project's commitment to "default back to the conservative static rating immediately" (`docs/Project Definition.md`, Ethical Considerations).

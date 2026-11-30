@@ -19,8 +19,18 @@ Run, from ``frontend/``::
 from django.test import tag
 from playwright.sync_api import expect
 
-from dlrcore.tests.fixtures import ROW_LATE_91, row
-from homepage.test_overview_browser import OverviewLiveTestCase, shot
+from dlrcore.tests.fixtures import (
+    ROW_FALLBACK_G4,
+    ROW_LATE_91,
+    ROW_STATUS_MISSING,
+    row,
+)
+from homepage.test_overview_browser import (
+    ERROR_COLOURS,
+    NEUTRAL_EDGE,
+    OverviewLiveTestCase,
+    shot,
+)
 
 FAULT_CITY = "EL_PASO"
 HEALTHY_CITIES = ("AUSTIN", "CORPUS_CHRISTI", "MIDLAND")
@@ -34,6 +44,10 @@ BAND_COLOURS = """(key) => {
   return [bar.borderTopColor, bar.backgroundColor, tag.borderTopColor, tag.backgroundColor,
           tag.color];
 }"""
+
+
+# The G4 reason, from COLUMN-GUIDE.md ch. 3.
+G4_REASON = "The calculated rating was outside the believable range"
 
 
 def fault_rows(fault_row):
@@ -74,3 +88,60 @@ class FaultDisplayTests(OverviewLiveTestCase):
         self.assertNotIn("2,150", page.locator(card).text_content())
         self.assert_healthy_cards(page)
         shot(page, "fault-stale-row")
+
+    def test_fallback_row_shows_normal_rating_in_use_without_error_style(self):
+        """D-10, STA-03: a fallback row shows Normal rating in use at 1,825 A, with the G4 reason,
+        in the neutral role and none of the error colours.
+
+        Already proven at the unit level by ``dlrcore/tests/test_states.py`` (the fallback cases
+        near line 35) and on one card by ``homepage/tests.py``
+        ``FallbackPageTests.test_fallback_is_neutral_and_never_an_error``. This adds the overview
+        frame and the screenshot.
+        """
+        page = self.open(fault_rows(ROW_FALLBACK_G4), width=1366, height=768)
+        card = f"[data-city='{FAULT_CITY}']"
+        expect(page.locator(f"{card} [data-slot='label']")).to_have_text("Normal rating in use")
+        self.assertEqual(self.card_text(page, FAULT_CITY, "headline-figure"), "At normal rating")
+        self.assertEqual(self.card_text(page, FAULT_CITY, "amps"), "1,825 A per wire")
+        self.assertFalse(self.card_hidden(page, FAULT_CITY, "reasons-label"))
+        self.assertEqual(self.card_text(page, FAULT_CITY, "reasons-label"), "Reason")
+        reasons = page.locator(f"{card} li[data-slot='reason']")
+        visible = [
+            " ".join(reasons.nth(i).text_content().split())
+            for i in range(reasons.count())
+            if reasons.nth(i).is_visible()
+        ]
+        self.assertEqual(visible, [G4_REASON])
+        self.assertEqual(page.get_attribute(card, "data-role"), "neutral")
+        self.assertEqual(page.evaluate(VISIBLE_ICONS, FAULT_CITY), ["equal"])
+        band, background, badge_border, badge_background, badge_text = page.evaluate(
+            BAND_COLOURS, FAULT_CITY
+        )
+        self.assertEqual(band, NEUTRAL_EDGE)
+        self.assertEqual(badge_border, NEUTRAL_EDGE)
+        for colour in (band, background, badge_border, badge_background, badge_text):
+            self.assertNotIn(colour, ERROR_COLOURS)
+        self.assert_healthy_cards(page)
+        shot(page, "fault-fallback")
+
+    def test_missing_status_row_shows_data_late(self):
+        """D-10: a row with no ``status`` is a row the ch. 5.2 table cannot place, so it takes
+        order 1 and shows Data late on the normal rating.
+
+        Already proven at the unit level by ``dlrcore/tests/test_states.py``
+        ``MalformedRowTests.test_unknown_or_missing_status_is_data_late_with_normal_amps``. The
+        display is documented in ``FOUNDATION-INTERFACE.md`` (state code ``data_late``: "a row the
+        table cannot place") and in one sentence under the ch. 5.2 table of
+        ``DASHBOARD-REQUIREMENTS.md``, which ``dlrcore/tests/test_docs.py`` checks.
+        """
+        page = self.open(fault_rows(ROW_STATUS_MISSING), width=1366, height=768)
+        card = f"[data-city='{FAULT_CITY}']"
+        expect(page.locator(f"{card} [data-slot='label']")).to_have_text("Data late")
+        self.assertEqual(self.card_text(page, FAULT_CITY, "headline-figure"), "Use normal rating")
+        self.assertEqual(self.card_text(page, FAULT_CITY, "amps"), "1,825 A per wire")
+        self.assertEqual(self.card_text(page, FAULT_CITY, "age"), "Last updated 12 min ago")
+        self.assertTrue(self.card_hidden(page, FAULT_CITY, "until"))
+        self.assertEqual(page.get_attribute(card, "data-role"), "caution")
+        self.assertNotIn("2,150", page.locator(card).text_content())
+        self.assert_healthy_cards(page)
+        shot(page, "fault-missing-status")
