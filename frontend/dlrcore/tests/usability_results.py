@@ -102,6 +102,7 @@ LIVE_FILE = "03-VALUE-MATCH-LIVE.md"
 OBSERVATION_FILE = "03-OBSERVATION.md"
 SKELETON_FILE = "03-TE-SKELETON.md"
 CITY_COUNT = 4
+LIVE_COUNTS = ("Mismatches", "Unclaimed", "Indeterminate", "Fields checked")  # numeric lines a live report must hold
 _ID = re.compile(r"\*\*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\*\*")
 
 
@@ -1056,8 +1057,9 @@ def _line_value(text, label):
 
 
 def _line_count(text, label):
+    """The whole number on a ``Label: N`` line, or None when the line is missing or not ASCII digits."""
     value = _line_value(text, label)
-    return int(value) if value is not None and value.isdigit() else None
+    return int(value) if value is not None and re.fullmatch(r"[0-9]+", value) else None
 
 
 def _evaluate_phase_files(paths, result, no_skeleton=None):
@@ -1099,18 +1101,66 @@ def _read_live(text, items):
     if found["source"] != "live":
         items.append(("human", f"{LIVE_FILE} is not a live run (Source: {found['source'] or 'missing'})"))
         return found
-    mismatches = _line_count(text, "Mismatches")
-    if mismatches is None:
+    if _line_value(text, "Result") == "no observation":  # value_match ran but read nothing
         items.append(("human", f"{LIVE_FILE} has no Mismatches line (no observation)"))
         return found
-    found["mismatches"] = mismatches
-    found["verdict"] = FAIL if mismatches > 0 else PASS
-    unreviewed = (_line_count(text, "Unclaimed") or 0) + (_line_count(text, "Indeterminate") or 0)
+    # Every integrity line must be there and numeric: a missing or truncated line is never read as 0.
+    counts = {label: _line_count(text, label) for label in LIVE_COUNTS}
+    absent = [label for label, count in counts.items() if count is None]
+    if absent:
+        items.append(("invalid", f"{LIVE_FILE} has no numeric line for: {', '.join(absent)}"))
+        found["verdict"] = INVALID
+        return found
+    found["mismatches"] = counts["Mismatches"]
+    if counts["Fields checked"] == 0:
+        items.append(("invalid", f"{LIVE_FILE} checked zero fields, so it observed nothing"))
+        found["verdict"] = INVALID
+        return found
+    found["verdict"] = FAIL if counts["Mismatches"] > 0 else PASS
+    unreviewed = counts["Unclaimed"] + counts["Indeterminate"]
     if unreviewed:
         items.append(
             ("human", f"{LIVE_FILE} has {unreviewed} unclaimed or indeterminate field(s) for a person to review")
         )
     return found
+
+
+def _observation_rows(text):
+    """The (city, verdict) pairs of the observation table, in file order."""
+    rows, in_table = [], False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            in_table = False
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if cells[0] == "city":
+            in_table = True
+        elif in_table and not all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+            rows.append((cells[0], cells[-1]))
+    return rows
+
+
+def _pass_problem(text, observed, total):
+    """Why an observation saying ``Result: pass`` does not hold up, or None when it does.
+
+    It must say ``Observed N of M`` with M the four cities and N equal to M, and the table must agree:
+    exactly one row per city, every row ``within bar``, as many as N.
+    """
+    if observed is None:
+        return "says pass without an 'Observed N of M' line"
+    if total != CITY_COUNT:
+        return f"says pass but observed {observed} of {total}, not of the {CITY_COUNT} cities"
+    if observed != total:
+        return f"says pass with {observed} of {CITY_COUNT} cities observed"
+    rows = _observation_rows(text)
+    named = sorted(city.casefold() for city, _verdict in rows)
+    if named != sorted(DISPLAY_NAMES):
+        return f"says pass but its table does not list each of the {CITY_COUNT} cities exactly once"
+    within = [verdict for _city, verdict in rows if verdict == "within bar"]
+    if len(within) != observed:
+        return f"says pass but only {len(within)} table row(s) read 'within bar' against {observed} observed"
+    return None
 
 
 def _read_observation(text, bars, items):
@@ -1132,19 +1182,25 @@ def _read_observation(text, bars, items):
         )
         found["verdict"] = INVALID
         return found
-    seen = re.search(r"^Observed: (\d+) of (\d+)$", text, re.MULTILINE)
+    seen = re.search(r"^Observed: ([0-9]+) of ([0-9]+)$", text, re.MULTILINE)
     found["observed"] = int(seen.group(1)) if seen else None
+    total = int(seen.group(2)) if seen else None
     found["result"] = _line_value(text, "Result")
     if found["result"] == "pass":
-        if found["observed"] != CITY_COUNT:
-            items.append(
-                ("invalid", f"{OBSERVATION_FILE} says pass with {found['observed']} of {CITY_COUNT} cities observed")
-            )
+        problem = _pass_problem(text, found["observed"], total)
+        if problem:
+            items.append(("invalid", f"{OBSERVATION_FILE} {problem}"))
             found["verdict"] = INVALID
         else:
             found["verdict"] = PASS
     elif found["result"] == "over bar":
-        found["verdict"] = FAIL
+        if found["observed"] is None or total != CITY_COUNT or found["observed"] != total:
+            items.append(
+                ("invalid", f"{OBSERVATION_FILE} says over bar without 'Observed {CITY_COUNT} of {CITY_COUNT}'")
+            )
+            found["verdict"] = INVALID
+        else:
+            found["verdict"] = FAIL
     else:
         items.append(("human", f"{OBSERVATION_FILE}: the Result is '{found['result'] or 'missing'}', not a pass"))
     return found

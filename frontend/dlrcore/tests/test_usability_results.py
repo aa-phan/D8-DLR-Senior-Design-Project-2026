@@ -526,9 +526,33 @@ FIRST_SESSION = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)  # 10:00 at UT
 REVIEW_START = "2026-12-01T09:00:00-06:00"
 OPERATOR_ROLE = "Power Systems team member acting as an operator"
 REQUIREMENTS_TEXT = "- [ ] **UI-03**: a\n- [ ] **UI-04**: b\n- [x] **DATA-01**: c\n- [ ] **OVR-02**: d\n"
-LIVE_OK = "# Value match report\n\nSource: live\nMismatches: 0\nUnclaimed: 0\nIndeterminate: 0\n"
+LIVE_OK = (
+    "# Value match report\n\nSource: live\nMismatches: 0\nUnclaimed: 0\nIndeterminate: 0\nFields checked: 175\n"
+)
+LIVE_MISSED = LIVE_OK.replace("Mismatches: 0", "Mismatches: 2")
 LAG = BARS["BAR-LAG-S"][0]  # the confirmed lag bar; an observation must quote it exactly
-OBSERVATION_OK = f"# Observation\n\nBar: {LAG} s\nObserved: 4 of 4\nResult: pass\n"
+OBSERVATION_HEADER = (
+    "| city | new valid time | written (computed_at) | server read it | page showed it "
+    "| write to server (s) | server to page (s) | write to page (s) | verdict |\n"
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+)
+
+
+def observation_text(*, bar=None, observed="4 of 4", result="pass", verdicts=("within bar",) * 4, cities=None):
+    """An observation report as observe_refresh writes it: the summary lines and one row per city."""
+    names = cities or [name for _key, name in CITIES]
+    rows = "".join(
+        f"| {name} | 2026-11-30T06:00:00+00:00 | 06:06:00 | 06:07:33 | 06:07:36 | 94 | 3 | 97 | {verdict} |\n"
+        for name, verdict in zip(names, verdicts)
+    )
+    return (
+        f"# Observation\n\nBar: {LAG if bar is None else bar} s\nObserved: {observed}\nResult: {result}\n\n"
+        + OBSERVATION_HEADER
+        + rows
+    )
+
+
+OBSERVATION_OK = observation_text()
 REVIEW_HEADER = "| # | Requirement ID | Finding | Severity |\n| --- | --- | --- | --- |\n"
 RESULTS_HEADER = "| # | Source | Requirement ID | Finding | Disposition |\n| --- | --- | --- | --- | --- |\n"
 
@@ -936,13 +960,45 @@ class PhaseFileTests(GateCase):
 
     def test_zero_mismatches_pass_and_any_mismatch_misses_the_bar(self):
         self.assertEqual(self.run_gate().verdicts["Live value match"], ur.PASS)
-        missed = self.run_gate(live="Source: live\nMismatches: 2\nUnclaimed: 0\nIndeterminate: 0\n")
+        missed = self.run_gate(live=LIVE_MISSED)
         self.assertEqual(missed.verdicts["Live value match"], ur.FAIL)
         self.assertEqual(missed.exit_code, 3)
 
     def test_unclaimed_or_indeterminate_fields_need_a_person(self):
-        evaluation = self.run_gate(live="Source: live\nMismatches: 0\nUnclaimed: 1\nIndeterminate: 0\n")
+        evaluation = self.run_gate(live=LIVE_OK.replace("Unclaimed: 0", "Unclaimed: 1"))
         self.assertTrue(any("unclaimed or indeterminate" in t for t in self.open_texts(evaluation)))
+
+    def test_a_live_report_missing_an_integrity_line_is_invalid_never_zero(self):
+        for label in ur.LIVE_COUNTS:
+            text = "".join(line + "\n" for line in LIVE_OK.splitlines() if not line.startswith(f"{label}:"))
+            evaluation = self.run_gate(live=text)
+            self.assertNotEqual(evaluation.verdicts["Live value match"], ur.PASS, label)
+            self.assertEqual(evaluation.verdicts["Live value match"], ur.INVALID, label)
+            self.assertEqual(evaluation.exit_code, 1, label)
+            shown = self.open_texts(evaluation)
+            self.assertTrue(any(t.startswith("[invalid]") and label in t for t in shown), (label, shown))
+
+    def test_the_minimal_report_with_only_a_source_and_mismatches_is_not_a_pass(self):
+        evaluation = self.run_gate(live="Source: live\nMismatches: 0\n")
+        self.assertEqual(evaluation.verdicts["Live value match"], ur.INVALID)
+        self.assertEqual(evaluation.exit_code, 1)
+
+    def test_a_non_numeric_integrity_line_is_invalid_never_zero(self):
+        for label, value in (
+            ("Unclaimed", "none"), ("Indeterminate", "n/a"), ("Mismatches", "zero"),
+            ("Fields checked", "many"), ("Unclaimed", "²"), ("Unclaimed", "-1"), ("Unclaimed", ""),
+        ):  # fmt: skip
+            text = re.sub(rf"^{label}: .*$", f"{label}: {value}", LIVE_OK, flags=re.MULTILINE)
+            evaluation = self.run_gate(live=text)
+            self.assertEqual(evaluation.verdicts["Live value match"], ur.INVALID, (label, value))
+            self.assertEqual(evaluation.exit_code, 1, (label, value))
+
+    def test_a_live_report_that_checked_zero_fields_is_invalid(self):
+        evaluation = self.run_gate(live=LIVE_OK.replace("Fields checked: 175", "Fields checked: 0"))
+        self.assertEqual(evaluation.verdicts["Live value match"], ur.INVALID)
+        self.assertEqual(evaluation.exit_code, 1)
+        self.assertTrue(any("zero fields" in t for t in self.open_texts(evaluation)))
+        self.assertEqual(self.run_gate(live=LIVE_OK.replace("Fields checked: 175", "Fields checked: 1")).exit_code, 0)
 
     def test_a_missing_observation_is_human(self):
         shown = self.open_texts(self.run_gate(observation=None))
@@ -955,20 +1011,58 @@ class PhaseFileTests(GateCase):
 
     def test_the_observation_bar_must_equal_the_lag_bar(self):
         other = int(LAG) + 60
-        evaluation = self.run_gate(observation=f"Bar: {other} s\nObserved: 4 of 4\nResult: pass\n")
+        evaluation = self.run_gate(observation=observation_text(bar=other))
         shown = self.open_texts(evaluation)
         self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in shown), shown)
         self.assertNotEqual(evaluation.verdicts["SW-F12 lag"], ur.PASS)
 
     def test_over_bar_misses_the_lag_bar_and_pass_meets_it(self):
         self.assertEqual(self.run_gate().verdicts["SW-F12 lag"], ur.PASS)
-        over = self.run_gate(observation=f"Bar: {LAG} s\nObserved: 4 of 4\nResult: over bar\n")
+        over = self.run_gate(
+            observation=observation_text(result="over bar", verdicts=("within bar", "within bar", "within bar", "over bar"))
+        )
         self.assertEqual(over.verdicts["SW-F12 lag"], ur.FAIL)
         self.assertEqual(over.exit_code, 3)
 
     def test_a_pass_that_observed_fewer_than_four_cities_is_invalid(self):
-        evaluation = self.run_gate(observation=f"Bar: {LAG} s\nObserved: 3 of 4\nResult: pass\n")
+        evaluation = self.run_gate(observation=observation_text(observed="3 of 4"))
         self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in self.open_texts(evaluation)))
+
+    def assert_observation_invalid(self, text, label):
+        evaluation = self.run_gate(observation=text)
+        self.assertEqual(evaluation.verdicts["SW-F12 lag"], ur.INVALID, label)
+        self.assertEqual(evaluation.exit_code, 1, label)
+        shown = self.open_texts(evaluation)
+        self.assertTrue(any(t.startswith("[invalid]") and "03-OBSERVATION.md" in t for t in shown), (label, shown))
+
+    def test_a_pass_whose_denominator_is_not_the_four_cities_is_invalid(self):
+        for observed in ("4 of 9", "9 of 9", "4 of 3", "1 of 1", "0 of 0"):
+            self.assert_observation_invalid(observation_text(observed=observed), observed)
+
+    def test_a_pass_without_an_observed_line_is_invalid(self):
+        text = "".join(line + "\n" for line in OBSERVATION_OK.splitlines() if not line.startswith("Observed:"))
+        self.assert_observation_invalid(text, "no Observed line")
+
+    def test_a_pass_whose_table_disagrees_with_the_observed_count_is_invalid(self):
+        within = ("within bar",) * 4
+        cases = {
+            "a city not observed": observation_text(verdicts=("within bar", "within bar", "within bar", "not observed")),
+            "a city over the bar": observation_text(verdicts=("within bar", "within bar", "within bar", "over bar")),
+            "no table at all": "# Observation\n\n" f"Bar: {LAG} s\nObserved: 4 of 4\nResult: pass\n",
+            "three rows only": observation_text(cities=["Austin", "Midland", "El Paso"], verdicts=within[:3]),
+            "a city twice": observation_text(cities=["Austin", "Austin", "Midland", "El Paso"]),
+            "an unknown city": observation_text(cities=["Austin", "Houston", "Midland", "El Paso"]),
+        }
+        for label, text in cases.items():
+            self.assert_observation_invalid(text, label)
+
+    def test_over_bar_needs_all_four_cities_observed(self):
+        for observed in ("3 of 4", "4 of 9"):
+            self.assert_observation_invalid(observation_text(observed=observed, result="over bar"), observed)
+
+    def test_the_table_is_read_in_any_city_order(self):
+        reordered = observation_text(cities=["El Paso", "Midland", "Austin", "Corpus Christi"])
+        self.assertEqual(self.run_gate(observation=reordered).verdicts["SW-F12 lag"], ur.PASS)
 
     def test_a_missing_or_empty_skeleton_is_human(self):
         for skeleton in (None, "  \n"):
@@ -1122,7 +1216,7 @@ class WaiverTests(GateCase):
     def test_an_open_item_or_a_recorded_failure_outranks_a_waiver(self):
         self.assertEqual(self.run_waived(skeleton=None).exit_code, 1)
         self.assertEqual(self.run_waived(observation=None).exit_code, 1)
-        failed = self.run_waived(live="Source: live\nMismatches: 2\nUnclaimed: 0\nIndeterminate: 0\n")
+        failed = self.run_waived(live=LIVE_MISSED)
         self.assertEqual(failed.exit_code, 3)
         rows = five_testers(t2_s="30")
         slow = self.run_gate(
@@ -1321,7 +1415,7 @@ class NoSkeletonTests(GateCase):
 
     def test_an_open_item_or_a_recorded_failure_outranks_the_record(self):
         self.assertEqual(self.run_without(observation=None).exit_code, 1)
-        self.assertEqual(self.run_without(live="Source: live\nMismatches: 2\nUnclaimed: 0\nIndeterminate: 0\n").exit_code, 3)
+        self.assertEqual(self.run_without(live=LIVE_MISSED).exit_code, 3)
 
     def test_the_record_and_the_usability_waivers_stand_together(self):
         parts = {
