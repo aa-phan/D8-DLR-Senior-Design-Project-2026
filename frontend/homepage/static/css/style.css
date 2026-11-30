@@ -21,7 +21,7 @@
     --text-headline: 44px;
     --weight-regular: 400;
     --weight-semibold: 600;
-    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
     /* Surface and text */
     --color-page: #F3F4F6;
@@ -70,12 +70,14 @@ body {
     font-size: var(--text-body);
     font-weight: var(--weight-regular);
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
 
 h1 {
     margin: 0;
     font-size: var(--text-display);
     font-weight: var(--weight-semibold);
+    letter-spacing: -0.01em;
     line-height: 1.2;
 }
 
@@ -94,18 +96,32 @@ h2 {
 
 /* Header and navigation */
 
+/* One toolbar row: the title on the left, the segmented navigation on the right. The padding
+   puts the title's left edge on the content edge of .page at every width. Opaque, not sticky. */
+
 .site-header {
-    padding-block: var(--space-md);
-    padding-inline: max(var(--space-xl), calc((100% - 1440px) / 2 + var(--space-xl)));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-md);
+    row-gap: var(--space-sm);
+    padding-block: var(--space-sm);
+    padding-inline: max(var(--space-xl), calc((100% - (1440px + 2 * var(--space-xl))) / 2 + var(--space-xl)));
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-hairline);
 }
 
+/* The track is 40px tall: 4px padding around 32px segments. */
+
 .site-nav {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-top: var(--space-sm);
+    gap: var(--space-xs);
+    padding: var(--space-xs);
+    margin-top: 0;
+    border-radius: var(--radius-control);
+    background: var(--neutral-bg);
 }
 
 a {
@@ -113,6 +129,13 @@ a {
 }
 
 .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 32px;
+    padding-inline: var(--space-md);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
     font-weight: var(--weight-semibold);
     text-decoration: none;
 }
@@ -124,8 +147,17 @@ a {
 }
 
 .site-nav a[aria-current="page"] {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    text-decoration-color: var(--color-system-blue);
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
+}
+
+@media (max-width: 767px) {
+    .site-nav a {
+        padding-inline: var(--space-sm);
+    }
 }
 
 a:focus-visible,
