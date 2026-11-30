@@ -37,7 +37,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 ## Phases
 
 - [x] **Phase 1: Foundation and fail-safe** - One data layer, the city-state rules, the browser script for live age and Data late, the crashes and contract breaches fixed, and the ISO 9241 traceability list (completed 2026-11-28)
-- [ ] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds
+- [x] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds (completed 2026-11-29)
 - [ ] **Phase 3: Integration and usability review** - The course test plan run end to end, including the ISO 9241 usability review, with results for the Test and Evaluation Report
 
 ## Phase Details
@@ -97,7 +97,25 @@ Plans:
   4. Each card opens its city's detail view by mouse and by keyboard.
   5. The overview passes the ISO 9241 items assigned to it in the Phase 1 traceability list.
 
-**Plans**: TBD
+**Plans:** 7/7 plans complete
+
+Plans:
+**Wave 1**
+- [x] 02-01-PLAN.md - Retarget the ~87 one-card tests to /history/ behind ONE_CARD_URL, so D-05 breaks nothing (wave 1)
+- [x] 02-02-PLAN.md - UI-05 contrast check and the vendored axe-core 4.14.1, hash-checked, behind the owner's checkpoint (wave 1, checkpoint)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 02-03-PLAN.md - Foundation contract: headline split, summary block and composer with shared vectors, city slugs, shared badge partial (wave 2, after 02-01's payload key-set change)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 02-04-PLAN.md - The overview at /: four card links, /city/slug/ redirect, summary line, card contents, layout, band, hover, Overview nav (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 02-05-PLAN.md - Browser script: split headline, Current until and Provisional writes, summary recount offline, stability and no-alarm tests (wave 4)
+- [x] 02-06-PLAN.md - Guards on the overview: UI-18 page bound, secret scan on redirects, extreme values; README and handoff URLs (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 02-07-PLAN.md - Browser evidence: 1366x768 fit, greyscale cues, hierarchy, mouse and keyboard navigation, axe scan in every state, reduced motion (wave 5)
 
 ### Phase 3: Integration and usability review
 
@@ -110,12 +128,33 @@ Plans:
   3. The five-second test (UI-03) and the ISO 9241 usability review are run with recorded results: task success out of N attempts, the operator response time against a numeric bar the team sets before the test, and each finding filed against a requirement ID.
   4. The dashboard results are ready to replace the placeholders in the Test and Evaluation Report's Software section.
 
-**Plans**: TBD
+Dependency waiver: the dashboard-detail dependency is unmet and waived by 03-CONTEXT D-01; the detail view's share is listed as pending in TEST-RESULTS.md (D-02).
+
+**Plans:** 8/8 plans executed
+
+Plans:
+**Wave 1**
+- [x] 03-01-PLAN.md - Value-match checker: independent oracle, slot collector, comparer, fixture twin and negative controls (wave 1)
+- [x] 03-02-PLAN.md - Five injected faults on the overview with screenshots; ch. 5.2 sentence for the missing-status display (wave 1)
+- [x] 03-03-PLAN.md - Tester fixtures A and B with payload-derived keys and the DEBUG-only five-second runner (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 03-04-PLAN.md - value_match and observe_refresh commands; live value match attempted once (wave 2)
+- [x] 03-05-PLAN.md - TEST-RESULTS.md with pre-registered bars committed alone, recording sheet, scoring and the check_results gate (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 03-06-PLAN.md - Domain review template, facilitator protocol, automated evidence and pending detail-view checks in TEST-RESULTS.md, Whole user experience row set to partial (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion; human checkpoints)*
+- [x] 03-07-PLAN.md - Pre-flight, owner freezes the bars and the lag bar, then the team runs the review, sessions, live value match, hourly observation and T&E skeleton (wave 4, checkpoints)
+
+**Wave 5** *(blocked on 03-07)*
+- [x] 03-08-PLAN.md - Result tables from check_results, paste map to the T&E skeleton, final gate (wave 5)
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
-| 2. Overview page | 0/TBD | Not started | - |
-| 3. Integration and usability review | 0/TBD | Not started | - |
+| 2. Overview page | 7/7 | Complete    | 2026-11-29 |
+| 3. Integration and usability review | 8/8 | In Progress | - |

@@ -43,6 +43,8 @@ A real `build_payload` run on the fixture `ROW_WEATHER_BASED` (Austin, 2,150 A a
       "role": "info",
       "label": "Weather-based rating",
       "headline": "+18% above normal",
+      "headline_figure": "+18%",
+      "headline_words": "above normal",
       "amps_line": "2,150 A per wire · normal 1,825 A",
       "reasons": [],
       "age_prefix": "Updated",
@@ -58,12 +60,27 @@ A real `build_payload` run on the fixture `ROW_WEATHER_BASED` (Austin, 2,150 A a
         "role": "caution",
         "label": "Data late",
         "headline": "Use normal rating",
+        "headline_figure": "Use normal rating",
+        "headline_words": null,
         "amps_line": "1,825 A per wire",
         "age_prefix": "Last updated",
         "announce": "Austin, data late, use normal rating"
       }
     }
-  ]
+  ],
+  "summary": {
+    "count": [
+      {"state": "weather_based", "label": "weather-based"},
+      {"state": "below_normal", "label": "below normal"},
+      {"state": "normal_in_use", "label": "normal rating in use"},
+      {"state": "data_late", "label": "data late"},
+      {"state": "data_unavailable", "label": "data unavailable"}
+    ],
+    "named": [
+      {"state": "data_late", "label": "Data late"},
+      {"state": "below_normal", "label": "Below normal"}
+    ]
+  }
 }
 ```
 
@@ -77,6 +94,8 @@ The same run for a city that has no row (El Paso), which shows the null rules at
   "role": "caution",
   "label": "Data late",
   "headline": "Use normal rating",
+  "headline_figure": "Use normal rating",
+  "headline_words": null,
   "amps_line": null,
   "reasons": [],
   "age_prefix": "Last updated",
@@ -92,6 +111,8 @@ The same run for a city that has no row (El Paso), which shows the null rules at
     "role": "caution",
     "label": "Data late",
     "headline": "Use normal rating",
+    "headline_figure": "Use normal rating",
+    "headline_words": null,
     "amps_line": null,
     "age_prefix": "Last updated",
     "announce": "El Paso, data late, use normal rating"
@@ -112,6 +133,7 @@ Every field is always present. "Null" below means the key is there with the JSON
 | `generated_display` | string | When the server built this answer, for example `2:02 PM CST`. The page uses it as the time in the "Can't reach the dashboard server since" banner. | never | Central Time, 12-hour clock, `CST` or `CDT`, time of day only |
 | `database` | object | How the last database read went. See the next table. | never | none |
 | `cities` | array of objects | Always four entries, in the fixed order `AUSTIN`, `CORPUS_CHRISTI`, `MIDLAND`, `EL_PASO`, even when a city has no row. Each entry is built from that city's row alone. | never | none |
+| `summary` | object | The label words and the two orders the overview's summary line uses. See the `summary` table below. It holds state codes and words only, never a number. | never | none |
 
 #### database
 
@@ -131,6 +153,8 @@ Every field is always present. "Null" below means the key is there with the JSON
 | `role` | string | The colour role of the state: `info`, `neutral` or `caution`. | never | none |
 | `label` | string | The state name the card shows, for example `Weather-based rating`. | never | none |
 | `headline` | string | The line under the label: `+18% above normal`, `Same as normal`, `12% below normal`, `At normal rating` or `Use normal rating`. | never | none |
+| `headline_figure` | string | The figure part of the headline, split by the server: `+18%` from `+18% above normal`, `12%` from `12% below normal`. For a word-only headline (`Same as normal`, `At normal rating`, `Use normal rating`) it is the whole headline. | never | none |
+| `headline_words` | string | The words part of the headline: `above normal` or `below normal`. | the headline is word-only, so there is no words part | none |
 | `amps_line` | string | The current on each wire. For `weather_based` and `below_normal` it is the rating and the normal rating, `2,150 A per wire · normal 1,825 A` (the separator is a middle dot, U+00B7). For `normal_in_use` and `data_late` it is the normal rating only, `1,825 A per wire`. A late card never carries a weather-based figure. | the city has no row, its normal rating is missing or not above zero, or the state is `data_unavailable` | whole amps, thousands separator, "A per wire" |
 | `reasons` | array of strings | Plain-language reasons the rating fell back to normal, in the fixed order of the safety checks. At most six lines. Never a check code. | never; it is an empty array unless `state` is `normal_in_use` | none |
 | `age_prefix` | string | The words before the age: `Updated` for a current rating, `Last updated` for `data_late`. | the state is `data_unavailable` | none |
@@ -153,9 +177,20 @@ The late variant is what the script swaps in when `late_in_s` runs out. For a ci
 | `role` | string | Always `caution`. | never | none |
 | `label` | string | `Data late` or `Data unavailable`. | never | none |
 | `headline` | string | Always `Use normal rating`. | never | none |
+| `headline_figure` | string | The figure part of the late headline. The late headline is word-only, so it is `Use normal rating`. | never | none |
+| `headline_words` | string | The words part of the late headline. The late headline is word-only, so it is always null. | always null today | none |
 | `amps_line` | string | The normal rating only, for example `1,825 A per wire`. | the normal rating is unknown, or `state` is `data_unavailable` | whole amps, thousands separator, "A per wire" |
 | `age_prefix` | string | `Last updated`. | `state` is `data_unavailable` | none |
 | `announce` | string | The sentence the script announces when the card flips: city, label and headline. It has no age; the script appends `, last updated <age in words>` when the city has an age. | never | none |
+
+#### summary
+
+The words and the orders behind the overview's summary line. Both arrays hold objects with the keys `state` (a state code) and `label` (the words shown for it), in display order. The block holds no rating and no count; a page counts its own cards and the Python composer `summary_lines` (see `dlrcore.payload`) turns the counts and the card names into the two lines. An order change is a data edit in `payload.py` (the `SUMMARY` constant), not a code change, and the keys stay.
+
+| Field | Type | Meaning | Null when | Unit |
+|---|---|---|---|---|
+| `count` | array of objects | The count line's order and words, each as `state` and `label`: `weather_based` `weather-based`, `below_normal` `below normal`, `normal_in_use` `normal rating in use`, `data_late` `data late`, `data_unavailable` `data unavailable` (D-17). A state with no city is left out of the line. | never | none |
+| `named` | array of objects | The second line's order and words, each as `state` and `label`: `data_late` `Data late`, then `below_normal` `Below normal`. Cities in these states are named; a state that is not listed here is counted and never named. | never | none |
 
 ### Timing semantics
 
@@ -220,7 +255,7 @@ def city_page(request):
     return render(request, "my_app/page.html", context)
 ```
 
-This is `_city_page` with the Home specifics taken out. The pages select a city with `?category=<display name>` (`Austin`, `Corpus Christi`, `Midland`, `El Paso`); a new page may use its own URL shape, but must treat an unknown city as no city, not an error. Templates live in the new app's own `templates/<app>/` directory; the URL name and the app name are the new workstream's choice.
+This is `_city_page` with the Home specifics taken out. The Home and History pages select a city with `?category=<display name>` (`Austin`, `Corpus Christi`, `Midland`, `El Paso`); the overview links each card to `/city/<slug>/` instead (see `CITY_SLUGS` in `dlrcore.states`). A new page may use its own URL shape, but must treat an unknown city as no city, not an error. Templates live in the new app's own `templates/<app>/` directory; the URL name and the app name are the new workstream's choice.
 
 Nothing on this path raises for any database content: `get_latest_ratings` never raises, `build_payload` and `build_unavailable_payload` contain each city's failure (see `dlrcore.payload`) and format times with helpers that return None instead of raising, and `banner_for` only reads the payload's `database` block. A view needs no try/except around them.
 
@@ -277,6 +312,8 @@ Cache rules (DATA-02, DATA-05), all in `dlrcore/datalayer.py` and the settings `
 
 `CITIES` is the tuple of `(key, display name)` pairs in the fixed order. `LATE_AFTER_S` is 5400, the 90-minute budget; the script and Python share this one rule.
 
+`CITY_SLUGS` is the one map between the city keys and the URL slugs: `AUSTIN` `austin`, `CORPUS_CHRISTI` `corpus-christi`, `MIDLAND` `midland`, `EL_PASO` `el-paso` (D-01). `slug_for_key(key)` and `key_for_slug(slug)` read it; the lookup is exact and case sensitive, and an unknown or non-string value gives None, never an exception. The overview links each card to `/city/<slug>/`. Until dashboard-detail takes that route, `homepage` serves it as a temporary redirect to History. A slug that is not in the map is no city, so a page treats it as no city, not an error.
+
 `CityState` fields (frozen dataclass). Most map one to one onto the payload keys of the same name:
 
 | Field | Type | Meaning |
@@ -306,7 +343,8 @@ Every clock string is built by hand; no platform date-format directive is used (
 |---|---|
 | `amps_display(value)` | `2,150 A` from 2150.4. None for a non-number. |
 | `whole_percent(rating, normal)` | Whole percent above (positive) or below (negative) normal, as an int. |
-| `headline_for_percent(percent)` | `+18% above normal`, `Same as normal`, `12% below normal`. |
+| `headline_for_percent(percent)` | `+18% above normal`, `Same as normal`, `12% below normal`. It stays the one writer of the headline wording. |
+| `split_headline(headline)` | `(figure, words)`: `("+18%", "above normal")`; a word-only headline such as `Same as normal` gives `(headline, None)`. Never raises. The server splits so a script never cuts a phrase (D-08). The payload's `headline_figure` and `headline_words` come from it. |
 | `parse_timestamp(value)` | An aware datetime from an ISO 8601 string (a trailing `Z` is accepted, no offset means UTC), or None. |
 | `central_time_display(dt)` | `3:00 PM CST` (a naive datetime is taken as UTC). |
 | `central_datetime_display(dt)` | `Nov 27, 3:00 PM CST` (no zero before the day). |
@@ -319,8 +357,11 @@ Every clock string is built by hand; no platform date-format directive is used (
 ### dlrcore.payload
 
 - `SCHEMA_VERSION` is 1.
+- `SUMMARY` holds the words and the two orders of the `summary` block as data: `count` (`weather_based`, `below_normal`, `normal_in_use`, `data_late`, `data_unavailable`) and `named` (`data_late`, then `below_normal`). `build_payload` copies it into the payload as fresh lists on every call. Changing an order or adding a group is a one-line edit of this constant (D-14, D-17).
 - `build_payload(result, *, now_utc=None)` builds the schema 1 dict from a `LatestRatings` (or any object with the same fields). `now_utc` exists for tests. Each city is built on its own: an unexpected error for one city gives that city `decide_state(key, None, ...)` and logs one warning that names the exception type and the city key, never a row value, so one bad row cannot change another city's entry.
 - `build_unavailable_payload(now_utc=None)` returns the schema 1 payload for a read that never reached the database: `build_payload` over a `LatestRatings` with no rows, `db_ok` False, no last success, `never_had_data` True and `timed_out` False, so every city is `data_unavailable` with the server's own text. A live page passes it as `unavailable_payload`, so the script has a server-worded fallback when it holds no good payload and a fetch fails.
+- `SUMMARY_SEPARATOR` is the middle dot with a space on each side (U+00B7), the one separator the summary lines use.
+- `summary_lines(summary, cards)` composes the overview's two lines from the payload's `summary` block and a list of `(display name, state code)` pairs in card order, and returns `(count line, named line)`. The count line holds, in the order of `summary["count"]`, the count, a space and the label of each state that has a city, joined by `SUMMARY_SEPARATOR`. The named line holds, in the order of `summary["named"]`, the label, a colon and a space and the names of the cities in that state in card order joined by `, `, with an empty group left out and the groups joined by `SUMMARY_SEPARATOR`. It counts with `collections.Counter`, reads no rating value and never combines cities. A state code the block does not list is not counted, and a malformed `summary` gives two empty lines. The browser script's version is checked against the same vectors (see "Tests you can reuse").
 - `banner_for(payload)` says which database banner a page shows: None when the database answered, `{"kind": "never", "time": None}` when no answer was ever received, `{"kind": "database", "time": <last_success_display>}` when the database failed after an earlier success. The script's own `server` banner (the browser cannot reach Django) replaces either; only the browser knows that.
 
 ## Templates
@@ -364,9 +405,9 @@ One card for one city. Include it with `city` set to one entry of `payload["citi
 {% include "dlrcore/_city_panel.html" %}
 ```
 
-It reads `city.key`, `city.name`, `city.state`, `city.role`, `city.label`, `city.headline`, `city.amps_line`, `city.age_line` and `city.reasons`, and `loading`. Everything on the card is server-rendered; the script then keeps the same elements up to date. The panel renders the city name itself as an `<h2>` (the page's `<h1>` is the `heading` block) and sets `aria-busy="true"` on its `<section>` when `loading` is true; a page template adds neither.
+It reads `city.key`, `city.name`, `city.state`, `city.role`, `city.label`, `city.headline`, `city.amps_line`, `city.age_line` and `city.reasons`, and `loading`. The state badge comes from the shared partial `_state_badge.html` (next subsection), which the panel includes. Everything on the card is server-rendered; the script then keeps the same elements up to date. The panel renders the city name itself as an `<h2>` (the page's `<h1>` is the `heading` block) and sets `aria-busy="true"` on its `<section>` when `loading` is true; a page template adds neither.
 
-The script updates only the panel, the banner and the announcer. It offers no event or payload accessor, so a detail field outside the panel (for example `current_until_display`) is rendered once by the server and is not refreshed in place; a page that needs more asks software-dashboard for a hook.
+The script updates the panel, the banner and the announcer, and on a page with the overview's markup the card slots and the summary lines (see "The overview card"). It offers no event or payload accessor, so a detail field outside the panel (for example `current_until_display`) is rendered once by the server and is not refreshed in place; a page that needs more asks software-dashboard for a hook.
 
 Hooks the panel and the shell expose (the script's whole DOM contract):
 
@@ -401,6 +442,18 @@ Hooks the panel and the shell expose (the script's whole DOM contract):
 
 A missing value is a dash with the visually hidden words "No data", never a blank and never a zero.
 
+### _state_badge.html
+
+The one state badge. It renders the `badge` paragraph (`<p class="state-badge" data-slot="badge">`): four `<svg>` icons, one per state, and the `label` text. Only the icon for the state is not hidden: `info` for `weather_based`, `equal` for `normal_in_use`, `down` for `below_normal`, `clock` for `data_late` and `data_unavailable`. The state is told by the word and the icon together, never by colour alone (STA-01).
+
+It reads `city.role`, `city.state` and `city.label`, and `loading` (true for the Loading shell, which shows the word Loading, the neutral role and no icon). Include it with `city` set to one entry of `payload["cities"]`:
+
+```django
+{% include "dlrcore/_state_badge.html" %}
+```
+
+`_city_panel.html` includes it, and so does the overview card, so every page shows one badge and the script keeps it up to date through the same hooks (`data-slot`, `data-role`, `data-icon`). A page does not copy the badge markup. This is the Consistency row of the ISO 9241 traceability: one badge for every page.
+
 ### _banner.html
 
 Takes `kind` and `time`. It renders one of three banners, each a `data-banner` kind:
@@ -413,9 +466,25 @@ Takes `kind` and `time`. It renders one of three banners, each a `data-banner` k
 
 The exact sentences are in `DASHBOARD-REQUIREMENTS.md` UI-14, and a test renders each kind against that text. On a live page the shell also contains one `<template>` per kind (ids `dlr-banner-database`, `dlr-banner-never`, `dlr-banner-server`); the script clones them and writes only the time. At most one banner shows at a time.
 
+### The overview card
+
+The overview (the `homepage` app, `overview.html`) is overview-owned markup, not a foundation template. Its card reuses the panel's slot names (`badge`, `label`, `headline`, `amps`, `amps-missing`, `age`, `age-missing`, `reasons`, `reasons-label`, `reason-list`, `reason`, `placeholder`) and the same `data-city`, `data-state` and `data-role` hooks, so the foundation script drives it without change. It adds these slots, which the foundation script writes:
+
+| Value | Where | Element |
+|---|---|---|
+| `headline-figure` | each card, inside `headline` | The figure part of the headline (`+18%`). A word-only headline puts the whole headline here. |
+| `headline-words` | each card, inside `headline` | The words part (`above normal`). Hidden when the headline has no words. |
+| `provisional` | each card | The Provisional badge. Shown exactly when the newest row is provisional, also while the card shows Data late. |
+| `until` | each card | The "Current until" line. Shown only when the card is not late and has a time. |
+| `until-time` | inside `until` | The time text, from `current_until_display`. |
+| `summary-count` | once per page | The count line, for example `2 weather-based` then a middle dot and `1 data late`. |
+| `summary-named` | once per page | The named line, for example `Data late: Midland`. Empty when no city is named. |
+
+A page without a `headline-figure` slot, such as the one-card panel, gets the whole headline in the `headline` slot as before. Every one of these lookups is null safe, so a page may carry any subset. The summary slots are plain paragraphs, not a live region (D-15).
+
 ## Browser script
 
-`frontend/dlrcore/static/dlrcore/live.js`: plain JavaScript, no library, no build step, about 17 kB (a test caps it at 20 kB). It runs only when the page has `main[data-live-root]`.
+`frontend/dlrcore/static/dlrcore/live.js`: plain JavaScript, no library, no build step, 25,311 bytes (a test caps it at 26 kB, `MAX_BYTES = 26 * 1000`). It runs only when the page has `main[data-live-root]`.
 
 What it does:
 
@@ -427,9 +496,11 @@ What it does:
 - **Hidden tab.** While the tab is hidden both timers stop and no request is made. When it is visible again, and when a page is restored from the back-forward cache, ages are recomputed at once and a request is made at once.
 - **The owner's sleep choice (conservative).** If that request on return fails, every card shows its Data late variant until a refresh succeeds. The browser's monotonic timer may not count time while a computer sleeps, so no card is trusted to look current without a fresh answer. The cost, accepted by the owner: during a real outage, switching tabs and back marks every card Data late, even a card whose rating is under 90 minutes old. A failed scheduled refresh alone marks nothing late. The decision is recorded in `ISO-9241-TRACEABILITY.md` (residual risks) and proved by `SleepChoiceTests`.
 - **Loading page.** A page served without a payload fetches at once instead of in 2 minutes. If that first request fails, each card shows its entry from `dlr-unavailable-payload` and the `never` banner, because no rating was ever shown and the `server` banner's "last successful update" would be untrue.
-- **Global.** It exposes `window.DLRLive` with `agePhrase` and `ageWords`, frozen, for tests and for a page script that needs the same phrase.
+- **Card slots (overview).** On every answer and on the late flip it writes each card's `headline-figure` and `headline-words` (hiding the words slot when `headline_words` is null; on a card without a `headline-figure` slot it writes `headline` as before), shows `provisional` exactly when `is_provisional` is true, and shows `until` exactly when `current_until_display` is a string, writing it into `until-time`. The late flip hides `until`, keeps `provisional` and shows the late variant's figure and words, so a late card never says "Current until". A slot a page does not have is skipped.
+- **Summary recount.** `renderSummary()` recounts both summary lines from the `data-state` of every `[data-city]` card, in card order, using the label words of the newest valid answer's `summary` block (or the unavailable payload's when no good answer was applied). It runs after every tick, every applied answer, `showAllLate` and `showUnavailable`, so a card that turns Data late offline is counted late within one 15-second tick. While any card is Loading it leaves the server's text; if neither payload has a summary, or on any error, it blanks both lines rather than leave a count that might contradict a card. It does nothing on a page without the two summary slots. The summary is not a live region (D-15), and an error inside it never stops the ticker.
+- **Global.** It exposes `window.DLRLive` with `agePhrase`, `ageWords` and `summaryLines`, frozen, for tests and for a page script that needs the same phrase. `summaryLines(summary, cards)` takes the `summary` block and a list of `{name, state}` in card order and returns `{count, named}`; it follows the same rules as the Python `summary_lines`, with the same separators (U+00B7, `, ` and `: `).
 
-What it never does: read the desktop clock (no `Date`), compose state wording (its only wording of its own is the age phrase), write HTML (it sets text and attributes only; banners are cloned from server templates), move focus, scroll, reload the page, store anything in the browser, or do arithmetic on rating values. `dlrcore/tests/test_script_static.py` reads the script as text and forbids the token for each of these (`Date`, `innerHTML`, `location.reload`, `scrollTo`, `.focus(`, `localStorage`, `rating_amps` and the others), and forbids state labels and banner sentences in the code.
+What it never does: read the desktop clock (no `Date`), compose state wording (its only wording of its own is the age phrase and the separators), write HTML (it sets text and attributes only; banners are cloned from server templates), move focus, scroll, reload the page, open a dialog (`alert`, `confirm`, `prompt`), play a sound, store anything in the browser, or do arithmetic on rating values. `dlrcore/tests/test_script_static.py` reads the script as text and forbids the token for each of these (`Date`, `innerHTML`, `location.reload`, `scrollTo`, `.focus(`, `localStorage`, `rating_amps`, `alert(`, `confirm(`, `prompt(`, `new Audio` and the others), and forbids state labels, banner sentences and the card's fixed phrases (`Current until`, `Provisional`, `Model estimate`) in the code.
 
 Composing an age line. `age_text` holds fixed text only, so a script or template that shows the age composes it:
 
@@ -460,7 +531,9 @@ A page that does none of this still gets the shell and the stylesheet, and the s
 - `LiveTestCase` (in `dlrcore/tests/test_live_browser.py`): helpers on top of `PlaywrightTestCase` for pages under Playwright's fake clock, such as `load`, `poll`, `jump`, `banner_text` and `ttl_zero`.
 - `dlrcore/tests/fixtures.py`: `row()` builds a fresh `latest_rating` row with all ten columns (any column overridable); `day_ahead_row()` does the same for `day_ahead_upcoming`; `CITY_KEYS`; `without(row, *keys)` drops columns; the named rows such as `ROW_WEATHER_BASED`, `ROW_BELOW_NORMAL`, `ROW_FALLBACK_G4`, `ROW_LATE_91`; `rows_all_four()` and `rows_three_cities()`.
 - `dlrcore/tests/age_phrase_vectors.json`: 12 vectors (`minutes`, `short`, `words`) that the Python helpers and the browser script are both tested against. A detail script that renders an age phrase should use `window.DLRLive.agePhrase` or add vectors here.
-- Page-wide guards. `every_page_response(client)` in `dlrcore/tests/test_wording.py` yields `(label, response)` pairs for Home, History and Forecast in every state; it drives the wording guard (no engineering words on any page state) and the guard that the key and the database host appear in no response (`test_no_secret_in_output.py`). A new page needs its states in there so both guards cover it. The static-file leak check covers every static file under `frontend/` by itself. The cross-city scan (`test_no_cross_city.py`) reads the `dlrcore` and `homepage` directories; a new app needs adding to its `SCANNED` tuple. Both files are foundation tests, so the detail workstream does not edit them: it asks software-dashboard to add its page states and its app (see "Changing the foundation"), and until then runs the same checks in its own tests.
+- `dlrcore/tests/summary_vectors.json`: eight named vectors (`name`, `cards` as display name and state code in card order, `count` and `named`) that `summary_lines` is tested against. The script's composer, `window.DLRLive.summaryLines`, is tested on the same file (`SummaryVectorScriptTests` in `homepage/test_overview_browser.py`), so the Python and the script halves cannot drift apart.
+- `ONE_CARD_URL` and `one_card_path(city)` in `dlrcore.tests.browser`: the test page that renders one city's `_city_panel.html`. It is `/history/` today, because the overview replaced Home at the root; when dashboard-detail replaces History, `ONE_CARD_URL` is the one line to change. `LiveTestCase.load` opens it. For the overview itself, `OverviewLiveTestCase` in `homepage/test_overview_browser.py` adds `load_overview`, `card_text`, `card_hidden` and `summary`.
+- Page-wide guards. `every_page_response(client)` in `dlrcore/tests/test_wording.py` yields `(label, response)` pairs for the Overview, History and Forecast in every state; it drives the wording guard (no engineering words on any page state) and the guard that the key and the database host appear in no response (`test_no_secret_in_output.py`). A new page needs its states in there so both guards cover it. The static-file leak check covers every static file under `frontend/` by itself. The cross-city scan (`test_no_cross_city.py`) reads the `dlrcore` and `homepage` directories; a new app needs adding to its `SCANNED` tuple. Both files are foundation tests, so the detail workstream does not edit them: it asks software-dashboard to add its page states and its app (see "Changing the foundation"), and until then runs the same checks in its own tests.
 
 ## Changing the foundation
 

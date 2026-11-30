@@ -30,6 +30,17 @@ NOT_INSTALLED = (
 )
 
 
+# The page that renders one city's ``_city_panel.html`` for tests. The overview replaces Home at
+# the root (D-05), so tests must not reach a single city through the root path. When
+# dashboard-detail replaces History, this is the one line to change.
+ONE_CARD_URL = "/history/"
+
+
+def one_card_path(city):
+    """The one-card page for a city display name, built the way the old Home URLs were."""
+    return f"{ONE_CARD_URL}?category={city}"
+
+
 class PlaywrightTestCase(StaticLiveServerTestCase):
     """A live server plus one headless Chromium shared by the tests of a class."""
 

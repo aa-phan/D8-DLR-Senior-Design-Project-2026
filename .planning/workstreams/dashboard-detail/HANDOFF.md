@@ -32,13 +32,13 @@ This file gets you from a fresh clone to your first piece of work. What to build
 
 4. Get the two connection values from Aaron in person: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Put them in a `.env` file at the repository root. The file is git-ignored; never commit it, paste it into a chat, or let Claude read it.
 
-5. Run the app and open http://127.0.0.1:8000/?category=Austin:
+5. Run the app and open http://127.0.0.1:8000/ (the overview; http://127.0.0.1:8000/history/?category=Austin shows one city's card):
 
    ```
    .venv/bin/python manage.py runserver
    ```
 
-   The home page should show a thermal limit and an age for Austin. The History page crashes at the moment; that is a known bug, listed in the findings below.
+   The overview should show four city cards, each with a thermal limit and an age. The History page crashes at the moment; that is a known bug, listed in the findings below.
 
 ## 2. Install the tools
 

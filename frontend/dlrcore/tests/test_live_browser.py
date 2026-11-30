@@ -20,7 +20,7 @@ from dlrcore.datalayer import LatestRatings
 from dlrcore.payload import build_payload
 from dlrcore.supabase import UpstreamError
 
-from .browser import PlaywrightTestCase
+from .browser import PlaywrightTestCase, one_card_path
 from .fixtures import CITY_KEYS, ROW_FALLBACK_G4, day_ahead_row, row
 
 START = datetime(2026, 11, 26, 20, 0, tzinfo=timezone.utc)
@@ -73,7 +73,7 @@ class LiveTestCase(PlaywrightTestCase):
             if "/api/ratings/" in request.url
             else None,
         )
-        page.goto(f"{self.live_server_url}/?category={city}")
+        page.goto(f"{self.live_server_url}{one_card_path(city)}")
         return page
 
     def api_count(self, page):
@@ -470,7 +470,7 @@ class LoadingFirstFetchTests(LiveTestCase):
             "request",
             lambda r: requests.append(r.url) if "/api/ratings/" in r.url else None,
         )
-        response = page.goto(f"{self.live_server_url}/?category=Austin")
+        response = page.goto(f"{self.live_server_url}{one_card_path('Austin')}")
         served = response.text()
         self.assertIn('aria-busy="true"', served)
         self.assertNotIn("dlr-initial-payload", served)
@@ -503,7 +503,7 @@ class LoadingFailureTests(LiveTestCase):
         page = self.new_page()
         page.clock.install(time=START)
         page.route(API, handler)
-        response = page.goto(f"{self.live_server_url}/?category=Austin")
+        response = page.goto(f"{self.live_server_url}{one_card_path('Austin')}")
         return page, response.text()
 
     def assert_unavailable(self, page, served):
@@ -718,7 +718,7 @@ class UI18RefreshTimeTests(LiveTestCase):
         page.clock.install(time=START)
         held = []
         page.route(API, lambda route: held.append(route))  # never answered
-        page.goto(f"{self.live_server_url}/?category=Austin")
+        page.goto(f"{self.live_server_url}{one_card_path('Austin')}")
         self.assertEqual(self.label(page), "Loading")
         self.jump(page, "00:09")
         self.assertEqual(self.label(page), "Loading")
@@ -810,7 +810,7 @@ class PayloadCheckTests(LiveTestCase):
         page = self.new_page()
         page.clock.install(time=START)
         page.route(API, lambda route: route.abort())
-        page.goto(f"{self.live_server_url}/?category=Austin")
+        page.goto(f"{self.live_server_url}{one_card_path('Austin')}")
         expect(page.locator("[data-city='AUSTIN'] [data-slot='label']")).to_have_text(
             "Data unavailable"
         )
@@ -898,7 +898,7 @@ class PhraseParityTests(LiveTestCase):
         """The browser and Django show the same text for every shared vector."""
         self.stub_fetch([row()])
         page = self.new_page()
-        page.goto(f"{self.live_server_url}/?category=Austin")
+        page.goto(f"{self.live_server_url}{one_card_path('Austin')}")
         vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(vectors), 12)
         for vector in vectors:

@@ -7,17 +7,35 @@ screen shows arrives here, so the browser script composes no state wording (DATA
 """
 
 import logging
+from collections import Counter
 from datetime import datetime, timezone
 
 from django.conf import settings
 
 from .datalayer import LatestRatings
-from .formatting import age_phrase, age_words, central_time_display
+from .formatting import age_phrase, age_words, central_time_display, split_headline
 from .states import CITIES, decide_state
 
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
+
+# The summary block's words and orders as data (D-14, D-17). "count" is the order of the count
+# line, "named" the order of the second line that names cities. Changing an order, or adding a
+# group, is a one-line edit here. States and words only, never a rating value (DATA-06).
+SUMMARY = {
+    "count": (
+        ("weather_based", "weather-based"),
+        ("below_normal", "below normal"),
+        ("normal_in_use", "normal rating in use"),
+        ("data_late", "data late"),
+        ("data_unavailable", "data unavailable"),
+    ),
+    "named": (
+        ("data_late", "Data late"),
+        ("below_normal", "Below normal"),
+    ),
+}
 
 
 def _spoken_headline(headline):
@@ -77,6 +95,8 @@ def _entry(state):
     """One city's schema 1 entry from its decided state."""
     late = state.late
     until = state.current_until_utc
+    headline_figure, headline_words = split_headline(state.headline)
+    late_figure, late_words = split_headline(late.headline)
     return {
         "key": state.key,
         "name": state.name,
@@ -84,6 +104,8 @@ def _entry(state):
         "role": state.role,
         "label": state.label,
         "headline": state.headline,
+        "headline_figure": headline_figure,
+        "headline_words": headline_words,
         "amps_line": state.amps_line,
         "reasons": list(state.reasons),
         "age_prefix": state.age_prefix,
@@ -99,10 +121,20 @@ def _entry(state):
             "role": late.role,
             "label": late.label,
             "headline": late.headline,
+            "headline_figure": late_figure,
+            "headline_words": late_words,
             "amps_line": late.amps_line,
             "age_prefix": late.age_prefix,
             "announce": _late_announce(state),
         },
+    }
+
+
+def _summary_block():
+    """A fresh copy of SUMMARY as lists of {state, label}, so a caller cannot change the constant."""
+    return {
+        group: [{"state": state, "label": label} for state, label in items]
+        for group, items in SUMMARY.items()
     }
 
 
@@ -122,6 +154,7 @@ def build_payload(result, *, now_utc=None):
             ),
         },
         "cities": [_city_entry(key, name, result) for key, name in CITIES],
+        "summary": _summary_block(),
     }
 
 
@@ -142,6 +175,50 @@ def build_unavailable_payload(now_utc=None):
         ),
         now_utc=now_utc,
     )
+
+
+SUMMARY_SEPARATOR = " · "  # middle dot U+00B7, the separator states.py uses too
+
+
+def _labelled_states(summary, group):
+    """The (state, label) pairs of one summary group, or None when the group is malformed."""
+    items = summary.get(group)
+    if not isinstance(items, list):
+        return None
+    pairs = []
+    for item in items:
+        if not isinstance(item, dict):
+            return None
+        pairs.append((item.get("state"), item.get("label")))
+    return pairs
+
+
+def summary_lines(summary, cards):
+    """The overview's two summary lines, ``(count line, named line)``.
+
+    ``summary`` is the payload's ``summary`` block; ``cards`` is a list of ``(display name,
+    state code)`` pairs in card order. The count line is "2 weather-based · 1 data late" in the
+    block's ``count`` order, leaving out a state with no city. The named line names the cities
+    in the states of the block's ``named`` order, "Data late: Midland, El Paso", leaving out an
+    empty group. A state code the block does not list is not counted. A malformed summary gives
+    two empty lines, never an exception. Counts and names only, never a rating value (DATA-06).
+    """
+    if not isinstance(summary, dict):
+        return ("", "")
+    counted = _labelled_states(summary, "count")
+    named = _labelled_states(summary, "named")
+    if counted is None or named is None:
+        return ("", "")
+    counts = Counter(state for _, state in cards)
+    count_parts = [
+        f"{counts[state]} {label}" for state, label in counted if counts.get(state, 0) > 0
+    ]
+    named_parts = []
+    for state, label in named:
+        names = [name for name, card_state in cards if card_state == state]
+        if names:
+            named_parts.append(f"{label}: {', '.join(names)}")
+    return (SUMMARY_SEPARATOR.join(count_parts), SUMMARY_SEPARATOR.join(named_parts))
 
 
 def banner_for(payload):

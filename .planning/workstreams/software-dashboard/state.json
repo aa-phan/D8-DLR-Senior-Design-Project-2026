@@ -6,23 +6,23 @@
     {
       "number": "1",
       "name": "Foundation and fail-safe",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "2",
       "name": "Overview page",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "3",
       "name": "Integration and usability review",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 1 of 3 · 0% · executing"
+    "reason": "Phase 3 of 3 · 67% · executing"
   },
-  "updated_at": "2026-11-27T00:43:37.996Z"
+  "updated_at": "2026-11-30T06:25:33.884Z"
 }

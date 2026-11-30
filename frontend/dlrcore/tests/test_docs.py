@@ -81,6 +81,14 @@ class RequirementsDocumentTests(SimpleTestCase):
                 self.assertTrue(sentence.startswith("Can't reach the"), sentence)
                 self.assertIn(sentence, bullet)
 
+    def test_ch_5_2_documents_a_row_the_table_cannot_place(self):
+        """D-10 (plan 03-02): the display of a row with an unknown or missing ``status`` is
+        recorded in the requirements text, with its source named."""
+        text = collapse(chapter(self.text, "## 5."))
+        self.assertIn("cannot place", text)
+        self.assertIn("missing `status`", text)
+        self.assertIn("FOUNDATION-INTERFACE.md", text)
+
     def test_data_05_still_bans_assert_fresh_and_keeps_its_numbers(self):
         bullet = requirement_bullet(self.text, "DATA-05")
         self.assertIn("`rpc/assert_fresh`", bullet)

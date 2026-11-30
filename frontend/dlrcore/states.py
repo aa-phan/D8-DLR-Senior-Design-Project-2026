@@ -41,6 +41,26 @@ LATE_AFTER_S = 5400
 
 _NAMES = dict(CITIES)
 
+# D-01: the one map between the city keys and the slugs in /city/<slug>/. The overview links
+# each card by it, the temporary redirect reads it, and the dashboard-detail route will too.
+CITY_SLUGS = {
+    "AUSTIN": "austin",
+    "CORPUS_CHRISTI": "corpus-christi",
+    "MIDLAND": "midland",
+    "EL_PASO": "el-paso",
+}
+_KEYS_BY_SLUG = {slug: key for key, slug in CITY_SLUGS.items()}
+
+
+def slug_for_key(key):
+    """The URL slug for a city key, or None for an unknown or non-string value. Never raises."""
+    return CITY_SLUGS.get(key) if isinstance(key, str) else None
+
+
+def key_for_slug(slug):
+    """The city key for a URL slug, or None. Exact and case sensitive; never raises."""
+    return _KEYS_BY_SLUG.get(slug) if isinstance(slug, str) else None
+
 _NO_ROW_TEXT = "No rating received yet"
 _SEPARATOR = " · "  # middle dot U+00B7
 

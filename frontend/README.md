@@ -6,12 +6,13 @@ The data comes from the Supabase rating database, which Django reads with the re
 
 ## Pages
 
-Open a page with a city in the query string, for example `/?category=Austin`. The four accepted names are `Austin`, `Corpus Christi`, `Midland` and `El Paso`.
+Open `/` for the overview of all four cities. History and Forecast take a city in the query string, for example `/history/?category=Austin`. The four accepted names are `Austin`, `Corpus Christi`, `Midland` and `El Paso`.
 
 | Page | URL | Shows |
 |---|---|---|
-| Ratings | `/` | The chosen city's current rating card: state, headline, amps per wire, how old the rating is, and the reasons when the normal rating is in use. Refreshes in place. |
-| History | `/history/` | The same card with a note that rating history is not available on this page yet. |
+| Overview | `/` | Four city cards side by side in a fixed order (Austin, Corpus Christi, Midland, El Paso), and a summary line that counts the cities in each state and names the late and below-normal ones. Each card shows state, headline, amps per wire and how old the rating is. Refreshes in place. Each card opens its city. |
+| City | `/city/<slug>/` | The link each card opens. For now it is a temporary redirect to History for that city, until the detail view ships. The slugs are `austin`, `corpus-christi`, `midland` and `el-paso`. An unknown slug goes to the overview. |
+| History | `/history/` | The one-city card for the city in the query string, with a note that rating history is not available on this page yet. |
 | Forecast | `/forecast/` | The day-ahead outlook for the chosen city: up to four upcoming rows in Central Time, labelled as a planning estimate. It does not refresh in place; reload the page. |
 | JSON | `/api/ratings/` | The data behind the cards for all four cities, as JSON. The browser script reads it. |
 
@@ -94,7 +95,7 @@ An empty value counts as missing.
 .venv/bin/python manage.py runserver
 ```
 
-With `DJANGO_DEBUG=1` in `.env` this starts at `http://127.0.0.1:8000/`. Open `http://127.0.0.1:8000/?category=Austin`. The JSON is at `http://127.0.0.1:8000/api/ratings/`. For a single run without editing `.env`, put the variable in front of the command: `DJANGO_DEBUG=1 .venv/bin/python manage.py runserver` (macOS and Linux).
+With `DJANGO_DEBUG=1` in `.env` this starts at `http://127.0.0.1:8000/`. Open `http://127.0.0.1:8000/` for the overview, or `http://127.0.0.1:8000/history/?category=Austin` for one city. The JSON is at `http://127.0.0.1:8000/api/ratings/`. For a single run without editing `.env`, put the variable in front of the command: `DJANGO_DEBUG=1 .venv/bin/python manage.py runserver` (macOS and Linux).
 
 `runserver` restarts itself when a file changes, and a restart empties the data cache, so the next page reads the database again. `--noreload` avoids that.
 

@@ -20,6 +20,7 @@ from dlrcore.formatting import (
 from dlrcore.payload import build_payload
 from dlrcore.states import decide_state
 from dlrcore.tests import fixtures as fx
+from dlrcore.tests.browser import ONE_CARD_URL
 from homepage.tests import outlook_cells, panel_of, parse, slot
 
 BAD_CITY = "MIDLAND"
@@ -98,7 +99,7 @@ class HomePageExtremeTests(TestCase):
                     "dlrcore.supabase.fetch",
                     return_value=rows_with_bad_midland(rating_amps=1e29),
                 ):
-                    response = self.client.get("/", {"category": display})
+                    response = self.client.get(ONE_CARD_URL, {"category": display})
                 self.assertEqual(response.status_code, 200)
                 panel = panel_of(parse(response.content.decode()))
                 if key == BAD_CITY:
@@ -435,7 +436,7 @@ class HomeMatrixExtremeTests(TestCase):
                         "dlrcore.supabase.fetch",
                         return_value=rows_with_bad_midland(**overrides),
                     ):
-                        response = self.client.get("/", {"category": display})
+                        response = self.client.get(ONE_CARD_URL, {"category": display})
                     self.assertEqual(response.status_code, 200)
                     panel = panel_of(parse(response.content.decode()))
                     if key == BAD_CITY:
@@ -444,3 +445,51 @@ class HomeMatrixExtremeTests(TestCase):
                         state, headline = OTHERS[key]
                         self.assertEqual(panel.get("data-state"), state)
                         self.assertEqual(slot(panel, "headline").text(), headline)
+
+
+def card_headline(card):
+    """The headline the way a visitor reads it: the figure, then a space and the words if shown."""
+    figure = slot(card, "headline-figure").text()
+    words = slot(card, "headline-words").text()
+    return f"{figure} {words}" if words else figure
+
+
+class OverviewExtremeTests(TestCase):
+    """SW-NF1, OVR-01, OVR-02, UI-08: no extreme value in one city's row breaks the overview."""
+
+    def test_every_extreme_value_leaves_the_overview_at_200_with_four_cards(self):
+        for overrides, expected in extreme_cases():
+            with self.subTest(overrides=overrides):
+                cache.clear()
+                with mock.patch(
+                    "dlrcore.supabase.fetch", return_value=rows_with_bad_midland(**overrides)
+                ):
+                    response = self.client.get("/")
+                self.assertEqual(response.status_code, 200)
+                root = parse(response.content.decode())
+                cards = root.find_all("section", class_="city-card")
+                self.assertEqual(len(cards), 4)
+                by_key = {card.get("data-city"): card for card in cards}
+                self.assertEqual(set(by_key), set(DISPLAY_NAMES))
+
+                self.assertEqual(by_key[BAD_CITY].get("data-state"), expected)
+                for key, (state, headline) in OTHERS.items():
+                    self.assertEqual(by_key[key].get("data-state"), state, key)
+                    self.assertEqual(card_headline(by_key[key]), headline, key)
+
+                for key, card in by_key.items():
+                    text = card.text()
+                    self.assertNotRegex(text, r"\bNone\b", key)
+                    amps = slot(card, "amps")
+                    if amps.hidden():
+                        # A missing value shows the dash, never 0 (UI-08).
+                        self.assertFalse(slot(card, "amps-missing").hidden(), key)
+                    else:
+                        self.assertNotRegex(amps.text(), r"^0(\.0+)?( |$)", key)
+                        self.assertTrue(amps.text(), key)
+
+                # The count line, read as the numbers before each label, adds up to four cities.
+                count_line = slot(root, "summary-count").text()
+                parts = [part.strip() for part in count_line.split("·")]
+                numbers = [int(part.split(" ", 1)[0]) for part in parts if part]
+                self.assertEqual(sum(numbers), 4, count_line)
