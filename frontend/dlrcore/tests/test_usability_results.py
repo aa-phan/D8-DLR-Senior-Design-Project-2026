@@ -67,24 +67,29 @@ class BarsTests(SimpleTestCase):
         self.assertNotIn("–", text)
 
     def test_the_bars_have_a_commit_time(self):
-        if shutil.which("git") is None:
-            self.skipTest("git is not available on this machine")
+        gap = ur.bar_history_gap(ur.RESULTS_PATH)
+        if gap:
+            self.skipTest(f"the bar commit history cannot be read here: {gap}")
         stamp = ur.bars_commit_time(ur.RESULTS_PATH)
         self.assertIsNotNone(stamp)
         self.assertIsNotNone(stamp.tzinfo)
 
 
 class ResultsGateTests(SimpleTestCase):
-    def test_the_real_gate_is_complete_with_waivers_and_has_nothing_open(self):
+    def test_the_real_gate_has_nothing_open_and_its_exit_status_matches_its_evaluation(self):
+        """State-agnostic: it holds with waivers (exit 4) and once real sessions are recorded (0 or 3)."""
+        evaluation = ur.evaluate(ur.default_paths())
         out = StringIO()
-        with self.assertRaises(CommandError) as caught:
+        try:
             call_command("check_results", stdout=out)
-        self.assertEqual(caught.exception.returncode, 4)  # never 0: three checks and the skeleton are waived
+            code = 0
+        except CommandError as error:
+            code = error.returncode
+        self.assertEqual(code, evaluation.exit_code)
+        self.assertIn(code, (0, 3, 4))  # never 1: nothing is open or invalid
         shown = out.getvalue()
         for tag in ("[human]", "[invalid]", "[results]"):
             self.assertNotIn(tag, shown)
-        self.assertIn("[waived]", shown)
-        self.assertIn("T&E skeleton (D-11): not provided, owner record 2026-11-30, not met", shown)
         self.assertNotIn("bars not confirmed", shown)  # the owner confirmed them on 2026-11-29
 
 
@@ -177,11 +182,12 @@ class SheetTests(SimpleTestCase):
         self.assertEqual([r["tester"] for r in rows], ["T1", "T2", "T3", "T4", "T5", "R1"])
         self.assertEqual({r["status"] for r in rows}, {"PENDING-HUMAN"})
 
-    def test_the_real_sheet_carries_the_owner_waiver_on_every_row_and_no_data(self):
+    def test_the_real_sheet_loads_cleanly_with_the_six_documented_rows(self):
+        """State-agnostic: waived, blank or recorded rows all load without a problem."""
         rows, problems = ur.load_sheet(ur.SHEET_PATH)
         self.assertEqual(problems, [])
         self.assertEqual([r["tester"] for r in rows], ["T1", "T2", "T3", "T4", "T5", "R1"])
-        self.assertEqual({r["status"] for r in rows}, {ur.WAIVER_MARK})
+        self.assertLessEqual({r["status"] for r in rows}, set(ur.STATUSES))
 
     def test_the_blank_sheet_header_matches_the_module(self):
         first = ur.SHEET_PATH.read_text(encoding="utf-8").splitlines()[0]
@@ -1065,6 +1071,23 @@ class UncommittedBarTests(GateCase):
         stamp = ur.bars_commit_time(paths.results)
         self.assertGreaterEqual(stamp, before)
 
+    def test_the_history_gap_names_why_the_history_cannot_be_read(self):
+        paths = self.commit()
+        self.assertIsNone(ur.bar_history_gap(paths.results))
+        shallow_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, shallow_root, True)
+        # a depth-one clone is not shallow-detected by every git when the repository has one commit, so
+        # add a second commit first
+        paths.results.write_text(paths.results.read_text(encoding="utf-8") + "\nmore prose\n", encoding="utf-8")
+        run_git(self.root, "commit", "-q", "-am", "prose", when="2026-12-01T13:00:00+00:00")
+        run_git(self.root, "clone", "-q", "--depth", "1", f"file://{self.root}", str(shallow_root / "c"), when=self.COMMITTED)
+        self.assertEqual(ur.bar_history_gap(shallow_root / "c" / "TEST-RESULTS.md"), "this is a shallow clone, so the history is incomplete")
+        plain = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, plain, True)
+        (plain / "TEST-RESULTS.md").write_text("## Pre-registered bars\n\n- BAR-STATUS: proposed | x\n", encoding="utf-8")
+        with mock.patch.dict("os.environ", {"GIT_CEILING_DIRECTORIES": str(plain.parent)}):
+            self.assertEqual(ur.bar_history_gap(plain / "TEST-RESULTS.md"), "this is not a git checkout")
+
     def test_outside_a_repository_the_answer_is_unknown_never_clean(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -1724,17 +1747,24 @@ class CommandTests(GateCase):
         self.assertIn("| Task | Attempts |", output)
         self.assertIn("5 of 5", output)
 
-    def test_the_real_documents_report_ui_03_and_ui_17_as_waived_by_the_owner(self):
+    def test_the_real_report_shows_a_waiver_as_waived_never_as_a_pass(self):
+        """State-agnostic: whichever checks the owner waived read "waived by owner (date)" in the report."""
+        evaluation = ur.evaluate(ur.default_paths())
         out = StringIO()
-        with self.assertRaises(CommandError) as caught:
+        try:
             call_command("check_results", "--report", stdout=out)
-        self.assertEqual(caught.exception.returncode, 4)  # complete with waivers, never 0
+        except CommandError:
+            pass
         output = out.getvalue()
         self.assertIn("| Check | Verdict |", output)
-        self.assertRegex(output, r"\| UI-03 \| waived by owner \(2026-11-29\) \|")
-        self.assertRegex(output, r"\| Response time \(UI-17\) \| waived by owner \(2026-11-29\) \|")
-        self.assertRegex(output, r"\| Domain review \(UI-19\) \| waived by owner \(2026-11-29\) \|")
-        self.assertNotRegex(output, r"\| (UI-03|Response time \(UI-17\)) \| (pass|not run) \|")
+        for name, verdict in evaluation.verdicts.items():
+            if verdict == ur.WAIVED:
+                words = ur.waived_words(evaluation, ur.WAIVER_OF[name])
+                self.assertIn(f"| {name} | {words} |", output)
+                self.assertNotRegex(output, rf"\| {re.escape(name)} \| (pass|met) \|")
+        for identifier, when in evaluation.waivers.items():
+            if identifier == ur.REVIEW_WAIVER:
+                self.assertIn(f"| Domain review (UI-19) | waived by owner ({when}) |", output)
 
 
 class ReportTests(GateCase):
@@ -1763,35 +1793,36 @@ class ReportTests(GateCase):
 
 
 class RealDocumentTests(SimpleTestCase):
-    def test_the_real_documents_are_finished_with_only_waivers_and_the_detail_line_left(self):
+    def test_the_real_documents_have_nothing_open_or_invalid(self):
+        """State-agnostic: true while waived and after real sessions and a real review are recorded."""
         evaluation = ur.evaluate(ur.default_paths())
         self.assertEqual(evaluation.open_items, [])
-        self.assertEqual({tag for tag, _ in evaluation.items}, {"waived", "detail"})
-        self.assertEqual(evaluation.exit_code, 4)
-        self.assertEqual(evaluation.no_skeleton, "2026-11-30")
-        self.assertNotIn(ur.FAIL, evaluation.verdicts.values())
+        self.assertLessEqual({tag for tag, _ in evaluation.items}, {"waived", "detail"})
+        self.assertNotEqual(evaluation.exit_code, ur.EXIT_OPEN)
         self.assertEqual(evaluation.verdicts["SW-F12 lag"], ur.PASS)
         self.assertEqual(evaluation.verdicts["Live value match"], ur.PASS)
 
-    def test_the_real_skeleton_record_is_the_owners_dated_line_and_no_skeleton_file_exists(self):
-        found, problems = ur.parse_no_skeleton(ur.RESULTS_PATH.read_text(encoding="utf-8"))
-        self.assertEqual((found, problems), ("2026-11-30", []))
-        self.assertFalse((ur.PHASE_DIR / ur.SKELETON_FILE).exists())
+    def test_the_real_documents_are_in_the_owners_waived_state(self):
+        """The one test that pins the owner's current waived state (D-13, 2026-11-29 and 2026-11-30).
 
-    def test_the_real_findings_section_says_the_findings_were_waived_not_that_there_were_none(self):
-        parsed = ur.parse_findings(ur.RESULTS_PATH.read_text(encoding="utf-8"))
-        self.assertTrue(parsed.waived)
-        self.assertFalse(parsed.no_findings)
-        self.assertFalse(parsed.pending)
-        self.assertEqual(parsed.items, [])
-
-    def test_the_real_documents_record_the_owner_waiver_for_the_three_checks(self):
+        Every other test about the real documents is state-agnostic. When the real sessions, the real
+        review or the T&E skeleton are recorded, change only this test.
+        """
         text = ur.RESULTS_PATH.read_text(encoding="utf-8")
+        evaluation = ur.evaluate(ur.default_paths())
         waivers, problems = ur.parse_waivers(text)
         self.assertEqual(problems, [])
         self.assertEqual(waivers, {"UI-03": "2026-11-29", "UI-17": "2026-11-29", "UI-19": "2026-11-29"})
-        evaluation = ur.evaluate(ur.default_paths())
         self.assertEqual(evaluation.waivers, waivers)
         for name in ("UI-03", "Response time (UI-17)", "Satisfaction (UI-17)"):
             self.assertEqual(evaluation.verdicts[name], ur.WAIVED, name)
-        self.assertNotEqual(evaluation.exit_code, 0)
+        rows, _problems = ur.load_sheet(ur.SHEET_PATH)
+        self.assertEqual({r["status"] for r in rows}, {ur.WAIVER_MARK})
+        parsed = ur.parse_findings(text)
+        self.assertTrue(parsed.waived)
+        self.assertFalse(parsed.no_findings)
+        self.assertEqual(ur.parse_no_skeleton(text), ("2026-11-30", []))
+        self.assertFalse((ur.PHASE_DIR / ur.SKELETON_FILE).exists())
+        self.assertEqual(evaluation.no_skeleton, "2026-11-30")
+        self.assertEqual({tag for tag, _ in evaluation.items}, {"waived", "detail"})
+        self.assertEqual(evaluation.exit_code, 4)  # never 0 while anything is waived

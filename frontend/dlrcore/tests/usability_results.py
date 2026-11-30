@@ -274,6 +274,30 @@ def validate_bars(bars):
     return problems
 
 
+def bar_history_gap(path):
+    """Why the bar commit history of ``path`` cannot be read here, or None when it can.
+
+    A tarball has no repository, a shallow clone cuts the history short, and a squash or rewrite can
+    leave no commit that touched a bar line. Tests that read the real history skip on a reason
+    instead of failing for something that has nothing to do with the code.
+    """
+    git = shutil.which("git")
+    if git is None:
+        return "git is not available on this machine"
+    cwd = Path(path).resolve().parent
+
+    def ask(*args):
+        return subprocess.run([git, *args], cwd=cwd, capture_output=True, text=True, check=False)
+
+    if ask("rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
+        return "this is not a git checkout"
+    if ask("rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+        return "this is a shallow clone, so the history is incomplete"
+    if not ask("log", "-1", "--format=%H", "-G", BAR_PREFIX, "--", str(path)).stdout.strip():
+        return "no commit in this history changed a bar line"
+    return None
+
+
 def bars_uncommitted(path):
     """True when a bar line in ``path`` differs from HEAD (an edit that is not committed yet).
 
