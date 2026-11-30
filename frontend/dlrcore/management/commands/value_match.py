@@ -33,6 +33,7 @@ from django.test.testcases import LiveServerThread  # noqa: E402
 from django.test.utils import modify_settings  # noqa: E402
 
 from dlrcore import datalayer, supabase  # noqa: E402
+from dlrcore.tests.liveserver import launch_chromium, stop_server, wait_for_server  # noqa: E402
 from dlrcore.tests.valuematch import exit_code, format_report, run_value_match  # noqa: E402
 
 HOST = "127.0.0.1"
@@ -150,13 +151,11 @@ class Command(BaseCommand):
             server = LiveServerThread(HOST, StaticFilesHandler, connections_override={}, port=0)
             server.daemon = True
             server.start()
-            server.is_ready.wait(10)
-            if server.error:
-                raise server.error
+            wait_for_server(server)
             base_url = f"http://{HOST}:{server.port}"
 
             playwright = sync_playwright().start()
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_chromium(playwright, headless=True)
             results = run_value_match(
                 base_url,
                 browser,
@@ -172,8 +171,7 @@ class Command(BaseCommand):
                 browser.close()
             if playwright is not None:
                 playwright.stop()
-            if server is not None:
-                server.terminate()
+            stop_server(server)
             hosts.disable()
             frozen.stop()
 

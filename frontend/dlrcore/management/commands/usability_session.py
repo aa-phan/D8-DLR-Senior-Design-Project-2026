@@ -24,6 +24,7 @@ from django.core.management.base import BaseCommand, CommandError  # noqa: E402
 from django.test.testcases import LiveServerThread  # noqa: E402
 from django.test.utils import modify_settings  # noqa: E402
 
+from dlrcore.tests.liveserver import launch_chromium, stop_server, wait_for_server  # noqa: E402
 from dlrcore.tests.usability_fixtures import fixture_fetch  # noqa: E402
 
 # UI-03: the overview is on screen for exactly this many seconds.
@@ -95,9 +96,7 @@ class Command(BaseCommand):
             )
             server.daemon = True
             server.start()
-            server.is_ready.wait(10)
-            if server.error:
-                raise server.error
+            wait_for_server(server)
             base_url = f"http://{HOST}:{server.port}"
 
             playwright = sync_playwright().start()
@@ -117,8 +116,7 @@ class Command(BaseCommand):
                 browser.close()
             if playwright is not None:
                 playwright.stop()
-            if server is not None:
-                server.terminate()
+            stop_server(server)
             hosts.disable()
             patcher.stop()
 
@@ -130,10 +128,7 @@ class Command(BaseCommand):
                 return playwright.chromium.launch(channel="chrome", headless=headless, args=args)
             except Exception:
                 raise CommandError(NO_CHROME) from None
-        try:
-            return playwright.chromium.launch(headless=headless, args=args)
-        except Exception:
-            raise CommandError(NO_PLAYWRIGHT) from None
+        return launch_chromium(playwright, headless=headless, args=args)
 
     def _show_overview(self, page, base_url):
         """Load the overview and wait until all four cards are on screen and none is loading."""

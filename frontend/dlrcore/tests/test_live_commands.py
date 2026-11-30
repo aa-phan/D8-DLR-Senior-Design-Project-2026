@@ -6,8 +6,10 @@ tests that use them carry the ``browser`` tag. Never run the commands through ``
 for real data: the test runner replaces the database address and key with fakes.
 """
 
+import contextlib
 import re
 import tempfile
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from io import StringIO
@@ -23,6 +25,7 @@ from django.test import SimpleTestCase, tag
 from dlrcore import states
 from dlrcore.supabase import UpstreamError
 
+from . import liveserver
 from .fixtures import CITY_KEYS, day_ahead_row, row, rows_all_four, rows_all_states
 from .observation import (
     NO_WRITE_TIME,
@@ -351,3 +354,103 @@ class ObserveCommandTests(SimpleTestCase):
         self.assertIn("read computed_at", text)
         self.assertIn("Observed: 4 of 4", text)
         self.assertIn("Result: pass", text)
+
+
+class FakeServerThread:
+    """Stands in for Django's LiveServerThread: never opens a socket, ready or not as told."""
+
+    ready = True
+
+    def __init__(self, *args, **kwargs):
+        self.is_ready = threading.Event()
+        if self.ready:
+            self.is_ready.set()
+        self.error = None
+        self.port = 1
+        self.daemon = False
+
+    def start(self):
+        pass
+
+    def terminate(self):
+        pass
+
+
+class SilentServerThread(FakeServerThread):
+    ready = False
+
+    def terminate(self):
+        raise AssertionError("a server that never became ready must not be waited for")
+
+
+class FailingPlaywright:
+    """``sync_playwright()`` whose Chromium cannot be launched (a missing binary or a sandbox error)."""
+
+    def __init__(self):
+        self.chromium = mock.Mock()
+        self.chromium.launch.side_effect = RuntimeError("Executable doesn't exist at /private/path")
+
+    def start(self):
+        return self
+
+    def stop(self):
+        pass
+
+
+class LiveCommandStartupTests(SimpleTestCase):
+    """WR-05: no browser is started. A server that does not come up and a Chromium that does not
+    launch each stop the command with their own message, never the "Playwright is not installed" one."""
+
+    COMMANDS = (
+        ("value_match", ()),
+        ("observe_refresh", ("--bar-s", "300", "--window-s", "3")),
+        ("usability_session", ("--fixture", "a", "--browser", "chromium", "--headless", "--no-wait")),
+    )
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        patcher = mock.patch(
+            "dlrcore.supabase.fetch", side_effect=answering(rows_all_states(), day_ahead_rows())
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_command(self, name, args, *, server, playwright=None):
+        module = f"dlrcore.management.commands.{name}"
+        patches = [
+            mock.patch(f"{module}.LiveServerThread", server),
+            mock.patch("dlrcore.tests.liveserver.SERVER_WAIT_S", 0),
+            self.settings(DEBUG=True),
+        ]
+        if playwright is not None:
+            patches.append(mock.patch("playwright.sync_api.sync_playwright", return_value=playwright))
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            with self.assertRaises(CommandError) as caught:
+                call_command(name, *args, stdout=StringIO())
+        return str(caught.exception)
+
+    def test_a_server_that_does_not_start_is_reported_as_such(self):
+        for name, args in self.COMMANDS:
+            with self.subTest(command=name):
+                message = self.run_command(name, args, server=SilentServerThread)
+                self.assertEqual(message, liveserver.NO_SERVER)
+                self.assertNotIn("not installed", message)
+
+    def test_a_browser_that_cannot_launch_is_not_reported_as_a_missing_playwright(self):
+        for name, args in self.COMMANDS:
+            with self.subTest(command=name):
+                message = self.run_command(
+                    name, args, server=FakeServerThread, playwright=FailingPlaywright()
+                )
+                self.assertEqual(message, liveserver.NO_CHROMIUM)
+                self.assertNotIn("not installed", message)
+                self.assertNotIn("/private/path", message)
+
+    def test_a_missing_playwright_package_keeps_its_own_message(self):
+        for name, args in self.COMMANDS:
+            with self.subTest(command=name), mock.patch.dict("sys.modules", {"playwright.sync_api": None}):
+                message = self.run_command(name, args, server=FakeServerThread)
+                self.assertIn("Playwright is not installed", message)

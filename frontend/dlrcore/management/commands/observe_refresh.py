@@ -32,6 +32,7 @@ from django.test.testcases import LiveServerThread  # noqa: E402
 from django.test.utils import modify_settings  # noqa: E402
 
 from dlrcore import supabase  # noqa: E402
+from dlrcore.tests.liveserver import launch_chromium, stop_server, wait_for_server  # noqa: E402
 from dlrcore.tests.observation import (  # noqa: E402
     Tracker,
     format_observation,
@@ -158,13 +159,11 @@ class Command(BaseCommand):
             server = LiveServerThread(HOST, StaticFilesHandler, connections_override={}, port=0)
             server.daemon = True
             server.start()
-            server.is_ready.wait(10)
-            if server.error:
-                raise server.error
+            wait_for_server(server)
             base_url = f"http://{HOST}:{server.port}"
 
             playwright = sync_playwright().start()
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_chromium(playwright, headless=True)
             context = browser.new_context(service_workers="block")
             page = context.new_page()
             self.stdout.write(f"{stamp(start_utc)} watching for {window_s} s, bar {bar_s} s")
@@ -189,8 +188,7 @@ class Command(BaseCommand):
                 browser.close()
             if playwright is not None:
                 playwright.stop()
-            if server is not None:
-                server.terminate()
+            stop_server(server)
             hosts.disable()
             patcher.stop()
 
