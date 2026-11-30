@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: UI polish
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-11-30T21:17:17.954Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-11-30T21:27:50.695Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 04 execution started
-state_head: b06d7f97f51756169e55b79329fa8a3fc14b275c
+state_head: 234e2532f91e9082ef108691c0f8f8d2072a2514
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 31
-  completed_plans: 28
+  completed_plans: 29
   percent: 50
 milestone_name: Operator Dashboard
 milestone: null
@@ -33,7 +33,7 @@ data, and a late or untrusted dynamic rating never looks current.
 ## Current Position
 
 Phase: 04 (UI polish) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
 Last activity: 2026-11-30 — Phase 04 execution started
 
@@ -114,6 +114,7 @@ Progress: [█████░░░░░] 50%
 - [Phase 03]: Lag bar set to 300 s end to end (option-300), confirmed by the owner 2026-11-29 in commit 2c44a9e
 - [Phase 03]: 03-08: owner went without the T&E skeleton (2026-11-30); OWNER-NO-SKELETON record accepted by check_results, exit 4 at best, generic Paste map instead
 - [Phase 04]: 04-01: selected nav segment keeps its 1px --color-border edge (3.10 to 1 on --neutral-bg); system blue confined to focus ring and current-nav underline
+- [Phase 04]: A3: 12px card corner kept; no height fallback needed (largest bottom 737.59 of 752)
 
 ### Blockers/Concerns
 
@@ -129,8 +130,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session
 
-**Last session:** 2026-11-30T21:17:17.569Z
-**Stopped at:** Completed 04-01-PLAN.md
+**Last session:** 2026-11-30T21:27:50.187Z
+**Stopped at:** Completed 04-02-PLAN.md
 **Resume file:** None
 
 ## Performance Metrics
@@ -164,3 +165,4 @@ Progress: [█████░░░░░] 50%
 | Phase 03 P07 | 120min | 3 tasks | 8 files |
 | Phase 03 P08 | 35min | 2 tasks | 5 files |
 | Phase 04 P01 | 11 min | 2 tasks | 5 files |
+| Phase 04 P02 | 14min | 2 tasks | 3 files |
