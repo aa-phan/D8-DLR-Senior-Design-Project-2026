@@ -39,6 +39,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 - [x] **Phase 1: Foundation and fail-safe** - One data layer, the city-state rules, the browser script for live age and Data late, the crashes and contract breaches fixed, and the ISO 9241 traceability list (completed 2026-11-28)
 - [x] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds (completed 2026-11-29)
 - [ ] **Phase 3: Integration and usability review** - The course test plan run end to end, including the ISO 9241 usability review, with results for the Test and Evaluation Report
+- [ ] **Phase 4: UI polish** - The overview, header and page shells made presentation-ready while every UI requirement stays met
 
 ## Phase Details
 
@@ -158,3 +159,19 @@ Plans:
 | 1. Foundation and fail-safe | 12/12 | Complete    | 2026-11-28 |
 | 2. Overview page | 7/7 | Complete    | 2026-11-29 |
 | 3. Integration and usability review | 8/8 | In Progress | - |
+
+### Phase 4: UI polish
+
+**Goal:** The existing pages (overview, plus the shared header, navigation and the History and Forecast shells) look finished and presentation-ready, with every UI requirement still met.
+**Requirements**: no new requirement. Must keep met: UI-01, UI-02, UI-04, UI-05, UI-06, UI-07, UI-08, UI-11, UI-13, UI-14, UI-15, UI-16, OVR-01, OVR-02, OVR-03, DATA-06, DATA-07
+**Depends on:** Phase 3
+**Success Criteria** (what must be TRUE):
+  1. A UI design contract (UI-SPEC.md) records the visual direction (type scale, spacing, colour tokens, card and banner styling) and maps each change to the UI requirement it must keep.
+  2. The polished overview, header and History and Forecast shells match that contract at 1920 by 1080 and 1366 by 768, checked by screenshots in a real browser, with all four cards visible without scrolling at 1366 by 768.
+  3. The contrast check, the axe accessibility check, the keyboard walk and the full test suite pass with no test weakened or removed.
+  4. The value-match fixture twin and the fault-injection tests pass on the polished pages, and their screenshots are regenerated.
+  5. No new motion, sound or layout shift is introduced (UI-04, UI-11, UI-12), and the status colour roles stay as UI-05 defines them.
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 4 to break down)

@@ -41,6 +41,10 @@ Progress: [███████░░░] 67%
 
 ## Accumulated Context
 
+### Roadmap Evolution
+
+- 2026-11-30: Phase 4 added: UI polish (owner request; presentation-ready look while every UI requirement stays met)
+
 ### Decisions
 
 - 2026-11-11: Card headline is the percentage against the normal rating, with amps beneath; MW
