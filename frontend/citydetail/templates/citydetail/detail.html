@@ -1,11 +1,22 @@
 {% extends "dlrcore/base.html" %}
+{% load static %}
 {% block title %}{% if city %}{{ city.name }} details{% else %}City details{% endif %} - Line ratings{% endblock %}
 {% block heading %}Rating details{% endblock %}
 {% block content %}
-{% if city %}
-{# Task 3 fills the shared card and the four detail sections here. #}
+{# base.html has no head block, so the detail-only stylesheet is linked at the top of content,
+   which browsers accept (RESEARCH Pitfall 8; UI-SPEC Stylesheet ownership). #}
+<link rel="stylesheet" href="{% static 'citydetail/detail.css' %}">
+<div class="detail-column">
+<p class="back-link"><a href="{% url 'home' %}">Back to ratings</a></p>
+{% if city %}{% include "dlrcore/_city_panel.html" %}
+{% include "citydetail/_note_slot.html" %}
+{% include "citydetail/_drivers.html" %}
+{% include "citydetail/_forecast.html" %}
+{% include "citydetail/_about.html" %}
+{% include "citydetail/_technical.html" %}
 {% else %}<section class="empty-state">
 <h2>Choose a city</h2>
 <p>That city was not found. Go back to the ratings and pick one.</p>
 </section>{% endif %}
+</div>
 {% endblock %}
