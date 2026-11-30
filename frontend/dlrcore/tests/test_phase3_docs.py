@@ -164,3 +164,144 @@ class ProtocolTests(SimpleTestCase):
         self.assertNotIn(EM_DASH, self.text)
         self.assertNotIn(EN_DASH, self.text)
         self.assertIsNone(EMAIL.search(self.text))
+
+
+CRITERION_1 = "Criterion 1: displayed values match their source rows"
+CRITERION_2 = "Criterion 2: injected faults show the documented display"
+ISO_ROWS = "ISO 9241 rows this evidence supports (SW-NF3)"
+DETAIL_CHECKS = "Pending detail-view checks (D-02)"
+LIMITS = "Known limits and waivers"
+FAULT_COLUMNS = ["Fault", "Injection", "Documented display", "Where documented", "Proved by", "Screenshot"]
+FAULT_TESTS = ur.REPO_ROOT / "frontend" / "homepage" / "test_fault_injection_browser.py"
+
+def table_rows(section):
+    """The rows of the first Markdown table in ``section`` as (header, [row cells])."""
+    lines = [line.strip() for line in section.splitlines() if line.strip().startswith("|")]
+    cells = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+    cells = [row for row in cells if not all(set(cell) <= set("- :") for cell in row)]
+    return (cells[0], cells[1:]) if cells else ([], [])
+
+
+class ResultsEvidenceTests(SimpleTestCase):
+    """TEST-RESULTS.md carries what the automated plans proved, and no more than the evidence shows."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.text = read(RESULTS_TEXT_PATH)
+        cls.sections = ur._sections(cls.text)
+
+    def test_criterion_2_is_a_five_row_table_with_existing_tests_and_screenshots(self):
+        section = self.sections[CRITERION_2]
+        self.assertNotIn("PENDING-RESULTS", section)
+        header, rows = table_rows(section)
+        self.assertEqual(header, FAULT_COLUMNS)
+        self.assertEqual(len(rows), 5)
+        fault_test_source = read(FAULT_TESTS)
+        for row in rows:
+            fault = row[0]
+            with self.subTest(fault=fault):
+                self.assertTrue(all(row), row)
+                test_name = re.search(r"FaultDisplayTests\.(test_\w+)", row[4])
+                self.assertIsNotNone(test_name, row[4])
+                self.assertIn(f"def {test_name.group(1)}(", fault_test_source)
+                shot = row[5].strip("`")
+                self.assertTrue(shot.startswith("03-screenshots/fault-"), row[5])
+                self.assertTrue((ur.PHASE_DIR / shot).is_file(), row[5])
+        documented = " ".join(row[3] for row in rows)
+        for needle in ("ch. 5.2", "ch. 6.8", "FOUNDATION-INTERFACE.md", "STA-02", "STA-03", "UI-14", "UI-15"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, documented)
+
+    def test_criterion_1_names_the_twin_command_and_the_live_run(self):
+        section = self.sections[CRITERION_1]
+        self.assertIn("manage.py test dlrcore.tests.test_valuematch", section)
+        for needle in ("CST", "CDT", "DST", "negative control"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, section)
+        live = ur.PHASE_DIR / ur.LIVE_FILE
+        report = live.read_text(encoding="utf-8") if live.is_file() else ""
+        mismatches = re.search(r"^Mismatches: (\d+)", report, re.MULTILINE)
+        fields = re.search(r"^Fields checked: (\d+)", report, re.MULTILINE)
+        if mismatches and fields:
+            self.assertIn(f"{fields.group(1)} fields", section)
+            self.assertIn(f"{mismatches.group(1)} mismatches", section)
+            self.assertNotIn("PENDING-RESULTS", section)
+        else:
+            self.assertIn("Live run: PENDING-RESULTS", section)
+
+    def test_pending_detail_checks_are_listed_one_per_line_and_only_there(self):
+        lines = [line for line in self.sections[DETAIL_CHECKS].splitlines() if line.startswith("PENDING-DETAIL:")]
+        self.assertGreaterEqual(len(lines), 13)
+        named = " ".join(lines)
+        for needle in (
+            "DET-01", "DET-02", "DET-03", "DET-04", "DET-05", "DET-06", "DATA-03", "DATA-04",
+            "UI-09", "UI-10", "value match", "task 3", "keyboard walk", "Whole user experience",
+        ):
+            with self.subTest(check=needle):
+                self.assertIn(needle, named)
+        for heading, body in self.sections.items():
+            if heading in (DETAIL_CHECKS, "How to use this document"):
+                continue
+            with self.subTest(heading=heading):
+                self.assertNotIn("PENDING-DETAIL", body)
+
+    def test_whole_user_experience_is_partial_with_the_missing_part_named(self):
+        rows = {}
+        for line in read(TRACEABILITY_PATH).splitlines():
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if line.startswith("|") and len(cells) == 6:
+                rows[cells[0]] = cells
+        whole = rows["Whole user experience"]
+        self.assertEqual(whole[5], "partial")
+        self.assertEqual(whole[4], "SD-3, DD-2")
+        self.assertIn("D-02", whole[3])
+        self.assertIn("detail view", whole[3])
+        for principle in ("Efficiency", "Satisfaction"):
+            with self.subTest(principle=principle):
+                self.assertEqual(rows[principle][5], "gap (approved)")
+
+    def test_the_iso_rows_do_not_claim_more_than_the_evidence(self):
+        section = self.sections[ISO_ROWS]
+        header, rows = table_rows(section)
+        self.assertGreaterEqual(len(rows), 6)
+        by_name = {row[0]: row for row in rows}
+        for outcome in ("effectiveness", "efficiency", "satisfaction"):
+            with self.subTest(outcome=outcome):
+                self.assertRegex(section, rf"(?i){outcome}")
+        for principle in (
+            "Users involved throughout design and development",
+            "Design driven and refined by user-centred evaluation",
+            "Whole user experience",
+        ):
+            with self.subTest(principle=principle):
+                self.assertIn(principle, by_name)
+        whole = " ".join(by_name["Whole user experience"])
+        self.assertIn("partial", whole)
+        self.assertNotRegex(whole, r"(?i)\bcovered\b")
+        self.assertIn("PENDING-RESULTS", " ".join(" ".join(row) for row in rows))
+
+    def test_known_limits_hold_the_waiver_and_every_accepted_limit(self):
+        section = self.sections[LIMITS]
+        self.assertNotIn("PENDING-RESULTS", section)
+        for needle in (
+            "D-01", "dashboard-detail", "0 of 2", "waived", "WR-01", "WR-02", "UI-04", "WR-03",
+            "OVR-02", "History page", "Chromium", "descriptive", "satisfaction", "lag",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, section)
+
+    def test_the_summary_line_is_named_as_part_of_the_five_second_measure(self):
+        self.assertIn("summary line", self.text)
+        self.assertIn("--kiosk", self.text)
+
+    def test_the_bar_prefix_stays_in_the_bars_section(self):
+        for heading, body in self.sections.items():
+            if heading == "Pre-registered bars":
+                continue
+            with self.subTest(heading=heading):
+                self.assertNotIn(ur.BAR_PREFIX, body)
+
+    def test_no_em_or_en_dash(self):
+        self.assertNotIn(EM_DASH, self.text)
+        self.assertNotIn(EN_DASH, self.text)
