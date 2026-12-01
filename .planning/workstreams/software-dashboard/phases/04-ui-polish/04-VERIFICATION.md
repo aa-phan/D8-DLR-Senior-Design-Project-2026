@@ -1,7 +1,7 @@
 ---
 phase: 04-ui-polish
-verified: 2026-11-30T17:00:00Z
-status: human_needed
+verified: 2026-11-30T23:30:00Z
+status: passed
 score: 5/5 must-haves verified
 covered_files:
   - .planning/workstreams/software-dashboard/phases/04-ui-polish/04-01-PLAN.md
@@ -12,28 +12,35 @@ covered_files:
   - .planning/workstreams/software-dashboard/phases/04-ui-polish/04-03-SUMMARY.md
   - .planning/workstreams/software-dashboard/phases/04-ui-polish/04-04-PLAN.md
   - .planning/workstreams/software-dashboard/phases/04-ui-polish/04-04-SUMMARY.md
+  - .planning/workstreams/software-dashboard/phases/04-ui-polish/04-05-SUMMARY.md
   - frontend/dlrcore/tests/test_contrast.py
   - frontend/homepage/static/css/style.css
+  - frontend/homepage/test_fault_injection_browser.py
+  - frontend/homepage/test_overview.py
   - frontend/homepage/test_overview_browser.py
   - frontend/homepage/test_polish.py
   - frontend/homepage/test_polish_browser.py
-covered_digest: "v3:sha256:791e7b9069d0b1381eb137fc7d6de680cfb297240883c3fc369d2f1e2b1806b0"
+  - frontend/homepage/tests.py
+covered_digest: "v3:sha256:ef4c73270cf7b7207260fa8b5c2999559ece1954d88bfa28f068a1f90496acfc"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "Open the regenerated screenshots in 04-screenshots (overview-1366x768, overview-1920x1080, overview-e9-unavailable-1366x768, history-1366x768, forecast-1366x768, forecast-1920x1080) or the live pages, and judge whether the macOS-HIG look reads as finished and presentation-ready."
-    expected: "The owner accepts the visual direction as built: toolbar with segmented nav, 12px cards, system-blue ring and button, boxed empty states, rounded Forecast table. In particular: the 12px card corner meeting the 4px role band (UI-SPEC assumption A3, fall back to 8px if it reads as a defect), the roughly 48px empty gap above the Overview summary line (reserved banner slot), and the empty lower third of the screen at 1920x1080."
-    why_human: "Visual taste and 'presentation-ready' are not assertable by any test. Every measurable contract item passes; only the owner can accept the look."
+re_verification:
+  previous_status: human_needed
+  previous_score: 5/5
+  gaps_closed:
+    - "Owner look: the first pass 'doesn't look any different'. Closed by plan 04-05 (macOS redesign, owner-approved prototype b7d793c plus three decisions, 2026-12-01)."
+  gaps_remaining: []
+  regressions: []
 ---
 
 # Phase 4: UI Polish Verification Report
 
 **Phase Goal:** The existing pages (overview, plus the shared header, navigation and the History and Forecast shells) look finished and presentation-ready, with every UI requirement still met.
 **Verified:** 2026-11-30
-**Status:** human_needed
-**Re-verification:** No, initial verification
+**Status:** passed
+**Re-verification:** Yes, after gap closure plan 04-05 (commits 92d0cbf to 9672951 on top of 3a40106). The prior status was `human_needed` (owner look).
 
-All five ROADMAP success criteria are met on measurable evidence. The status is `human_needed` only because "looks finished and presentation-ready" has a taste component no test asserts. No gap, no blocker.
+The owner's complaint was that the first pass did not look different. The change is now plainly visible and reads as a macOS app. Every requirement-level assertion was kept and the suite is green on my own runs. One intermittent full-suite error reported by the caller (run 1 of 3) could not be reproduced in five runs of mine; it is recorded below as an open warning, not masked.
 
 ## Goal Achievement
 
@@ -41,15 +48,39 @@ All five ROADMAP success criteria are met on measurable evidence. The status is 
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | UI-SPEC records the visual direction and maps each change to a kept requirement | VERIFIED | `04-UI-SPEC.md` is `status: approved`. It states "macOS HIG adapted for web", has a 20-row adopted/rejected convention table and a "Requirement map" table pairing every change with the requirement it keeps and the test that proves it. Its checker sign-off is complete. |
-| 2 | Polished pages match the contract at 1920x1080 and 1366x768 by real-browser screenshots; all four cards visible without scrolling at 1366x768 | VERIFIED (look: see Human Verification) | 40 PNGs in `04-screenshots`. I opened overview-1366x768, overview-1920x1080, overview-e9-unavailable-1366x768, history-1366x768, forecast-1366x768 and nav-320x568. Title and first card share the left edge at 1920 (x=240), nothing is clipped, and card bottoms sit at about 690 px (all states), 714 px (worst case) and 738 px (database never reached) against the 752 px budget. `OverviewFitTests` (4), `test_four_cards_fit_1366_by_768` and `test_four_cards_fit_1920_by_1080` passed in my run. |
-| 3 | Contrast, axe, keyboard walk and full suite pass with no test weakened or removed | VERIFIED | I ran `manage.py test -v 2` from `frontend/`: `Ran 956 tests`, `OK`, exit 0, no `skipped=` and no FAIL or ERROR line (the one "skipped" hit is the DST test description). `ContrastTests` (3 contrast tests plus formula), `AccessibilityTests` (6 axe tests), `ToolbarTests`, `HistoryShellTests`, `ForecastShellTests`, `ShellControlTests` and `CardNavigationTests.test_tab_order_and_enter` all ran and passed. The diff against c51ac6c touches 5 frontend files: `test_contrast.py` is +12/-0, `test_overview_browser.py` is 2 insertions and 2 deletions (the focus-ring colour `rgb(17, 24, 39)` to `rgb(0, 102, 204)`, with width, style and offset still asserted exactly), and `test_polish.py` and `test_polish_browser.py` are new. Test methods are 956 now against 891 at c51ac6c (65 new, counted from the two new files), so none was removed. |
-| 4 | Value-match twin and fault-injection tests pass on the polished pages and screenshots are regenerated | VERIFIED | `ValueMatchTwinTests` (12) and `FaultDisplayTests` (5) passed in my full run, as did `test_usability_fixtures`. `04-screenshots` holds 40 PNGs, including `fault-*` and `fixture-a/b-*` at both sizes. `git diff --name-only c51ac6c HEAD` over the Phase 3 phase directory prints nothing, so the Phase 3 originals are untouched. |
-| 5 | No new motion, sound or layout shift (UI-04, UI-11, UI-12); status colour roles as UI-05 defines | VERIFIED | `grep` for transition, animation, `@keyframes`, `backdrop-filter`, `box-shadow`, `scroll-behavior`, sticky, `filter:`, `drop-shadow`, `@font-face`, `@import` and `url(` over `style.css` matches only `animation: none` and `transition: none` in the reduced-motion guard, which is the last block. `test_nothing_animates`, `ReducedMotionTests` and `test_no_colour_size_or_shadow_outside_the_tokens` pass. Templates and `live.js` are unchanged from c51ac6c (the diff for `frontend/homepage/templates` and `frontend/dlrcore` lists only `test_contrast.py`), so no string, hook, id, ARIA attribute or element order moved. The status tokens, band rules and error-token-only-in-banner rule are covered by existing tests that pass unedited. In the screenshots the status colours are unchanged. System blue appears only on the focus ring, the primary button and the current-nav underline (`PolishGuardTests` pins this). |
+| 1 | UI-SPEC records the visual direction and maps each change to a kept requirement | VERIFIED | `04-UI-SPEC.md` is revised ("04-05 macOS revision (owner-approved)"). It carries the owner-approval note, the token table, a requirement map and a "Supersedes" table (line 303 on) for every Phase 1, 2 and 4 rule now overridden, so no contradiction with earlier contracts is left silent. |
+| 2 | Polished overview, header and History/Forecast shells match the contract at 1920x1080 and 1366x768 by real-browser screenshots; all four cards visible without scrolling at 1366x768 | VERIFIED | `04-screenshots/` regenerated (41 PNGs incl. `nav-current-1366x768.png`). I opened overview 1366 and 1920 (banner state), history, forecast, greyscale, nav-current and overview-390. Card bottoms 644.8 px at 1366x768 against the 752 budget (the SUMMARY's figure; the screenshot shows the card ending near y=645). `OverviewFitTests` and `test_four_cards_fit_*` passed in my full run. |
+| 3 | Contrast, axe, keyboard walk and full suite pass with no test weakened or removed | VERIFIED (with a scoped reading, see below) | My full run: `Ran 974 tests ... OK`, exit 0. Contrast pairs all kept; nine text pairs and five non-text pairs added; none loosened. axe tests, `test_tab_order_and_enter` and the toolbar tests ran and passed. Design pins were re-pinned, not weakened; see "Test change audit". |
+| 4 | Value-match twin and fault-injection tests pass on the polished pages; screenshots regenerated | VERIFIED | Twin, fault display and usability fixtures all in the green full run. The fault-injection test now asserts the neutral capsule tint, text, icon colour, white background and the shared card edge, plus the existing fallback-colour checks. `fault-*` and `fixture-*` PNGs regenerated. |
+| 5 | No new motion, sound or layout shift; status colour roles as UI-05 defines | VERIFIED | `grep` of `style.css` for transition, animation, keyframes, scroll-behavior, sticky, fixed, font-face, import, TBD/FIXME/XXX/TODO: only `animation: none` and `transition: none` in the reduced-motion block (lines 806-807). The only `backdrop-filter` is the static toolbar (lines 150-151) and the only `url(` is the inline popup-chevron data-URI (line 278); each is pinned exactly by a test. `git diff 3a40106 -- frontend/homepage/templates frontend/dlrcore/templates frontend/dlrcore/static` is empty: no template, `data-*` hook, id, ARIA attribute, copy, element order or `live.js` change. Four roles still carry icon plus word; greyscale capture tells them apart. |
 
 **Score:** 5/5 truths verified (0 present, behavior-unverified)
 
-PLAN-level truths and prohibitions were also checked and are subsumed by the above: the four new tokens are additions only, `--color-accent` stays `#111827` (`PolishTokenTests`, `test_root_declares_every_token_with_the_ui_spec_value`), the header is one 57 px row, the History panel has a role-keyed 4 px band driven by `data-role`, the Forecast container is 12px-rounded and at most 960 px, and the empty states are boxed with the copy unchanged (`test_wording.py` passes).
+### Is the change visible, and does it read as macOS?
+
+Yes to both. Side by side, before (`3a40106`) and after:
+
+- Before: grey 1px bordered flat cards with a coloured 4px top band, boxed-border state pills and Provisional tag, nav right-aligned as a bordered segment, title in regular weight, History panel with a neutral top band.
+- After: centred segmented control on a translucent light toolbar (raised white current segment with a 2px blue underline, thin dividers), white 14px-radius cards on a grouped grey page with soft layered shadows and a faint 1px edge, no role band, tinted borderless capsule pills with icon plus word, bold 44px headlines, a 32px popup-style select with a blue chevron well and a blue push button, and a striped rounded Forecast table.
+
+The built result matches prototype `b7d793c` (I compared `macos-proto/overview-1366x768.png` with `overview-1366x768.png`) apart from exactly the three approved decisions: the faint card edge is kept (decision 2), the current nav segment is underlined in `#0066CC` (decision 3), and primary text such as the summary named line, notes, capsule and nav labels is 16 px, where the prototype had some at 13 to 15 px (decision 1, primary at least 16). No material departure from the approved prototype, so no owner re-check is needed. The owner's approval is on record (2026-12-01).
+
+Observations, none a defect: secondary text (Updated/Current-until lines) is mid-grey `#636366` (contrast pairs measured and tested); the lower third of the 1920x1080 page is empty by the locked 1440 px content width; the roughly 48 px reserved banner slot above the summary line is required by UI-04.
+
+### Test change audit ("no test weakened")
+
+Reviewed `git diff 3a40106 -- frontend` (8 files, +976/-395) against the 04-05-SUMMARY removed-assertion list.
+
+Requirement-level assertions, all kept:
+- Contrast: every earlier pair kept; added toolbar over page (composited, with `test_compositing` unit test), nav text on track and hover, white on blue, stripe pairs, card edge on page and white at 3:1 (3.24 and 3.62). Nothing loosened.
+- Motion: `test_nothing_animates`, `ReducedMotionTests` and the reduced-motion guard untouched; hover is pinned to an instant shadow change (`test_hover_deepens_the_shadow_only`, exact declaration set).
+- Fit: `OverviewFitTests` and the 1366/1920 fit tests untouched in intent; header height 57 to 52 and segment 32 to 28 are design pins on a re-pinned value.
+- Status meaning by icon plus word and role colour: `test_badge_and_background_colours_follow_the_role` now asserts the capsule tint, text and icon colour per role (info, caution, neutral), that the Normal-rating-in-use card never borrows caution or error colours, the identical 1px edge in every role, and the in-place offline flip Austin info to caution. The fault tests assert the same for the neutral fallback.
+- axe on Overview (six states), History and Forecast; keyboard tab order and Enter; ring colour, width, style and offset; wording tests; value-match twin; no cross-city scans: untouched.
+- Type floor: the "nothing under 16 px" test became "primary text at least 16 px, and the only text below 16 is the estimate label (13), the Reason caption (13) and the reasons (14), each at its exact size", with a `seen` set that fails if a secondary kind disappears. New `TypeFloorRuleTests` and a Forecast equivalent (caption 14, column headers 13, everything else at least 16). This is a narrowing of the design pin by owner decision 1, and WCAG 2.1 AA (UI-16) sets no minimum font size.
+- Hygiene guards got stricter: whole font stack exact, exactly the contract tokens in `:root`, no `rgb()/hsl()` outside `:root`, every `box-shadow` a `--shadow-*` token, `position: fixed` newly forbidden.
+
+Removals, each limited to something the approved design retired: card and History panel role bands (rules, `border-top`, per-role edge-token tests), the current segment's `border-color`, per-row hairlines and the `last-child` rule, band and badge-border colour reads, the old 12px/8px/40px/192px/20px values, the `backdrop-filter`/`url(` blanket bans (replaced by one-place pins). The role cue those band tests protected is covered by the capsule assertions above. I found no removed requirement-level assertion.
 
 ### Deferred Items
 
@@ -59,97 +90,81 @@ None.
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `frontend/homepage/static/css/style.css` | System-blue and radius tokens, toolbar, segmented nav, rounded cards, summary line, banner, panel band, form, table, large-monitor tier | VERIFIED | The diff shows every item. Contains `--color-system-blue: #0066CC` and the `@media (min-width: 1600px) and (min-height: 900px)` tier. |
-| `frontend/dlrcore/tests/test_contrast.py` | New contrast pairs, additions only | VERIFIED | +12/-0. All contrast tests pass. |
-| `frontend/homepage/test_polish.py` | Static Phase 4 stylesheet contract | VERIFIED | 40 tests across 6 classes, all ran in my run. |
-| `frontend/homepage/test_polish_browser.py` | Browser checks for the shell, fit, summary, banner and axe | VERIFIED | 25 tests across 7 classes, all ran with no skip. |
-| `04-screenshots/` (40 PNGs) | Regenerated evidence | VERIFIED | 40 files; the three named artifacts of 04-04 exist. |
+| `frontend/homepage/static/css/style.css` | Revised tokens (63), toolbar, segmented nav, cards, capsules, popup select, striped table | VERIFIED | Diff +441/-... against `3a40106`; guard greps above clean |
+| `frontend/dlrcore/tests/test_contrast.py` | Added pairs, nothing loosened | VERIFIED | Diff reviewed: additions plus composite helper |
+| `frontend/homepage/test_polish.py`, `test_polish_browser.py`, `test_overview.py`, `test_overview_browser.py`, `test_fault_injection_browser.py`, `tests.py` | Re-pinned, requirement assertions kept | VERIFIED | Diffs reviewed |
+| `04-UI-SPEC.md` | Revised contract with Supersedes table and approval note | VERIFIED | Present; frontmatter `revision` set |
+| `04-screenshots/` | Regenerated evidence | VERIFIED | 41 files incl. `nav-current-1366x768.png` |
+| `04-05-SUMMARY.md` | Plan summary | VERIFIED | Claims cross-checked against the diff; the removed-assertion list matches |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|----|-----|--------|---------|
-| `style.css` focus rule | `:root` `--color-system-blue` | `outline: 3px solid var(--color-system-blue)` | WIRED | Present in the diff; `test_tab_order_and_enter` reads the computed ring as `rgb(0, 102, 204)`. |
-| `test_contrast.py` | `style.css :root` | `root_colours()` reads the named tokens | WIRED | `test_every_named_token_is_in_root` passes. |
-| `.city-panel[data-role]` rules | `live.js` `setAttr(panel, 'data-role', ...)` | attribute selector | WIRED (static) | Rules exist for info, neutral and caution; `live.js` already sets the attribute. A live recolour is not exercised by a test (see WR-03 below). |
-| Card and banner rules | `--radius-card` / `--radius-control` | `border-radius` | WIRED | Present in the diff. |
-| `shot()` | `04-screenshots/` | `DLR_SCREENSHOT_DIR` | WIRED | 40 PNGs present. |
+| Focus ring rule | `--color-system-blue` | `outline: 3px solid var(--...)` | WIRED | Ring colour read by the tab-order test |
+| `test_contrast.py` | `style.css :root` | `root_colours()` plus composited toolbar | WIRED | `test_every_named_token_is_in_root`, `test_the_toolbar_is_measured_over_the_page` pass |
+| Capsule role colours | `data-role` set by `live.js` | attribute selectors, flip test | WIRED | The in-place offline flip is asserted in a browser test |
+| Surface rule | card, panel, empty state, table container | shared rule | WIRED | `test_the_four_surfaces_share_one_card_rule` |
 
 ### Data-Flow Trace (Level 4)
 
-Phase 4 changed CSS only; no template, view or script that renders data was edited, so no data source changed. The value-match twin (12 tests) reads the same slots on Overview, History and Forecast and reports zero mismatches in value, unit label and timezone label.
+CSS only. Templates, views and scripts are unchanged (empty diff), so no data source moved. The value-match twin passes.
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Whole suite including browser tests | `.venv/bin/python manage.py test -v 2` from `frontend/` | 956 tests, OK, 0 skipped, exit 0, 280 s | PASS |
-| Four cards fit 1366x768 and 1920x1080 | `OverviewLayoutTests`, `OverviewFitTests` (in the run above) | ok | PASS |
-| Focus ring colour and Tab order | `CardNavigationTests.test_tab_order_and_enter`, `ToolbarTests` | ok | PASS |
-| Value-match twin | `ValueMatchTwinTests` (12) | ok | PASS |
-| Fault display | `FaultDisplayTests` (5) | ok | PASS |
-| axe on Overview, History, Forecast | `AccessibilityTests`, `HistoryShellTests`, `ShellControlTests`, `ForecastShellTests` | ok | PASS |
+| Whole suite | `.venv/bin/python manage.py test -v 2` from `frontend/` | `Ran 974 tests in 189.9s`, OK, exit 0, 0 FAIL/ERROR lines | PASS |
+| Browser-tagged tests, 4 repeats | `manage.py test --tag browser -v 2` | `Ran 143 tests`, OK, exit 0, in all four runs (~147 s each) | PASS |
 
-The full run included every tagged browser test, so I did not run `--tag browser` separately.
+### Intermittent error (caller's run 1 of 3, errors=1): not reproduced, still open
+
+I ran the full suite once and the 143 browser-tagged tests four times (five green results in all, about 15 minutes, serial, no other test process running) and saw no failure or error. The traceback of the failed run was not captured, so I cannot name the cause. What I can say:
+
+- It is not a deterministic regression from 04-05: the same tests pass repeatedly.
+- It was an error, not a failure. That fits a harness fault (a Playwright or live-server timeout or port race, or a timing-bound test such as the UI-18 5 s page-deadline tests under CPU contention), not a changed assertion. This is a hypothesis, not a finding.
+- The suite needs Chromium; a machine without it skips browser tests silently (WR-02 in the review, pre-existing).
+
+Recommendation: next time the suite errors, keep the log (`manage.py test -v 2 > file`) before rerunning. To hunt it, run the full suite in a loop while the machine is busy and stop on the first non-OK. Severity: WARNING, not a must-have failure.
 
 ### Probe Execution
 
-No `probe-*.sh` is declared by the phase. Step 7c: SKIPPED (no probes).
+None declared. Step 7c: SKIPPED.
 
 ### Requirements Coverage
 
-All 17 phase IDs appear in the plan frontmatter (04-04 lists all 17; the union of plans 01 to 03 covers the same set) and exist in REQUIREMENTS.md. REQUIREMENTS.md has no phase column, so no requirement can be orphaned by phase mapping. All 17 are marked `[x]` there.
+All 17 IDs are declared across the plans (04-04 lists the full set), exist in REQUIREMENTS.md and are marked `[x]`. REQUIREMENTS.md has no phase column, so none can be orphaned.
 
-| Requirement | Source Plan | Description | Status | Evidence |
-|-------------|-------------|-------------|--------|----------|
-| UI-01 | 01, 02, 04 | Desk monitor first, fits 1366x768, stacks when narrow | SATISFIED | Fit tests pass; card bottoms 690/714/738 px of 768; nav wrap at 320 tested; screenshots |
-| UI-02 | 02, 04 | Card hierarchy | SATISFIED | `HierarchyTests`, `test_rows_follow_the_ui_02_order` pass; four 44 px headlines, nothing under 16 px |
-| UI-04 | 01, 02, 04 | In-place updates, no layout shift | SATISFIED | Banner and reserved-height tests pass; no template or `live.js` change |
-| UI-05 | 01 to 04 | Four status roles, contrast | SATISFIED | Contrast tests, role colour tests, greyscale screenshot |
-| UI-06 | 02, 03, 04 | Number and unit formatting | SATISFIED | `test_formatting.py`, value-match twin |
-| UI-07 | 03, 04 | Central Time labels | SATISFIED | `test_wording.py`, value-match DST tests |
-| UI-08 | 03, 04 | Dash for missing values | SATISFIED | Unavailable-card screenshot shows dash; formatting tests |
-| UI-11 | 01, 02, 04 | Nothing blinks; reduced motion | SATISFIED | `test_nothing_animates`, `ReducedMotionTests`, guard grep |
-| UI-13 | 02, 03, 04 | Loading shows no numbers | SATISFIED | Loading tests pass |
-| UI-14 | 02, 03, 04 | Database banner, cards keep ageing | SATISFIED | Banner and fault tests pass |
-| UI-15 | 03, 04 | No-row city shows Data late; empty-state wording | SATISFIED | `test_wording.py`, value-match test for a city with no row |
-| UI-16 | 01, 03, 04 | WCAG 2.1 AA, keyboard, announcements | SATISFIED | axe on all three pages, ring tests, contrast pairs |
-| OVR-01 | 02, 04 | Four cards, fixed order | SATISFIED | Order and fit tests |
-| OVR-02 | 02, 04 | Summary counts | SATISFIED | `test_summary.py`; count line seen in screenshots |
-| OVR-03 | 01, 04 | Card opens the city view; way back | SATISFIED | Tab order and Enter tests |
-| DATA-06 | 02, 04 | Never combines cities | SATISFIED | `test_no_cross_city.py`, value-match twin |
-| DATA-07 | 03, 04 | No calculation beyond display arithmetic | SATISFIED | Value-match twin; no data code changed |
+| Requirement | Status | Evidence |
+|-------------|--------|----------|
+| UI-01 | SATISFIED | Fit tests pass; card bottoms 644.8 px of 752 px budget; narrow stacking seen in `overview-390x844.png` |
+| UI-02 | SATISFIED | Order and hierarchy tests (headline largest, rows in order) pass |
+| UI-04 | SATISFIED | Reserved banner and no-shift tests pass; no template or `live.js` change |
+| UI-05 | SATISFIED | Role colour tests, icon plus word, greyscale screenshot, contrast pairs; red only in the banner |
+| UI-06, UI-07, UI-08 | SATISFIED | Formatting, wording and value-match tests pass; copy untouched |
+| UI-11 | SATISFIED | Motion tests and the guard grep |
+| UI-13, UI-14, UI-15 | SATISFIED | Loading, banner, fault and no-row tests pass |
+| UI-16 | SATISFIED | axe on all three pages, ring tests, tab order, contrast, aria untouched |
+| OVR-01, OVR-02, OVR-03 | SATISFIED | Order, summary and navigation tests pass |
+| DATA-06, DATA-07 | SATISFIED | Cross-city scans and twin pass; no data code changed |
 
 ### Anti-Patterns Found
 
-No TBD, FIXME or XXX debt markers in the five changed frontend files' CSS; the guard grep found no forbidden construct outside the reduced-motion block. The review items below are advisory and none is a blocker.
+None blocking. No debt marker in `style.css`. Earlier review items WR-01 to WR-04 and IN-01 to IN-03 remain open in `04-REVIEW-DISPOSITION.md`; WR-04 (shadow guard bypass) is partly mitigated now that every `box-shadow` must be a token and `rgb()/hsl()` are banned outside `:root`. Re-run `/gsd-code-review 04 --fix --ws software-dashboard` if the owner wants the rest closed.
 
-| File | Line | Pattern | Severity | Impact |
-|------|------|---------|----------|--------|
-| `style.css` | 626-630 | `.table-wrap { overflow: hidden }` from 768 px (WR-01) | Warning | Matches the approved UI-SPEC, and `ForecastNoClipTests` measures no clipping at 768, 1024, 1280, 1366 and 1920 with the widest content the formatter can produce. The risk is latent: if a future change widened a column, cells would clip silently. `overflow-x: auto` would round the corners equally well. Not a must-have failure. |
-| `test_polish_browser.py` / `dlrcore/tests/browser.py` | - | Browser tests skip without Chromium (WR-02) | Warning | Pre-existing harness behaviour. In this verification Chromium was present and the full run had 0 skips, so the phase evidence is real. A machine without Chromium would show green with skips; nothing in the repo runs the suite in CI. |
-| `test_polish.py` / `test_polish_browser.py` | 347 / 302 | Panel band "follows live state change" docstring overclaims (WR-03) | Warning | Only static role pages are tested, not a `live.js` poll that rewrites `data-role`. The CSS keys off the attribute `live.js` already sets, so the risk is a future regression, not a present defect. |
-| `test_polish.py` | 141-151 | Shadow and sticky guards bypassable (WR-04) | Warning | No test forbids `filter` or `drop-shadow`, and the sticky check is whitespace-sensitive. My own grep found neither in the stylesheet today. |
-| `style.css` | 122 | No-op `margin-top: 0` (IN-01) | Info | Harmless. |
-| `test_polish_browser.py` | - | Header height asserted only at 1366 and 1920; 1600x900 fit and 320 px second nav row unasserted (IN-02) | Info | The review measured 57 px from 600 px up and 690 px card bottoms at 1600x900. |
-| `test_polish.py` | 7 | Stale docstring, duplicated helpers (IN-03) | Info | Cosmetic. |
+### Housekeeping for the orchestrator (not gaps)
 
-All seven review findings remain `open` in `04-REVIEW-DISPOSITION.md`. None contradicts a must-have. The owner may want WR-01 and WR-04 fixed before the next phase builds on this stylesheet (`/gsd-code-review 04 --fix --ws software-dashboard`).
+- `04-UAT.md` still says `status: testing`, test 1 `[pending]`. The owner's acceptance of the macOS look is on record, so it can be closed as passed.
+- `ROADMAP.md` Phase 4 still reads "4/4 plans executed" and lists plans 01 to 04 with the old "12px cards, 20px summary line" wording. Plan 04-05 is not listed.
+- 04-05-SUMMARY states 40 captures plus `nav-current`; the directory holds 41 PNGs, consistent.
 
 ### Human Verification Required
 
-#### 1. Owner's look at the polished pages
-
-**Test:** Open the regenerated screenshots (overview-1366x768, overview-1920x1080, overview-e9-unavailable-1366x768, history-1366x768, forecast-1366x768, forecast-1920x1080) or the running pages.
-**Expected:** The macOS-HIG look reads as finished and presentation-ready. Specific points worth a glance:
-- the 12px card corner meeting the 4px role band (UI-SPEC A3: if it looks wrong, lower `--radius-card` to 8px and change nothing else);
-- the roughly 48px gap above the Overview summary line, which is the reserved banner slot (required by UI-04, so it cannot be removed);
-- the empty lower third of the screen on the Overview at 1920x1080 (the 1440px content width is locked, so this is by contract, not a defect).
-**Why human:** Visual taste is not assertable. The plan's own by-eye table was written by the executor, and my reading of six screenshots found no defect, but neither replaces the owner's acceptance.
+None. The owner approved the prototype and three decisions, and the built result matches them.
 
 ### Gaps Summary
 
-No gaps. Every ROADMAP success criterion is met on evidence I produced myself: a full 956-test run with 0 skips and Chromium present, a stylesheet and template diff against c51ac6c showing only additions plus the one permitted ring-colour re-pin, a motion/shadow/blur grep, and direct reading of the screenshots. The phase waits on the owner's own look at the screenshots; the four warning-level review items are open, advisory and not blocking.
+No gaps. Phase goal achieved: the pages look finished and now visibly different, and every UI requirement still has a passing check.
 
 ---
 

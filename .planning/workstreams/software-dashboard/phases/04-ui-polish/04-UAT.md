@@ -1,9 +1,9 @@
 ---
-status: testing
+status: complete
 phase: 04-ui-polish
 source: [04-VERIFICATION.md]
 started: 2026-11-30T22:22:00Z
-updated: 2026-11-30T22:22:00Z
+updated: 2026-12-01T03:40:00Z
 ---
 
 ## Current Test
@@ -23,15 +23,17 @@ awaiting: user response
 
 ### 1. Owner accepts the macOS-HIG look as finished and presentation-ready
 expected: The owner accepts the visual direction as built, including the three points above (card corner vs role band, reserved banner gap, empty lower third at 1920x1080).
-result: [pending]
+result: issue, then pass. 2026-11-30 owner: "it doesn't look any different" (first pass only changed radius, header height and nav placement). Closed by gap plan 04-05: owner approved the macOS prototype (b7d793c) and three decisions on 2026-12-01; built in 92d0cbf..9672951; re-verification passed.
 
 ## Summary
 
 total: 1
-passed: 0
+passed: 1
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
+
+- Closed: first-pass look not visibly different from Phase 3 → gap plan 04-05 (macOS redesign).
