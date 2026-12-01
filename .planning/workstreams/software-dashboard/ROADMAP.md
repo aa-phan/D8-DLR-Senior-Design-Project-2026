@@ -39,7 +39,7 @@ usability review against it (PRD SW-F12). Both workstreams build against that li
 - [x] **Phase 1: Foundation and fail-safe** - One data layer, the city-state rules, the browser script for live age and Data late, the crashes and contract breaches fixed, and the ISO 9241 traceability list (completed 2026-11-28)
 - [x] **Phase 2: Overview page** - Four city cards with state, headline percentage, freshness and the estimate label, readable in five seconds (completed 2026-11-29)
 - [ ] **Phase 3: Integration and usability review** - The course test plan run end to end, including the ISO 9241 usability review, with results for the Test and Evaluation Report
-- [ ] **Phase 4: UI polish** - The overview, header and page shells made presentation-ready while every UI requirement stays met
+- [x] **Phase 4: UI polish** - The overview, header and page shells made presentation-ready while every UI requirement stays met (completed 2026-11-30)
 
 ## Phase Details
 
@@ -172,7 +172,7 @@ Plans:
   4. The value-match fixture twin and the fault-injection tests pass on the polished pages, and their screenshots are regenerated.
   5. No new motion, sound or layout shift is introduced (UI-04, UI-11, UI-12), and the status colour roles stay as UI-05 defines them.
 
-**Plans:** 4/4 plans executed
+**Plans:** 5/4 plans complete
 
 Plans:
 **Wave 1**
