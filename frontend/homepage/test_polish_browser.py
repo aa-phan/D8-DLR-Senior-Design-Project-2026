@@ -28,9 +28,10 @@ from dlrcore.tests.fixtures import (
 )
 from dlrcore.tests.test_live_browser import LiveTestCase
 from homepage.test_overview_browser import (
-    CAUTION_EDGE,
-    INFO_EDGE,
-    NEUTRAL_EDGE,
+    CAUTION_BG,
+    CARD_EDGE,
+    INFO_BG,
+    NEUTRAL_BG,
     WHITE,
     OverviewLiveTestCase,
     shot,
@@ -41,19 +42,21 @@ LOG = logging.getLogger(__name__)
 
 PAGES = ("/", "/history/", "/forecast/")
 SIZES = ((1366, 768), (1920, 1080))
-HEADER_HEIGHT = 57
-SEGMENT_HEIGHT = 32
+HEADER_HEIGHT = 52
+SEGMENT_HEIGHT = 28
 RING = ["3px", "solid", "rgb(0, 102, 204)", "2px"]
 OUTLINE = """() => { const s = getComputedStyle(document.activeElement);
                     return [s.outlineWidth, s.outlineStyle, s.outlineColor, s.outlineOffset]; }"""
 NAV_STYLE = """el => { const s = getComputedStyle(el);
                       return {background: s.backgroundColor, line: s.textDecorationLine,
-                              colour: s.textDecorationColor, current: el.getAttribute('aria-current')}; }"""
+                              colour: s.textDecorationColor, thickness: s.textDecorationThickness,
+                              weight: s.fontWeight, size: s.fontSize,
+                              shadow: s.boxShadow !== 'none', current: el.getAttribute('aria-current')}; }"""
 
 
 @tag("browser")
 class ToolbarTests(OverviewLiveTestCase):
-    """UI-01, UI-04, UI-11, UI-16, OVR-03: one 57 px toolbar row on every page, with a segmented
+    """UI-01, UI-04, UI-11, UI-16, OVR-03: one 52 px toolbar row on every page, with a segmented
     Overview, History, Forecast control that marks the current page by more than colour."""
 
     def visit(self, path, width=1366, height=768):
@@ -68,7 +71,7 @@ class ToolbarTests(OverviewLiveTestCase):
         page.goto(f"{self.live_server_url}{path}")
         return page
 
-    def test_the_header_is_one_row_and_57px_tall_on_every_page(self):
+    def test_the_header_is_one_row_and_52px_tall_on_every_page(self):
         """UI-01, UI-04: the same one-row header height on all three pages at both desk sizes."""
         for width, height in SIZES:
             for path in PAGES:
@@ -98,8 +101,8 @@ class ToolbarTests(OverviewLiveTestCase):
                 self.assertAlmostEqual(title["x"], card["x"], delta=0.5)
                 self.assertAlmostEqual(title["x"], expected, delta=0.5)
 
-    def test_every_nav_link_is_a_32px_segment(self):
-        """E11 populated: three segments, each 32 px tall, on every page."""
+    def test_every_nav_link_is_a_28px_segment(self):
+        """E11 populated: three segments, each 28 px tall, on every page."""
         for path in PAGES:
             with self.subTest(path=path):
                 page = self.visit(path)
@@ -109,23 +112,55 @@ class ToolbarTests(OverviewLiveTestCase):
                     box = links.nth(index).bounding_box()
                     self.assertAlmostEqual(box["height"], SEGMENT_HEIGHT, delta=0.5)
 
-    def test_the_current_page_is_the_white_underlined_segment(self):
-        """E11 populated: the current link has a white fill, a system-blue underline and
-        aria-current=page; the other two have no fill and no aria-current."""
+    def test_the_current_page_is_the_raised_white_underlined_segment(self):
+        """E11 populated, owner decision 3: the current link is the raised white segment, bold,
+        with a 2 px system-blue underline and aria-current=page; the other two have no fill, no
+        underline, no shadow and no aria-current. All three labels are 16 px."""
         for current, path in enumerate(PAGES):
             with self.subTest(path=path):
                 page = self.visit(path)
                 links = page.locator("nav.site-nav a")
                 for index in range(3):
                     style = links.nth(index).evaluate(NAV_STYLE)
+                    self.assertEqual(style["size"], "16px")
                     if index == current:
                         self.assertEqual(style["background"], "rgb(255, 255, 255)")
+                        self.assertTrue(style["shadow"])
+                        self.assertEqual(style["weight"], "700")
                         self.assertIn("underline", style["line"])
                         self.assertEqual(style["colour"], "rgb(0, 102, 204)")
+                        self.assertEqual(style["thickness"], "2px")
                         self.assertEqual(style["current"], "page")
                     else:
                         self.assertEqual(style["background"], "rgba(0, 0, 0, 0)")
+                        self.assertFalse(style["shadow"])
+                        self.assertNotIn("underline", style["line"])
+                        self.assertEqual(style["weight"], "500")
                         self.assertIsNone(style["current"])
+
+    def test_the_underline_sits_inside_the_current_segment(self):
+        """Owner decision 3: the underline is drawn, not clipped. Its bottom (the label's baseline
+        plus the 4 px offset and the 2 px thickness) is inside the 28 px segment on every page.
+        The baseline is read from a zero-size probe placed on it for the measurement only."""
+        for path in PAGES:
+            with self.subTest(path=path):
+                page = self.visit(path)
+                current = page.locator("nav.site-nav a[aria-current='page']")
+                found = current.evaluate(
+                    """el => { const probe = document.createElement('span');
+                               probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+                               el.appendChild(probe);
+                               const baseline = probe.getBoundingClientRect().top;
+                               probe.remove();
+                               const box = el.getBoundingClientRect();
+                               return {baseline: baseline, top: box.top, bottom: box.bottom}; }"""
+                )
+                LOG.info("%s: underline bottom %.1f, segment bottom %.1f", path,
+                         found["baseline"] + 6, found["bottom"])
+                self.assertGreater(found["baseline"], found["top"])
+                self.assertLessEqual(found["baseline"] + 4 + 2, found["bottom"])
+                if path == "/":
+                    shot(page, "nav-current-1366x768")
 
     def test_focus_on_the_nav_links_shows_the_system_blue_ring(self):
         """E16 focus: Tab reaches Overview, History, Forecast, each with a 3 px solid system-blue
@@ -196,12 +231,14 @@ class OverviewFitTests(OverviewLiveTestCase):
         )
         self.assert_fits(page, "never had data")
 
-    def test_the_card_has_12px_corners_and_24px_padding(self):
+    def test_the_card_has_14px_corners_24px_padding_an_edge_and_a_shadow(self):
         page = self.open(rows_all_states(), width=1366, height=768)
         style = page.locator("a.city-link").first.evaluate(
-            "el => { const s = getComputedStyle(el); return [s.borderTopLeftRadius, s.paddingTop]; }"
+            """el => { const s = getComputedStyle(el);
+                       return [s.borderTopLeftRadius, s.paddingTop, s.borderTopWidth,
+                               s.borderTopColor, s.boxShadow !== 'none']; }"""
         )
-        self.assertEqual(style, ["12px", "24px"])
+        self.assertEqual(style, ["14px", "24px", "1px", CARD_EDGE[0], True])
 
 
 TEXT_STYLE = """el => { const s = getComputedStyle(el);
@@ -212,8 +249,8 @@ PADDING_TOP = """() => [getComputedStyle(document.querySelector('a.city-link')).
 
 @tag("browser")
 class SummaryBannerTests(OverviewLiveTestCase):
-    """OVR-02, UI-01, UI-04, UI-14, E13, E14: the 20 px count line, the 48 px banner that moves
-    nothing, the 8 px badge corners and the large-monitor padding tier."""
+    """OVR-02, UI-01, UI-04, UI-14, E13, E14: the 22 px count line, the 48 px banner that moves
+    nothing, the capsule badge and the large-monitor padding tier."""
 
     def show_database_banner(self, width, height=768):
         page = self.open(rows_all_states(), width=width, height=height)
@@ -224,11 +261,14 @@ class SummaryBannerTests(OverviewLiveTestCase):
         expect(self.banners(page)).to_have_count(1)
         return page, before
 
-    def test_the_count_line_is_20px_semibold_and_one_24px_line(self):
+    def test_the_count_line_is_22px_bold_and_one_28px_line(self):
         page = self.open(rows_all_states(), width=1366, height=768)
         style = page.locator("[data-slot='summary-count']").evaluate(TEXT_STYLE)
-        self.assertEqual((style["size"], style["weight"]), ("20px", "600"))
-        self.assertAlmostEqual(style["height"], 24, delta=0.5)
+        self.assertEqual((style["size"], style["weight"]), ("22px", "700"))
+        self.assertAlmostEqual(style["height"], 28, delta=0.5)
+        named = page.locator("[data-slot='summary-named']").evaluate(TEXT_STYLE)
+        self.assertEqual((named["size"], named["weight"]), ("16px", "400"))
+        self.assertAlmostEqual(named["height"], 24, delta=0.5)
         self.assertEqual(self.summary(page)[0].count("·"), 3)  # four states listed
 
     def test_the_database_banner_is_48px_one_line_and_moves_no_card(self):
@@ -245,31 +285,34 @@ class SummaryBannerTests(OverviewLiveTestCase):
                 self.assertEqual(time_style["weight"], "600")
                 self.assertEqual(self.boxes(page), before)
 
-    def test_the_badge_has_8px_corners(self):
+    def test_the_badge_is_a_borderless_16px_capsule(self):
         page = self.open(rows_all_states(), width=1366, height=768)
-        radius = page.locator("p.state-badge").first.evaluate(
-            "el => getComputedStyle(el).borderTopLeftRadius"
+        style = page.locator("p.state-badge").first.evaluate(
+            """el => { const s = getComputedStyle(el);
+                       return [s.borderTopLeftRadius, s.borderTopWidth, s.fontSize]; }"""
         )
-        self.assertEqual(radius, "8px")
+        self.assertEqual(style, ["999px", "0px", "16px"])
 
     def test_the_padding_steps_up_on_a_large_monitor(self):
         page = self.open(rows_all_states(), width=1920, height=1080)
-        self.assertEqual(page.evaluate(PADDING_TOP), ["32px", "32px"])
+        self.assertEqual(page.evaluate(PADDING_TOP), ["32px", "24px"])
         page, _ = self.show_database_banner(1920, 1080)
         shot(page, "overview-banner-1920x1080")
         page = self.open(rows_all_states(), width=1366, height=768)
-        self.assertEqual(page.evaluate(PADDING_TOP), ["24px", "24px"])
+        self.assertEqual(page.evaluate(PADDING_TOP), ["24px", "16px"])
 
 
 PANEL = "section.city-panel"
 PANEL_STYLE = """el => { const s = getComputedStyle(el);
                         return [s.borderTopColor, s.borderTopWidth, s.borderTopLeftRadius]; }"""
+PANEL_BADGE = "el => getComputedStyle(el.querySelector('p.state-badge')).backgroundColor"
 
 
 @tag("browser")
 class HistoryShellTests(LiveTestCase):
-    """UI-05, UI-13, UI-14, UI-16, E15: the History city panel is a 12 px card with a 4 px band in
-    its role's edge colour, the database banner moves nothing, and axe finds nothing to report."""
+    """UI-05, UI-13, UI-14, UI-16, E15: the History city panel is a 14 px card with the 1 px edge
+    in every role, its role shown by the state capsule; the database banner moves nothing, and
+    axe finds nothing to report."""
 
     def history(self, rows, width=1366, height=768):
         cache.clear()
@@ -282,11 +325,12 @@ class HistoryShellTests(LiveTestCase):
     def panel_box(self, page):
         return page.locator(PANEL).bounding_box()
 
-    def test_the_panel_is_a_rounded_card_with_an_info_band_and_a_banner_moves_nothing(self):
+    def test_the_panel_is_a_rounded_card_with_an_info_capsule_and_a_banner_moves_nothing(self):
         for width, height in SIZES:
             with self.subTest(size=f"{width}x{height}"):
                 page = self.history([row()], width, height)
-                self.assertEqual(self.band(page), [INFO_EDGE, "4px", "12px"])
+                self.assertEqual(self.band(page), [CARD_EDGE[0], "1px", "14px"])
+                self.assertEqual(page.locator(PANEL).evaluate(PANEL_BADGE), INFO_BG)
                 header = page.locator("header.site-header").bounding_box()
                 self.assertAlmostEqual(header["height"], HEADER_HEIGHT, delta=0.5)
                 shot(page, f"history-{width}x{height}")
@@ -299,15 +343,16 @@ class HistoryShellTests(LiveTestCase):
                 self.assertEqual(self.panel_box(page), before)
                 shot(page, f"history-banner-{width}x{height}")
 
-    def test_the_band_follows_the_role_of_the_state(self):
+    def test_the_capsule_follows_the_role_and_the_edge_does_not(self):
         for rows, expected, role in (
-            ([ROW_LATE_91], CAUTION_EDGE, "caution"),
-            ([ROW_FALLBACK_G4], NEUTRAL_EDGE, "neutral"),
+            ([ROW_LATE_91], CAUTION_BG, "caution"),
+            ([ROW_FALLBACK_G4], NEUTRAL_BG, "neutral"),
         ):
             with self.subTest(role=role):
                 page = self.history(rows)
                 self.assertEqual(page.locator(PANEL).get_attribute("data-role"), role)
-                self.assertEqual(self.band(page)[0], expected)
+                self.assertEqual(page.locator(PANEL).evaluate(PANEL_BADGE), expected)
+                self.assertEqual(self.band(page), [CARD_EDGE[0], "1px", "14px"])
 
     def scan(self, page, name):
         findings = axe_findings(page)
@@ -387,29 +432,29 @@ class ForecastShellTests(ForecastPageMixin, LiveTestCase):
                 style = page.locator(WRAP).evaluate(WRAP_STYLE)
                 LOG.info("%sx%s: container %.1f px wide", width, height, style["width"])
                 self.assertLessEqual(style["width"], 960)
-                self.assertEqual(style["radius"], "12px")
+                self.assertEqual(style["radius"], "14px")
                 self.assertEqual(style["overflow"], "hidden")
                 self.assertLessEqual(style["scroll"], style["client"])
                 shot(page, f"forecast-{width}x{height}")
 
-    def test_the_empty_states_are_white_boxes_with_12px_corners_and_24px_padding(self):
+    def test_the_empty_states_are_white_cards_with_14px_corners_and_24px_padding(self):
         for width, height in SIZES:
             with self.subTest(size=f"{width}x{height}"):
                 page = self.forecast([], city="", width=width, height=height)
                 box = page.locator("section.empty-state")
-                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "12px", "24px", WHITE])
+                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
                 self.assertEqual(box.locator("h2").text_content(), "Choose a city")
                 shot(page, f"forecast-empty-{width}x{height}")
                 page = self.load(city="Austin", width=width, height=height)
                 page.goto(f"{self.live_server_url}/history/")
                 box = page.locator("section.empty-state")
-                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "12px", "24px", WHITE])
+                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
                 shot(page, f"history-empty-{width}x{height}")
 
     def test_the_no_outlook_state_is_the_same_box(self):
         page = self.forecast([])
         box = page.locator("section.empty-state")
-        self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "12px", "24px", WHITE])
+        self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
         self.assertEqual(
             box.text_content().strip(), "No day-ahead outlook is available for Austin right now."
         )
@@ -425,6 +470,30 @@ class ForecastShellTests(ForecastPageMixin, LiveTestCase):
                 table = page.locator(WRAP).bounding_box()
                 self.assertLessEqual(banner["y"] + banner["height"], table["y"])
                 shot(page, f"forecast-banner-{width}x{height}")
+
+    def test_only_the_caption_and_column_headers_are_below_16px(self):
+        """Owner decision 1: on the Forecast page the caption is 14 px and the column headers
+        13 px; the cells, the notes, the form and the heading are 16 px or more."""
+        page = self.forecast(forecast_rows())
+        expect(page.locator(".data-table tbody tr")).to_have_count(4)
+        sizes = page.evaluate(
+            """() => [...document.querySelectorAll('main *, header *')]
+                 .filter(el => el.getClientRects().length > 0
+                               && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+                               && !el.closest('.sr-only'))
+                 .map(el => ({tag: el.tagName, size: parseFloat(getComputedStyle(el).fontSize),
+                              text: el.textContent.trim().slice(0, 40)}))"""
+        )
+        small = {"CAPTION": 14, "TH": 13}
+        seen = set()
+        for item in sizes:
+            with self.subTest(tag=item["tag"], text=item["text"]):
+                if item["tag"] in small:
+                    seen.add(item["tag"])
+                    self.assertEqual(item["size"], small[item["tag"]])
+                else:
+                    self.assertGreaterEqual(item["size"], 16)
+        self.assertEqual(seen, set(small))
 
 
 @tag("browser")
@@ -472,14 +541,14 @@ class ForecastNoClipTests(ForecastPageMixin, LiveTestCase):
 
 @tag("browser")
 class ShellControlTests(ForecastPageMixin, LiveTestCase):
-    """UI-05, UI-16, E16: the 40 px select and the system-blue button with the blue focus ring,
+    """UI-05, UI-16, E16: the 32 px popup select and the system-blue button with the blue focus ring,
     and axe on the Forecast and empty History variants."""
 
     def pages(self):
         yield "/history/", self.load(city="Austin")
         yield "/forecast/", self.forecast(forecast_rows())
 
-    def test_the_button_is_system_blue_and_the_select_is_192px_wide(self):
+    def test_the_button_is_system_blue_and_the_select_is_208px_wide(self):
         self.stub_fetch([row()])
         for path, page in self.pages():
             with self.subTest(path=path):
@@ -487,12 +556,12 @@ class ShellControlTests(ForecastPageMixin, LiveTestCase):
                 style = button.evaluate(CONTROL_STYLE)
                 self.assertEqual(style["background"], "rgb(0, 102, 204)")
                 self.assertEqual(style["colour"], WHITE)
-                self.assertEqual((style["height"], style["radius"]), ("40px", "8px"))
+                self.assertEqual((style["height"], style["radius"]), ("32px", "7px"))
                 button.hover()
                 self.assertEqual(button.evaluate(CONTROL_STYLE)["background"], "rgb(0, 88, 176)")
                 select = page.locator("select#city-select").evaluate(CONTROL_STYLE)
-                self.assertEqual((select["height"], select["radius"]), ("40px", "8px"))
-                self.assertGreaterEqual(select["width"], 192)
+                self.assertEqual((select["height"], select["radius"]), ("32px", "7px"))
+                self.assertGreaterEqual(select["width"], 208)
 
     def test_tab_reaches_the_select_then_the_button_with_the_blue_ring(self):
         self.stub_fetch([row()])

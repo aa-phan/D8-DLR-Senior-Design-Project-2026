@@ -30,23 +30,30 @@ from dlrcore.tests.fixtures import (
 )
 from dlrcore.tests.test_live_browser import DATABASE_BANNER, NEVER_BANNER
 from homepage.test_overview_browser import (
+    CARD_EDGE,
     ERROR_COLOURS,
+    NEUTRAL_BG,
     NEUTRAL_EDGE,
+    NEUTRAL_TEXT,
+    WHITE,
     OverviewLiveTestCase,
     shot,
 )
 
 FAULT_CITY = "EL_PASO"
 HEALTHY_CITIES = ("AUSTIN", "CORPUS_CHRISTI", "MIDLAND")
-# Per card: the one visible icon and the computed border and background colours of the card's band.
+# Per card: the one visible icon, the card's edge colour and background, and the state capsule's
+# tint, text and icon colours (the role cue since the role band was retired, 04-05).
 VISIBLE_ICONS = """(key) => [...document.querySelectorAll(`[data-city='${key}'] svg[data-icon]`)]
   .filter(svg => getComputedStyle(svg).display !== 'none').map(svg => svg.dataset.icon)"""
-BAND_COLOURS = """(key) => {
+ROLE_COLOURS = """(key) => {
   const link = document.querySelector(`[data-city='${key}'] a.city-link`);
   const badge = document.querySelector(`[data-city='${key}'] p.state-badge`);
+  const icon = [...badge.querySelectorAll('svg[data-icon]')]
+    .find(svg => getComputedStyle(svg).display !== 'none');
   const bar = getComputedStyle(link), tag = getComputedStyle(badge);
-  return [bar.borderTopColor, bar.backgroundColor, tag.borderTopColor, tag.backgroundColor,
-          tag.color];
+  return [bar.borderTopColor, bar.backgroundColor, tag.backgroundColor, tag.color,
+          getComputedStyle(icon).color];
 }"""
 
 
@@ -118,12 +125,13 @@ class FaultDisplayTests(OverviewLiveTestCase):
         self.assertEqual(visible, [G4_REASON])
         self.assertEqual(page.get_attribute(card, "data-role"), "neutral")
         self.assertEqual(page.evaluate(VISIBLE_ICONS, FAULT_CITY), ["equal"])
-        band, background, badge_border, badge_background, badge_text = page.evaluate(
-            BAND_COLOURS, FAULT_CITY
+        edge, background, badge_background, badge_text, icon = page.evaluate(
+            ROLE_COLOURS, FAULT_CITY
         )
-        self.assertEqual(band, NEUTRAL_EDGE)
-        self.assertEqual(badge_border, NEUTRAL_EDGE)
-        for colour in (band, background, badge_border, badge_background, badge_text):
+        self.assertEqual(edge, CARD_EDGE[0])
+        self.assertEqual(background, WHITE)
+        self.assertEqual((badge_background, badge_text, icon), (NEUTRAL_BG, NEUTRAL_TEXT, NEUTRAL_EDGE))
+        for colour in (edge, background, badge_background, badge_text, icon):
             self.assertNotIn(colour, ERROR_COLOURS)
         self.assert_healthy_cards(page)
         shot(page, "fault-fallback")
