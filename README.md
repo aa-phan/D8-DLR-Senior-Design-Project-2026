@@ -18,133 +18,133 @@ Regenerated automatically after every `shadow_collect.yml` run — do not hand-e
 
 | City | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| AUSTIN | 2026-12-01 00:01 UTC (2026-11-30 18:01 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1117.6 | ✓ 1421.3 | ✓ 1498.6 | ✓ 1149.6 | ✓ 1347.8 |  |
-| CORPUS_CHRISTI | 2026-12-01 00:01 UTC (2026-11-30 18:01 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1132.2 | ✓ 1352.2 | ✓ 1386.0 | ✓ 1406.3 | ✓ 1575.4 |  |
-| EL_PASO | 2026-12-01 00:03 UTC (2026-11-30 18:03 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1030.7 | ✓ 1170.3 | ✓ 1237.4 | ✓ 1154.9 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': required hour 2026-11-30T23:03:08.845405+00:00 unusable at both providers (tceq CAMS '41': null 'wind_speed'; synoptic: null 'win… |
-| MIDLAND | 2026-12-01 00:02 UTC (2026-11-30 18:02 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1737.9 | ✓ 1681.7 | ✓ 1674.0 | ✓ 1789.2 | ✓ 1544.4 |  |
+| AUSTIN | 2026-12-01 06:00 UTC (00:00 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1300.8 | ✓ 1275.4 | ✓ 1364.0 | ✓ 1145.7 | ✓ 1354.9 |  |
+| CORPUS_CHRISTI | 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1353.7 | ✓ 1347.3 | ✓ 1336.4 | ✓ 1129.4 | ✓ 1440.1 |  |
+| EL_PASO | 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1296.3 | ✓ 1451.4 | ✓ 1496.3 | ✓ 1658.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': required hour 2026-12-01T00:01:50.836705+00:00 unusable at both providers (tceq CAMS '41': null 'wind_speed'; synoptic: null 'win… |
+| MIDLAND | 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1709.7 | ✓ 1667.6 | ✓ 1667.3 | ✓ 1904.3 | ✓ 1581.9 |  |
 
 ## AUSTIN
 
-210 logged prediction(s), most recent first.
+211 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 210 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:00 UTC (00:00 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1300.8 | ✓ 1275.4 | ✓ 1364.0 | ✓ 1145.7 | ✓ 1354.9 |  |
 | 2026-12-01 00:01 UTC (2026-11-30 18:01 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1117.6 | ✓ 1421.3 | ✓ 1498.6 | ✓ 1149.6 | ✓ 1347.8 |  |
 | 2026-11-30 18:00 UTC (12:00 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1120.8 | ✓ 1252.6 | ✓ 1145.7 | ✓ 1227.7 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': required hour 2026-11-30T17:00:59.051183+00:00 unusable at both providers (tceq CAMS '38': null 'wind_speed'; synoptic: null 'wind… |
 | 2026-11-30 12:00 UTC (06:00 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 1155.1 | ✓ 1229.9 | ✓ 1149.6 | ✓ 1250.4 | ✓ 1480.2 |  |
 | 2026-11-30 06:00 UTC (00:00 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1178.1 | ✓ 1205.7 | ✓ 1227.7 | ✓ 1410.3 | ✓ 1354.9 |  |
-| 2026-11-30 00:00 UTC (2026-11-29 18:00 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1341.1 | ✓ 1366.2 | ✓ 1250.4 | ✓ 1280.2 | ✓ 1315.7 |  |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_205 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_206 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 210 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:00 UTC (00:00 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2601.6 | ✓ 2550.8 | ✓ 2727.9 | ✓ 2291.5 | ✓ 2709.8 |  |
 | 2026-12-01 00:01 UTC (2026-11-30 18:01 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2235.2 | ✓ 2842.6 | ✓ 2997.2 | ✓ 2299.2 | ✓ 2695.6 |  |
 | 2026-11-30 18:00 UTC (12:00 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 2241.5 | ✓ 2505.3 | ✓ 2291.5 | ✓ 2455.3 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-11-30 12:00 UTC (06:00 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 2310.1 | ✓ 2459.9 | ✓ 2299.2 | ✓ 2500.8 | ✓ 2960.4 |  |
 | 2026-11-30 06:00 UTC (00:00 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2356.2 | ✓ 2411.5 | ✓ 2455.3 | ✓ 2820.7 | ✓ 2709.9 |  |
-| 2026-11-30 00:00 UTC (2026-11-29 18:00 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2682.2 | ✓ 2732.5 | ✓ 2500.8 | ✓ 2560.5 | ✓ 2631.4 |  |
 
 
 ## CORPUS_CHRISTI
 
-210 logged prediction(s), most recent first.
+211 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 210 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1353.7 | ✓ 1347.3 | ✓ 1336.4 | ✓ 1129.4 | ✓ 1440.1 |  |
 | 2026-12-01 00:01 UTC (2026-11-30 18:01 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1132.2 | ✓ 1352.2 | ✓ 1386.0 | ✓ 1406.3 | ✓ 1575.4 |  |
 | 2026-11-30 18:01 UTC (12:01 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 1129.4 | ✓ 1526.6 | unavailable | ml_wind_corrected: anchor unavailable for CORPUS_CHRISTI: fetch_live_anchor_observation: no usable wind observation for 'CORPUS_CHRISTI' at/before decision_time 2026-11-30 18:01:21.491269+00:00 within… |
 | 2026-11-30 12:01 UTC (06:01 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 1393.7 | ✓ 1422.4 | ✓ 1406.3 | ✓ 1636.6 | ✓ 1352.7 |  |
 | 2026-11-30 06:01 UTC (00:01 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1337.2 | ✓ 1426.0 | ✓ 1526.6 | ✓ 1372.3 | ✓ 1427.9 |  |
-| 2026-11-30 00:01 UTC (2026-11-29 18:01 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1358.6 | ✓ 1485.0 | ✓ 1636.6 | ✓ 1397.0 | ✓ 1483.8 |  |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_205 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_206 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 210 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2707.3 | ✓ 2694.6 | ✓ 2672.9 | ✓ 2258.8 | ✓ 2880.2 |  |
 | 2026-12-01 00:01 UTC (2026-11-30 18:01 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2264.4 | ✓ 2704.3 | ✓ 2771.9 | ✓ 2812.6 | ✓ 3150.8 |  |
 | 2026-11-30 18:01 UTC (12:01 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 2258.8 | ✓ 3053.2 | unavailable | ml_wind_corrected: anchor unavailable for CORPUS_CHRISTI: fetch_live_anchor_observation: no usable wind observation for 'CORPUS_CHRISTI' at/before decision_time 2026-11-30 18:01:21.491269+00:00 within… |
 | 2026-11-30 12:01 UTC (06:01 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 2787.4 | ✓ 2844.8 | ✓ 2812.6 | ✓ 3273.2 | ✓ 2705.5 |  |
 | 2026-11-30 06:01 UTC (00:01 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2674.3 | ✓ 2852.1 | ✓ 3053.2 | ✓ 2744.6 | ✓ 2855.8 |  |
-| 2026-11-30 00:01 UTC (2026-11-29 18:01 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2717.2 | ✓ 2970.0 | ✓ 3273.2 | ✓ 2793.9 | ✓ 2967.6 |  |
 
 
 ## EL_PASO
 
-210 logged prediction(s), most recent first.
+211 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 210 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1296.3 | ✓ 1451.4 | ✓ 1496.3 | ✓ 1658.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': required hour 2026-12-01T00:01:50.836705+00:00 unusable at both providers (tceq CAMS '41': null 'wind_speed'; synoptic: null 'win… |
 | 2026-12-01 00:03 UTC (2026-11-30 18:03 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1030.7 | ✓ 1170.3 | ✓ 1237.4 | ✓ 1154.9 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': required hour 2026-11-30T23:03:08.845405+00:00 unusable at both providers (tceq CAMS '41': null 'wind_speed'; synoptic: null 'win… |
 | 2026-11-30 18:02 UTC (12:02 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 1658.3 | ✓ 1186.1 | unavailable | ml_wind_corrected: anchor unavailable for EL_PASO: fetch_live_anchor_observation: no usable wind observation for 'EL_PASO' at/before decision_time 2026-11-30 18:02:04.814551+00:00 within the 6.0h look… |
 | 2026-11-30 12:01 UTC (06:01 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 1059.5 | ✓ 1168.4 | ✓ 1154.9 | ✓ 1206.7 | ✓ 1302.8 |  |
 | 2026-11-30 06:03 UTC (00:03 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1016.2 | ✓ 1078.1 | ✓ 1186.1 | ✓ 1325.1 | ✓ 1237.2 |  |
-| 2026-11-30 00:02 UTC (2026-11-29 18:02 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1223.7 | ✓ 1145.2 | ✓ 1206.7 | ✓ 1176.4 | ✓ 1272.6 |  |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_205 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_206 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 210 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1296.3 | ✓ 1451.4 | ✓ 1496.3 | ✓ 1658.3 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-01 00:03 UTC (2026-11-30 18:03 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1030.7 | ✓ 1170.3 | ✓ 1237.4 | ✓ 1154.9 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-11-30 18:02 UTC (12:02 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 1658.3 | ✓ 1186.1 | unavailable | ml_wind_corrected: anchor unavailable for EL_PASO: fetch_live_anchor_observation: no usable wind observation for 'EL_PASO' at/before decision_time 2026-11-30 18:02:04.814551+00:00 within the 6.0h look… |
 | 2026-11-30 12:01 UTC (06:01 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 1059.5 | ✓ 1168.4 | ✓ 1154.9 | ✓ 1206.7 | ✓ 1302.8 |  |
 | 2026-11-30 06:03 UTC (00:03 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1016.2 | ✓ 1078.1 | ✓ 1186.1 | ✓ 1325.1 | ✓ 1237.2 |  |
-| 2026-11-30 00:02 UTC (2026-11-29 18:02 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1223.7 | ✓ 1145.2 | ✓ 1206.7 | ✓ 1176.4 | ✓ 1272.6 |  |
 
 
 ## MIDLAND
 
-210 logged prediction(s), most recent first.
+211 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 210 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1709.7 | ✓ 1667.6 | ✓ 1667.3 | ✓ 1904.3 | ✓ 1581.9 |  |
 | 2026-12-01 00:02 UTC (2026-11-30 18:02 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1737.9 | ✓ 1681.7 | ✓ 1674.0 | ✓ 1789.2 | ✓ 1544.4 |  |
 | 2026-11-30 18:01 UTC (12:01 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1901.8 | ✓ 1912.1 | ✓ 1904.3 | ✓ 2060.2 | ✓ 1558.6 |  |
 | 2026-11-30 12:01 UTC (06:01 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 1791.5 | ✓ 1747.5 | ✓ 1789.2 | ✓ 1807.6 | ✓ 1597.4 |  |
 | 2026-11-30 06:02 UTC (00:02 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2044.5 | ✓ 2053.5 | ✓ 2060.2 | ✓ 1514.5 | ✓ 1683.0 |  |
-| 2026-11-30 00:02 UTC (2026-11-29 18:02 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1812.2 | ✓ 1785.4 | ✓ 1807.6 | ✓ 1391.1 | ✓ 1597.6 |  |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_205 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_206 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 210 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 211 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-01 06:01 UTC (00:01 CST) | 2026-12-01 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 3419.3 | ✓ 3335.3 | ✓ 3334.7 | ✓ 3808.6 | ✓ 3163.7 |  |
 | 2026-12-01 00:02 UTC (2026-11-30 18:02 CST) | 2026-12-01 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 3475.8 | ✓ 3363.5 | ✓ 3348.0 | ✓ 3578.5 | ✓ 3088.8 |  |
 | 2026-11-30 18:01 UTC (12:01 CST) | 2026-12-01 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 3803.5 | ✓ 3824.3 | ✓ 3808.6 | ✓ 4120.4 | ✓ 3117.3 |  |
 | 2026-11-30 12:01 UTC (06:01 CST) | 2026-12-01 00:00 UTC (2026-11-30 18:00 CST) | gfs_seamless | ✓ 3582.9 | ✓ 3494.9 | ✓ 3578.5 | ✓ 3615.2 | ✓ 3194.9 |  |
 | 2026-11-30 06:02 UTC (00:02 CST) | 2026-11-30 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 4089.0 | ✓ 4107.1 | ✓ 4120.4 | ✓ 3029.0 | ✓ 3365.9 |  |
-| 2026-11-30 00:02 UTC (2026-11-29 18:02 CST) | 2026-11-30 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 3624.3 | ✓ 3570.8 | ✓ 3615.2 | ✓ 2782.3 | ✓ 3195.1 |  |
 
 
 ## Reconstructed persistence_24h (rows logged before 2026-10-21)
