@@ -25,7 +25,8 @@ Reported by the owner (Aaron) on 2026-11-28; counts and names only.
 - Apply date (UTC): 2026-11-28, migration `20261126200000_latest_grid_study_per_solver.sql` applied at 22:59:58 UTC, after `05-SOAK-RECORD.md` read `Soak verdict: pass`.
 - Three read-only checks: `verify_solver_tag.sql` 6 of 6 ok, `verify_psse_results.sql` 7 of 7 ok, `verify_exposure.sql` 37 of 37 ok.
 - The view as the owner read it: `latest_grid_study` returns `pandapower` 4 rows and `psse` 4 rows (8 rows, one per city per solver).
-- Not reported by the owner, so not recorded: the file list of the CLI dry run (task 2 step 4). The migration was applied in the SQL editor and the three checks above read back the result.
+- Not reported by the owner, so not recorded: the file list of the CLI dry run (task 2 step 4). The three checks above read back the result.
+- Correction by the owner, 2026-11-29: the migration was applied with a script over a direct database connection, not in the SQL editor. That run did not record the migration in Supabase's migration history. The owner also corrected an earlier statement about the cron token's expiry, which had been made before it was checked; the checked date is 2026-12-31.
 
 Read with the project's publishable key (the dashboard's key), by the Data Science side on 2026-11-28 (UTC), after the apply; counts only:
 

@@ -42,7 +42,17 @@ The `psse` gap lines are the PSS/E laptop job, paused since 2026-11-12; they do 
 
 ## Sizes
 
-Before the first live write, read by the owner on 2026-11-27 at 05:17 UTC: all four result tables 4,066 rows, 1,744 kB; whole database 22 MB (`05-RETENTION-DECISION.md`). Review limit named by the owner: 250 MB. No size reading was taken at the end of the soak; 38 live runs of about 214 rows each add about 8,100 rows.
+Before the first live write, read by the owner on 2026-11-27 at 05:17 UTC: all four result tables 4,066 rows, 1,744 kB; whole database 22 MB (`05-RETENTION-DECISION.md`). Review limit named by the owner: 250 MB. No size reading was taken at the end of the soak itself. The owner read the sizes after the 01:20 UTC run on 2026-11-29 (counts only):
+
+| Table | Rows | Size |
+|---|---|---|
+| `psse_run` | 60 | 160 kB |
+| `psse_dispatched_capacity` | 240 | 304 kB |
+| `psse_voltage_margin` | 240 | 240 kB |
+| `psse_contingency_result` | 12,300 | 4,408 kB |
+| all four | 12,840 | 5,112 kB (5,234,688 bytes) |
+
+Whole database 26 MB. Growth is about 2.0 MB a day, so the owner's 250 MB limit is about 4 months away.
 
 ## Reading
 
@@ -52,4 +62,4 @@ What the 24 slots prove: pandapower results reached the live database every hour
 
 What they do not prove: agreement with PSS/E. That is AGR-02, recorded in `04-REPLAY-RECORD.md` (19 of 19 recorded runs, with the limits stated there). The soak is also not a check of the Phase 6 view: no dashboard reads pandapower rows until the Phase 6 migration is applied.
 
-The hourly job is still live and keeps adding rows. The owner can return it to dry runs by deleting the variable (`pandapower_hourly_runbook.md`, section 10); rows already written stay.
+The owner's decision after the soak (2026-11-29): leave the job live. The cron-job.org token expires on 2026-12-31 and the owner is letting it lapse on purpose, so the hourly runs stop then; rows already written stay. The owner can also return it to dry runs sooner by deleting the variable (`pandapower_hourly_runbook.md`, section 10); rows already written stay.
