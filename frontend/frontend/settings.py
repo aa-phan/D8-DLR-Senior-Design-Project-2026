@@ -99,6 +99,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'dlrcore',
     'homepage',
+    'citydetail',
 ]
 
 MIDDLEWARE = [
