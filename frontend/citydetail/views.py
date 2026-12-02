@@ -14,6 +14,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -361,6 +362,55 @@ def _card_is_late(entry):
     return entry.get("state") in ("data_late", "data_unavailable")
 
 
+_MIN_REFRESH_S = 60
+_NO_WEATHER = "No weather reading"
+_MISSING = {"mark": "—", "label": "No data"}
+
+
+def _refresh_after_s():
+    """Seconds between polls: a whole number from settings, never below 60 (D-05)."""
+    try:
+        seconds = int(settings.DLR_REFRESH_S)
+    except (TypeError, ValueError):
+        seconds = _MIN_REFRESH_S
+    return max(_MIN_REFRESH_S, seconds)
+
+
+def _read_card(key):
+    """The shared card read for one city: (payload, entry, loading), reused and never recomputed.
+
+    Built exactly as ``homepage/views.py`` builds it (D-02). Both the page and the refresh
+    endpoint call this, so they decide the card state (and so the note and labels) identically.
+    """
+    result = get_latest_ratings()
+    payload = build_payload(result)
+    loading = result.never_had_data and result.timed_out
+    entry = next((e for e in payload["cities"] if e["key"] == key), None)
+    return payload, entry, loading
+
+
+def _compose_sections(entry, newest, *, loading):
+    """The four sections of finished display strings from one detail read (D-01, D-02).
+
+    The ONE composer shared by the page and the refresh endpoint, so both emit identical text.
+    banner_for reads only the card read, so it will NOT fire for a detail-only failure (D-03);
+    the note slot carries that case.
+    """
+    row = getattr(newest, "row", None)
+    details_failed = (not getattr(newest, "db_ok", True)) and not getattr(
+        newest, "never_had_data", False
+    )
+    never_succeeded = getattr(newest, "never_had_data", False) or row is None
+    late = _card_is_late(entry) or loading
+    return _sections(
+        row,
+        entry,
+        late=late,
+        details_failed=details_failed,
+        never_succeeded=never_succeeded,
+    )
+
+
 @never_cache
 def city_detail(request, slug):
     """``/city/<slug>/``: the detail page for one city, or the no-card page for an unknown slug.
@@ -373,12 +423,7 @@ def city_detail(request, slug):
     if key is None:
         return render(request, "citydetail/detail.html", context)
 
-    # Top-of-page card: the shared payload entry, reused and never recomputed (D-02), exactly as
-    # homepage/views.py builds it.
-    result = get_latest_ratings()
-    payload = build_payload(result)
-    loading = result.never_had_data and result.timed_out
-    entry = next((e for e in payload["cities"] if e["key"] == key), None)
+    payload, entry, loading = _read_card(key)
     context.update(
         city=entry,
         live=True,
@@ -386,6 +431,7 @@ def city_detail(request, slug):
         panel_cities=[key],
         generated_display=payload["generated_display"],
         refresh_after_s=settings.DLR_REFRESH_S,
+        detail_data_url=reverse("city_data", args=[slug]),
     )
     if loading:
         context["unavailable_payload"] = payload
@@ -394,25 +440,81 @@ def city_detail(request, slug):
         context["banner"] = banner_for(payload)
         context["unavailable_payload"] = build_unavailable_payload()
 
-    # The four detail sections: one read through the shared data layer (D-01, D-02). banner_for
-    # reads only the card read, so it will NOT fire for a detail-only failure (D-03); the note slot
-    # carries that case.
     newest = datalayer.get_city_newest(key)
-    row = getattr(newest, "row", None)
-    details_failed = (not getattr(newest, "db_ok", True)) and not getattr(
-        newest, "never_had_data", False
-    )
-    never_succeeded = getattr(newest, "never_had_data", False) or row is None
-    late = _card_is_late(entry) or loading
-
-    context["sections"] = _sections(
-        row,
-        entry,
-        late=late,
-        details_failed=details_failed,
-        never_succeeded=never_succeeded,
-    )
+    context["sections"] = _compose_sections(entry, newest, loading=loading)
     return render(request, "citydetail/detail.html", context)
+
+
+def _drivers_json(sections):
+    """The drivers block as finished strings; a missing reading carries the words, never a 0."""
+    rows = sections["drivers"] or []
+    all_missing = bool(rows) and all(r["value"] is None for r in rows)
+    normal = sections["normal_in_use"]
+    return {
+        "reason_label": "Reason" if normal else None,
+        "reasons": list(sections["reasons"]) if normal else [],
+        "weather_label": "Weather at that time" if normal else None,
+        "no_weather": _NO_WEATHER if all_missing else None,
+        "rows": []
+        if all_missing
+        else [
+            {
+                "name": r["name"],
+                "value": r["value"] if r["value"] is not None else _NO_WEATHER,
+                "explanation": r["explanation"],
+                "note": r["note"],
+            }
+            for r in rows
+        ],
+    }
+
+
+def _technical_json(groups):
+    return [
+        {
+            "name": g["name"],
+            "note": g["note"],
+            "fields": [
+                {
+                    "label": f["label"],
+                    "column": f["column"],
+                    "column_label": f"({f['column']})",
+                    "value": f["value"],
+                }
+                for f in g["fields"]
+            ],
+        }
+        for g in groups
+    ]
+
+
+def _detail_json(sections, row):
+    """The schema-1 response body: finished strings, whole seconds, an opaque valid_time only."""
+    available = not sections["unavailable"]
+    valid_time = row.get("valid_time") if isinstance(row, dict) else None
+    details_time = sections["details_time"]
+    body = {
+        "schema": 1,
+        "refresh_after_s": _refresh_after_s(),
+        "valid_time": valid_time if isinstance(valid_time, str) else None,
+        "available": available,
+        "note": sections["note"],
+        "unavailable_text": None if available else sections["unavailable_text"],
+        "details_time": f"{sections['time_label']} {details_time}" if details_time else None,
+        "missing": dict(_MISSING),
+        "drivers": None,
+        "forecast": None,
+        "about": None,
+        "technical": None,
+    }
+    if available:
+        body.update(
+            drivers=_drivers_json(sections),
+            forecast=dict(sections["forecast"]),
+            about=sections["rating_basis"],
+            technical=_technical_json(sections["technical"]),
+        )
+    return body
 
 
 @never_cache
@@ -420,6 +522,32 @@ def city_detail(request, slug):
 def city_detail_data(request, slug):
     """``/city/<slug>/data/``: the detail refresh endpoint (schema 1).
 
-    Stubbed here so the route resolves; plan 02 fills the body with finished display strings.
+    Returns finished display strings, whole seconds and an opaque ``valid_time`` only; the
+    script composes nothing (D-04, DATA-07). An unknown slug is still 200 with ``available``
+    false: there is no card, so there is nothing to refresh.
     """
-    return JsonResponse({"schema": 1})
+    key = key_for_slug(slug)
+    if key is None:
+        return JsonResponse(_detail_json(_empty_sections(), None))
+
+    _payload, entry, loading = _read_card(key)
+    newest = datalayer.get_city_newest(key)
+    sections = _compose_sections(entry, newest, loading=loading)
+    return JsonResponse(_detail_json(sections, getattr(newest, "row", None)))
+
+
+def _empty_sections():
+    """Sections for a slug with no city: nothing to show, nothing to refresh."""
+    return {
+        "note": None,
+        "unavailable": True,
+        "unavailable_text": _SECTION_UNAVAILABLE,
+        "details_time": None,
+        "time_label": "Details for",
+        "normal_in_use": False,
+        "reasons": [],
+        "drivers": None,
+        "forecast": None,
+        "rating_basis": None,
+        "technical": None,
+    }

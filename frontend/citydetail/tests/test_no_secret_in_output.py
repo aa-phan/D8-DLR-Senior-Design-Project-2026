@@ -14,6 +14,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from citydetail.tests.fixtures import ROW_POPULATED, _fake_newest
+from citydetail.tests.test_endpoint import data_get
 from citydetail.tests.test_view import _APPS
 from citydetail.tests.test_wording import detail_get, detail_responses
 from dlrcore.tests.test_no_secret_in_output import HOST, KEY, leaks_in
@@ -49,14 +50,13 @@ class DetailNoSecretTests(SimpleTestCase):
 
     def test_the_data_endpoint_carries_neither_the_key_nor_the_host(self):
         for slug in ("austin", "atlantis"):
-            cache.clear()
-            response = self.client.get(f"/city/{slug}/data/")
+            response = data_get(self.client, slug=slug)
             with self.subTest(slug=slug):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(leaks_in(response), [])
 
     def test_a_wrong_method_on_the_data_endpoint(self):
-        response = self.client.post("/city/austin/data/")
+        response = data_get(self.client, method="post")
         self.assertEqual(response.status_code, 405)
         self.assertEqual(leaks_in(response), [])
 

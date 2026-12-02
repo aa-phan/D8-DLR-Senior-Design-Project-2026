@@ -111,9 +111,11 @@ class DetailTracerTests(SimpleTestCase):
         self.assertEqual(response.content.decode().count("<h1>Rating details</h1>"), 1)
 
     def test_the_data_endpoint_route_resolves(self):
-        response = self.client.get("/city/austin/data/")
+        # The body was a {"schema": 1} stub in plan 01; plan 02 fills it (see test_endpoint).
+        with _both_reads():
+            response = self.client.get("/city/austin/data/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"schema": 1})
+        self.assertEqual(response.json()["schema"], 1)
 
 
 @override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
