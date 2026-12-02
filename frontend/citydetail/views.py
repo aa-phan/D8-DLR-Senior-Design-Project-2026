@@ -442,6 +442,9 @@ def city_detail(request, slug):
 
     newest = datalayer.get_city_newest(key)
     context["sections"] = _compose_sections(entry, newest, loading=loading)
+    # The opaque stamp the page was rendered from: the script compares it with each answer so the
+    # first poll of an unchanged hour rewrites nothing.
+    context["detail_valid_time"] = _opaque_valid_time(getattr(newest, "row", None)) or ""
     return render(request, "citydetail/detail.html", context)
 
 
@@ -488,15 +491,20 @@ def _technical_json(groups):
     ]
 
 
+def _opaque_valid_time(row):
+    """The row's valid_time as an opaque string (only ever compared), or None."""
+    valid_time = row.get("valid_time") if isinstance(row, dict) else None
+    return valid_time if isinstance(valid_time, str) else None
+
+
 def _detail_json(sections, row):
     """The schema-1 response body: finished strings, whole seconds, an opaque valid_time only."""
     available = not sections["unavailable"]
-    valid_time = row.get("valid_time") if isinstance(row, dict) else None
     details_time = sections["details_time"]
     body = {
         "schema": 1,
         "refresh_after_s": _refresh_after_s(),
-        "valid_time": valid_time if isinstance(valid_time, str) else None,
+        "valid_time": _opaque_valid_time(row),
         "available": available,
         "note": sections["note"],
         "unavailable_text": None if available else sections["unavailable_text"],
