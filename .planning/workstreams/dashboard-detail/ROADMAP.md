@@ -40,9 +40,9 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
   4. "About this rating" equals the newest row's `rating_basis` character for character, and Technical details is collapsed on first open and lists all 19 fields (changed from 22 per D-07; the 3 day-ahead fields move to Phase 2).
   5. The page reads the city's `city_rating` newest row through the shared data layer and refreshes via a 2-minute poll keyed on the newest row's `valid_time` change, in step with the overview (reworded from "every 10 minutes and on a newer hour" per D-05).
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 **Wave 1**
-- [ ] 01-01-PLAN.md — citydetail app + server-rendered page: card top + four sections (DET-01, DET-02, DET-05, DET-06) with formatting primitives and the three re-run foundation guards
+- [x] 01-01-PLAN.md — citydetail app + server-rendered page: card top + four sections (DET-01, DET-02, DET-05, DET-06) with formatting primitives and the three re-run foundation guards
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — JSON endpoint + detail.js poller + browser tests (DATA-03)
@@ -68,5 +68,5 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Detail view and current conditions | 0/3 | Planned | - |
+| 1. Detail view and current conditions | 1/3 | In Progress | - |
 | 2. History and day-ahead outlook | 0/TBD | Not started | - |
