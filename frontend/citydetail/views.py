@@ -411,6 +411,21 @@ def _compose_sections(entry, newest, *, loading):
     )
 
 
+def _read_newest(key):
+    """The one detail read, or None while ``datalayer.get_city_newest`` has not shipped (D-01).
+
+    User-approved guard (plan 01-03 Task 1 outcome "absent"): Aaron's function is not on any
+    branch yet, so a missing attribute must not 500 the page or the endpoint. None makes
+    ``_compose_sections`` treat the read as never succeeded, so the sections show the existing
+    D-03 "Details unavailable..." fallback. Only a missing function is guarded; an error raised
+    by a real function still surfaces.
+    """
+    reader = getattr(datalayer, "get_city_newest", None)
+    if reader is None:
+        return None
+    return reader(key)
+
+
 @never_cache
 def city_detail(request, slug):
     """``/city/<slug>/``: the detail page for one city, or the no-card page for an unknown slug.
@@ -440,7 +455,7 @@ def city_detail(request, slug):
         context["banner"] = banner_for(payload)
         context["unavailable_payload"] = build_unavailable_payload()
 
-    newest = datalayer.get_city_newest(key)
+    newest = _read_newest(key)
     context["sections"] = _compose_sections(entry, newest, loading=loading)
     # The opaque stamp the page was rendered from: the script compares it with each answer so the
     # first poll of an unchanged hour rewrites nothing.
@@ -539,7 +554,7 @@ def city_detail_data(request, slug):
         return JsonResponse(_detail_json(_empty_sections(), None))
 
     _payload, entry, loading = _read_card(key)
-    newest = datalayer.get_city_newest(key)
+    newest = _read_newest(key)
     sections = _compose_sections(entry, newest, loading=loading)
     return JsonResponse(_detail_json(sections, getattr(newest, "row", None)))
 
