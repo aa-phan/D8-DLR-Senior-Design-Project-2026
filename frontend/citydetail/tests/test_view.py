@@ -6,6 +6,7 @@ wires both). These tests mount the app's own ``urls.py`` through a test URLconf 
 ``dlrcore.datalayer.get_city_newest`` is Aaron's function (D-01); the tracer does not call it yet.
 """
 
+import re
 from unittest import mock
 
 from django.core.cache import cache
@@ -21,8 +22,12 @@ from citydetail.tests.fixtures import (
     ROW_MISSING_ALL_DRIVERS,
     ROW_MISSING_ONE_DRIVER,
     ROW_POPULATED,
+    _fake_day_ahead,
+    _fake_history,
     _fake_newest,
+    _fake_status,
     city_rating_row,
+    history_rows,
     without,
 )
 from dlrcore.tests.fixtures import row as latest_row
@@ -55,19 +60,27 @@ def _card_rows(**overrides):
     return rows
 
 
-def _both_reads(detail_row=None):
-    """A context manager stubbing both the card read and get_city_newest for a known-slug GET."""
+def _both_reads(detail_row=None, history=None, day_ahead=None, status=None):
+    """A context manager stubbing the card read and every detail read for a known-slug GET.
+
+    ``get_city_newest``, ``get_city_history``, ``get_day_ahead_upcoming`` and
+    ``get_day_ahead_status`` are patched (``create=True`` while Aaron's functions are absent) with
+    explicit envelopes, so no read ever reaches the card rows returned by the mocked fetch
+    (RESEARCH Pitfall 13). Pass an envelope to override a default.
+    """
     from contextlib import ExitStack
 
     stack = ExitStack()
     stack.enter_context(mock.patch("dlrcore.supabase.fetch", return_value=_card_rows()))
-    stack.enter_context(
-        mock.patch(
-            "dlrcore.datalayer.get_city_newest",
-            create=True,
-            return_value=_fake_newest(row=detail_row or ROW_POPULATED),
+    for name, result in (
+        ("get_city_newest", _fake_newest(row=detail_row or ROW_POPULATED)),
+        ("get_city_history", history if history is not None else _fake_history()),
+        ("get_day_ahead_upcoming", day_ahead if day_ahead is not None else _fake_day_ahead()),
+        ("get_day_ahead_status", status if status is not None else _fake_status()),
+    ):
+        stack.enter_context(
+            mock.patch(f"dlrcore.datalayer.{name}", create=True, return_value=result)
         )
-    )
     return stack
 
 
@@ -312,22 +325,6 @@ class DetailSectionsTests(SimpleTestCase):
         self.assertIn("citydetail/detail.css", body)
 
 
-def _hourly_rows(count=24, newest="2026-12-02T20:00:00+00:00"):
-    """``count`` hourly Austin rows ending at ``newest`` (oldest first)."""
-    from datetime import datetime, timedelta
-
-    end = datetime.fromisoformat(newest)
-    return [
-        {
-            "valid_time": (end - timedelta(hours=count - 1 - i)).isoformat(),
-            "rating_amps": 2150,
-            "static_rating_amps": 1825,
-            "status": "ok",
-        }
-        for i in range(count)
-    ]
-
-
 @override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
 class HistoryTracerTests(SimpleTestCase):
     """DET-03 tracer: stubbed history read -> pure model -> template -> page (plan 02-01)."""
@@ -336,59 +333,38 @@ class HistoryTracerTests(SimpleTestCase):
         cache.clear()
 
     def get(self, history_result=None):
-        """GET /city/austin/ with the card and newest reads stubbed; ``history_result`` None
-        leaves ``get_city_history`` absent, as it is until Aaron's function lands."""
-        from contextlib import ExitStack
-
-        with ExitStack() as stack:
-            stack.enter_context(mock.patch("dlrcore.supabase.fetch", return_value=_card_rows()))
-            stack.enter_context(
+        """GET /city/austin/. ``history_result`` None leaves ``get_city_history`` absent, as it
+        is until Aaron's function lands; anything else is the stubbed envelope."""
+        if history_result is None:
+            patches = (
+                mock.patch("dlrcore.supabase.fetch", return_value=_card_rows()),
                 mock.patch(
                     "dlrcore.datalayer.get_city_newest",
                     create=True,
                     return_value=_fake_newest(row=ROW_POPULATED),
-                )
+                ),
             )
-            if history_result is not None:
-                stack.enter_context(
-                    mock.patch(
-                        "dlrcore.datalayer.get_city_history",
-                        create=True,
-                        return_value=history_result,
-                    )
-                )
-            response = self.client.get("/city/austin/")
+            with patches[0], patches[1]:
+                response = self.client.get("/city/austin/")
+        else:
+            with _both_reads(history=history_result):
+                response = self.client.get("/city/austin/")
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
 
     @staticmethod
-    def _result(rows):
-        from types import SimpleNamespace
-
-        return SimpleNamespace(
-            rows=tuple(rows),
-            elapsed_s=1.0,
-            db_ok=True,
-            last_success_utc=None,
-            never_had_data=False,
-            timed_out=False,
-        )
-
-    @staticmethod
-    def _window_block(body, tag, window):
-        import re
-
-        pattern = rf"<{tag}[^>]*data-history-{'table' if tag == 'table' else 'window'}[^>]*"
+    def _block(body, tag, window):
+        """The first ``<tag>`` for a history window (an svg, or a history table)."""
+        marker = "data-history-table" if tag == "table" else "data-history-window"
         for match in re.finditer(rf"<{tag}\b[^>]*>.*?</{tag}>", body, re.S):
             block = match.group(0)
-            if f'data-history-window="{window}"' in block.split(">", 1)[0] and (
-                tag == "svg" or "data-history-table" in block.split(">", 1)[0]
-            ):
+            opening = block.split(">", 1)[0]
+            if marker in opening and f'data-history-window="{window}"' in opening:
                 return block
-        raise AssertionError(f"no {tag} for window {window}: {pattern}")
+        raise AssertionError(f"no {tag} for the {window} window")
 
     def test_history_sits_between_forecast_and_about(self):
-        body = self.get(self._result(_hourly_rows()))
+        body = self.get(_fake_history(history_rows(24)))
         forecast = body.index('data-detail-section="forecast"')
         history_at = body.index('data-detail-section="history"')
         about = body.index('data-detail-section="about"')
@@ -397,27 +373,24 @@ class HistoryTracerTests(SimpleTestCase):
         self.assertEqual(body.count("Rating history</h2>"), 1)
 
     def test_the_24_hour_chart_draws_one_point_per_row(self):
-        rows = _hourly_rows()
-        body = self.get(self._result(rows))
-        svg = self._window_block(body, "svg", "24h")
+        body = self.get(_fake_history(history_rows(24)))
+        svg = self._block(body, "svg", "24h")
         self.assertEqual(svg.count("data-point"), 24)
         self.assertNotIn("<title", svg)
         self.assertNotIn(" id=", svg)
 
     def test_the_24_hour_table_lists_one_row_per_rating_newest_first(self):
-        rows = _hourly_rows()
-        body = self.get(self._result(rows))
-        table = self._window_block(body, "table", "24h")
-        import re
-
+        rows = history_rows(24)
+        body = self.get(_fake_history(rows))
+        table = self._block(body, "table", "24h")
         times = re.findall(r'data-history-row data-time="([^"]+)"', table)
         self.assertEqual(len(times), 24)
         self.assertEqual(times, [row["valid_time"] for row in reversed(rows)])
 
     def test_the_7_day_blocks_are_hidden_and_the_24_hour_blocks_are_not(self):
-        body = self.get(self._result(_hourly_rows()))
-        self.assertNotIn(" hidden", self._window_block(body, "svg", "24h").split(">", 1)[0])
-        self.assertIn(" hidden", self._window_block(body, "svg", "7d").split(">", 1)[0])
+        body = self.get(_fake_history(history_rows(24)))
+        self.assertNotIn(" hidden", self._block(body, "svg", "24h").split(">", 1)[0])
+        self.assertIn(" hidden", self._block(body, "svg", "7d").split(">", 1)[0])
 
     def test_an_absent_reader_shows_the_unavailable_sentence_and_no_svg(self):
         body = self.get(None)
