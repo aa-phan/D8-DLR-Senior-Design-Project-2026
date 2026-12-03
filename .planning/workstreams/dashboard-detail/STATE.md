@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 2 — History and day-ahead outlook
-current_plan: 3
-status: planning
-stopped_at: Phase 2 UI-SPEC approved
-last_updated: "2026-12-03T06:24:56.834Z"
-last_activity: 2026-12-02
-last_activity_desc: Phase 1 complete, transitioned to Phase 2
-state_head: 91ca09a23794fc353cb261e19a8f8ac6f9b1da5b
+current_phase: 02
+current_plan: 2
+status: executing
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-12-03T07:38:15.036Z"
+last_activity: 2026-12-03
+last_activity_desc: Phase 02 execution started
+state_head: 773ebe9fbf1c2e68d070a03c5b1aac3c6628726c
 progress:
   total_phases: 2
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
-  percent: 50
+  total_plans: 11
+  completed_plans: 4
+  percent: 36
 workstream: dashboard-detail
 created: 2026-11-25
 current_phase_name: History and day-ahead outlook
@@ -30,16 +30,16 @@ order, ground rules and the starter prompt.
 
 ## Current Position
 
-Current Plan: Not started
-Total Plans in Phase: 3
-Status: Phase 1 plans 01-01, 01-02 and 01-03 complete; awaiting phase verification
-Progress: [█████░░░░░] 50%
+Current Plan: 2
+Total Plans in Phase: 8
+Status: Executing Phase 02
+Progress: [████░░░░░░] 36%
 
-**Status:** Ready to plan
-**Current Phase:** 2 — History and day-ahead outlook
+**Status:** Ready to execute
+**Current Phase:** 02
 **Waiting on:** Phase 1 verification (orchestrator). Open, optional: hand-off item 6 to Aaron (see phases/01-detail-view-and-current-conditions/01-03-HANDOFF.md)
-**Last Activity:** 2026-12-02
-**Last Activity Description:** Phase 1 complete, transitioned to Phase 2
+**Last Activity:** 2026-12-03 — Phase 02 execution started
+**Last Activity Description:** Phase 02 execution started
 
 ## Decisions
 
@@ -52,17 +52,21 @@ Progress: [█████░░░░░] 50%
 - [Phase 01]: Server sends every label detail.js would otherwise type (Reason, Weather at that time, No weather reading, missing mark), so the script holds no wording
 - [Phase 01]: get_city_newest verified matching D-02 (32 columns, same envelope); _read_newest guard kept as safety net (user-authorized 4898c6e)
 - [Phase 01]: Route swap approved by user; Aaron completed five of six foundation hand-off items in 23141e9, item 6 (optional) open
+- [Phase 02]: OI-1 approved: chart is one Tab stop with arrow-key movement in chart.js, one .focus( inside moveTo called only from the ArrowLeft/ArrowRight/Home/End handler; Escape takes focus off (owner, D-18 relaxation)
+- [Phase 02]: OI-2 approved: JSON endpoint carries server-finished markup; detail.js parses with DOMParser and replaces fragment children, refusing script/iframe/object/embed, on* attributes and javascript: URLs (owner, D-04 clarification)
+- [Phase 02]: E6: Day-ahead Technical group follows Phase 1 (keep last good values, dash with No data when never succeeded, no extra note)
+- [Phase 02]: History chart model is pure Python (history.py) returning strings only; per-hour state via decide_state with synthetic freshness; a point gets one dot (isolated, end, below in that order)
 
 ## Progress
 
 **Phases Complete:** 0 of 2
-**Current Plan:** 3
+**Current Plan:** 2
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T06:24:56.423Z
-**Stopped At:** Phase 2 UI-SPEC approved
-**Resume File:** .planning/workstreams/dashboard-detail/phases/02-history-and-day-ahead-outlook/02-UI-SPEC.md
+**Last session:** 2026-12-03T07:38:14.723Z
+**Stopped At:** Completed 02-01-PLAN.md
+**Resume File:** None
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
 Before then, the design work (layout of the detail page, chart sketches) can begin from
@@ -75,3 +79,4 @@ DASHBOARD-REQUIREMENTS.md ch. 5.6 and ch. 6.
 | Phase 01 P01 | 25 min | 4 tasks | 20 files |
 | Phase 01 P02 | 12 min | 3 tasks | 8 files |
 | Phase 01 P03 | closed out 2026-12-02 | 4 tasks | 5 files |
+| Phase 02 P01 | 14 min | 3 tasks | 8 files |
