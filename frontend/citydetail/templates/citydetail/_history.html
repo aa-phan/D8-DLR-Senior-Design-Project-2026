@@ -1,0 +1,22 @@
+{% comment %}DET-03 Rating history. Every coordinate, path and string comes finished from
+history.build_history; this template only loops and prints, with autoescape on (no safe filter, no
+title element and no id inside the svg, and no city hook in this section).{% endcomment %}
+<section class="detail-section" data-detail-section="history" id="history" aria-labelledby="history-heading">
+<h2 id="history-heading">Rating history</h2>
+{% if history.available and history.model.has_rows %}{% for window in history.model.windows %}<svg data-history-window="{{ window.key }}" viewBox="0 0 904 312" width="904" height="312" role="group" aria-label="{{ window.label }}"{% if not forloop.first %} hidden{% endif %}>
+{% for segment in window.segments %}<path d="{{ segment.d }}" data-role="{{ segment.role }}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+{% endfor %}{% for point in window.points %}<g data-point data-time="{{ point.time }}" data-state="{{ point.state }}" tabindex="0" aria-label="{{ point.label }}"><circle cx="{{ point.x }}" cy="{{ point.y }}" r="4"/></g>
+{% endfor %}</svg>
+{% endfor %}<details class="chart-table">
+<summary>Show as table</summary>
+{% for window in history.model.windows %}<table class="data-table" data-history-table data-history-window="{{ window.key }}"{% if not forloop.first %} hidden{% endif %}>
+<thead><tr><th scope="col">Time</th><th scope="col">Rating</th><th scope="col">Compared with normal</th></tr></thead>
+<tbody>
+{% for row in window.table_rows %}<tr data-history-row data-time="{{ row.time }}"><td>{{ row.time_text }}</td><td>{% if row.rating %}{{ row.rating }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td>{% if row.compared %}{{ row.compared }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endfor %}</details>
+{% elif history.available %}<p class="section-unavailable">There are no details to show yet because no rating has been received for {{ history.model.city_name }}.</p>
+{% else %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% endif %}
+</section>

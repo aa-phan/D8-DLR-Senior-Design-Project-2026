@@ -143,7 +143,7 @@ class DetailSectionsTests(SimpleTestCase):
         return self._slice(body, 'data-detail-section="drivers"', 'data-detail-section="forecast"')
 
     def _forecast(self, body):
-        return self._slice(body, 'data-detail-section="forecast"', 'data-detail-section="about"')
+        return self._slice(body, 'data-detail-section="forecast"', 'data-detail-section="history"')
 
     def _about(self, body):
         return self._slice(body, 'data-detail-section="about"', 'data-detail-section="technical"')
@@ -310,3 +310,121 @@ class DetailSectionsTests(SimpleTestCase):
     def test_the_detail_stylesheet_is_linked(self):
         _, body = self.get(ROW_POPULATED)
         self.assertIn("citydetail/detail.css", body)
+
+
+def _hourly_rows(count=24, newest="2026-12-02T20:00:00+00:00"):
+    """``count`` hourly Austin rows ending at ``newest`` (oldest first)."""
+    from datetime import datetime, timedelta
+
+    end = datetime.fromisoformat(newest)
+    return [
+        {
+            "valid_time": (end - timedelta(hours=count - 1 - i)).isoformat(),
+            "rating_amps": 2150,
+            "static_rating_amps": 1825,
+            "status": "ok",
+        }
+        for i in range(count)
+    ]
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class HistoryTracerTests(SimpleTestCase):
+    """DET-03 tracer: stubbed history read -> pure model -> template -> page (plan 02-01)."""
+
+    def setUp(self):
+        cache.clear()
+
+    def get(self, history_result=None):
+        """GET /city/austin/ with the card and newest reads stubbed; ``history_result`` None
+        leaves ``get_city_history`` absent, as it is until Aaron's function lands."""
+        from contextlib import ExitStack
+
+        with ExitStack() as stack:
+            stack.enter_context(mock.patch("dlrcore.supabase.fetch", return_value=_card_rows()))
+            stack.enter_context(
+                mock.patch(
+                    "dlrcore.datalayer.get_city_newest",
+                    create=True,
+                    return_value=_fake_newest(row=ROW_POPULATED),
+                )
+            )
+            if history_result is not None:
+                stack.enter_context(
+                    mock.patch(
+                        "dlrcore.datalayer.get_city_history",
+                        create=True,
+                        return_value=history_result,
+                    )
+                )
+            response = self.client.get("/city/austin/")
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    @staticmethod
+    def _result(rows):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            rows=tuple(rows),
+            elapsed_s=1.0,
+            db_ok=True,
+            last_success_utc=None,
+            never_had_data=False,
+            timed_out=False,
+        )
+
+    @staticmethod
+    def _window_block(body, tag, window):
+        import re
+
+        pattern = rf"<{tag}[^>]*data-history-{'table' if tag == 'table' else 'window'}[^>]*"
+        for match in re.finditer(rf"<{tag}\b[^>]*>.*?</{tag}>", body, re.S):
+            block = match.group(0)
+            if f'data-history-window="{window}"' in block.split(">", 1)[0] and (
+                tag == "svg" or "data-history-table" in block.split(">", 1)[0]
+            ):
+                return block
+        raise AssertionError(f"no {tag} for window {window}: {pattern}")
+
+    def test_history_sits_between_forecast_and_about(self):
+        body = self.get(self._result(_hourly_rows()))
+        forecast = body.index('data-detail-section="forecast"')
+        history_at = body.index('data-detail-section="history"')
+        about = body.index('data-detail-section="about"')
+        self.assertLess(forecast, history_at)
+        self.assertLess(history_at, about)
+        self.assertEqual(body.count("Rating history</h2>"), 1)
+
+    def test_the_24_hour_chart_draws_one_point_per_row(self):
+        rows = _hourly_rows()
+        body = self.get(self._result(rows))
+        svg = self._window_block(body, "svg", "24h")
+        self.assertEqual(svg.count("data-point"), 24)
+        self.assertNotIn("<title", svg)
+        self.assertNotIn(" id=", svg)
+
+    def test_the_24_hour_table_lists_one_row_per_rating_newest_first(self):
+        rows = _hourly_rows()
+        body = self.get(self._result(rows))
+        table = self._window_block(body, "table", "24h")
+        import re
+
+        times = re.findall(r'data-history-row data-time="([^"]+)"', table)
+        self.assertEqual(len(times), 24)
+        self.assertEqual(times, [row["valid_time"] for row in reversed(rows)])
+
+    def test_the_7_day_blocks_are_hidden_and_the_24_hour_blocks_are_not(self):
+        body = self.get(self._result(_hourly_rows()))
+        self.assertNotIn(" hidden", self._window_block(body, "svg", "24h").split(">", 1)[0])
+        self.assertIn(" hidden", self._window_block(body, "svg", "7d").split(">", 1)[0])
+
+    def test_an_absent_reader_shows_the_unavailable_sentence_and_no_svg(self):
+        body = self.get(None)
+        start = body.index('data-detail-section="history"')
+        history_html = body[start:body.index('data-detail-section="about"')]
+        self.assertIn(
+            "Details unavailable right now. This page updates automatically when they&#x27;re back.",
+            history_html,
+        )
+        self.assertNotIn("<svg", history_html)

@@ -30,6 +30,7 @@ from dlrcore.formatting import (
 from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
 from dlrcore.states import key_for_slug
 
+from . import history
 from .formatting import (
     fahrenheit_display,
     mph_display,
@@ -426,6 +427,38 @@ def _read_newest(key):
     return reader(key)
 
 
+def _read_history(key):
+    """The history read, or None while ``datalayer.get_city_history`` has not shipped (D-01, D-24).
+
+    The same guard as ``_read_newest``: Aaron's function, never a second cache. The view always
+    asks for ``history.READ_HOURS`` (168) hours so one read serves both windows. None means the
+    read never succeeded, so the section shows the "Details unavailable..." fallback.
+    """
+    reader = getattr(datalayer, "get_city_history", None)
+    if reader is None:
+        return None
+    return reader(key, history.READ_HOURS)
+
+
+def _compose_history(entry, result):
+    """The history section's context: ``{"available": bool, "model": dict or None}``.
+
+    Unavailable when the read never succeeded (None result or ``never_had_data``) or the card is
+    Data unavailable; otherwise the pure chart model built from this one city's rows. A failed
+    refresh after a success still carries the last good rows (D-03).
+    """
+    never_succeeded = result is None or getattr(result, "never_had_data", False)
+    card_unavailable = (not isinstance(entry, dict)) or entry.get("state") == "data_unavailable"
+    if never_succeeded or card_unavailable:
+        return {"available": False, "model": None}
+    model = history.build_history(
+        getattr(result, "rows", ()),
+        city_key=entry.get("key"),
+        city_name=entry.get("name"),
+    )
+    return {"available": True, "model": model}
+
+
 @never_cache
 def city_detail(request, slug):
     """``/city/<slug>/``: the detail page for one city, or the no-card page for an unknown slug.
@@ -457,6 +490,7 @@ def city_detail(request, slug):
 
     newest = _read_newest(key)
     context["sections"] = _compose_sections(entry, newest, loading=loading)
+    context["history"] = _compose_history(entry, _read_history(key))
     # The opaque stamp the page was rendered from: the script compares it with each answer so the
     # first poll of an unchanged hour rewrites nothing.
     context["detail_valid_time"] = _opaque_valid_time(getattr(newest, "row", None)) or ""
