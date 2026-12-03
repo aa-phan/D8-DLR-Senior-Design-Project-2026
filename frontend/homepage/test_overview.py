@@ -14,7 +14,7 @@ from django.test import SimpleTestCase
 
 from dlrcore.states import REASON_TEXT, REASON_NOT_RECORDED, STATION_UNREACHABLE, UNKNOWN_CHECK
 from dlrcore.supabase import UpstreamError
-from dlrcore.tests.browser import one_card_path
+from dlrcore.tests.browser import ONE_CARD_URL, one_card_path
 from dlrcore.tests.fixtures import (
     CITY_KEYS,
     ROW_AGE_NULL,
@@ -627,7 +627,7 @@ class NavTests(PageTestCase):
     """D-06 and D-03: Overview, History, Forecast on every page, with the way back."""
 
     def test_the_nav_reads_overview_history_forecast_everywhere(self):
-        for url in ("/", "/history/", "/forecast/"):
+        for url in ("/", ONE_CARD_URL):
             with self.subTest(url=url):
                 _, root, _ = self.render(url, all_cities())
                 links = root.one("nav").find_all("a")

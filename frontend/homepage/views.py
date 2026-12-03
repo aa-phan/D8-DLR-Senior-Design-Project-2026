@@ -1,25 +1,11 @@
-import logging
-import math
-
-
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from dlrcore.datalayer import get_day_ahead_upcoming, get_latest_ratings
-from dlrcore.formatting import (
-    MAGNITUDE_LIMIT,
-    amps_display,
-    central_datetime_display,
-    central_time_display,
-    lead_phrase,
-    parse_timestamp,
-)
+from dlrcore.datalayer import get_latest_ratings
 from dlrcore.payload import banner_for, build_payload, build_unavailable_payload, summary_lines
 from dlrcore.states import CITIES as CITY_PAIRS
 from dlrcore.states import slug_for_key
-
-logger = logging.getLogger(__name__)
 
 # LBL-01 and D-10: the one place the label on every overview card is written (U+00B7 between the
 # two parts). Open question Q1 is with the Data Science owner; if the answer is no, only this
@@ -124,87 +110,11 @@ def overview(request):
 
 @never_cache
 def history(request):
+    """The foundation's one-card page: the shared test vehicle for one city's panel.
+
+    Production ``/history/`` no longer reaches this view: it redirects to the detail page
+    (``citydetail.redirects``, D-27). The page is kept, deliberately, as a test vehicle and is
+    mounted only by ``frontend/testing.py`` at ``/one-card/`` (a recorded deviation from D-27's
+    "views removed", user decision 2026-12-03).
+    """
     return _city_page(request, "history.html", "history", "Rating history")
-
-
-# The day-ahead page shows at most this many rows (UI-SPEC E6).
-FORECAST_ROW_LIMIT = 4
-
-
-def _outlook_rows(rows, elapsed_s):
-    """Display rows for one city's day-ahead outlook.
-
-    A row's lead time is aged by the seconds the server has held the answer; a row whose
-    lead time is missing, unreadable, absurd (at or beyond MAGNITUDE_LIMIT) or used up is
-    dropped, and the first four remain. A row that fails unexpectedly is dropped on its own,
-    with one warning that names the exception type and no row value (SW-NF1).
-    The database rounds ``lead_minutes`` up, so the aged remainder is rounded up to whole
-    minutes too: a millisecond of holding time must not turn "6 h 30 min" into "6 h 29 min".
-    """
-    shown = []
-    for row in rows:
-        lead_minutes = row.get("lead_minutes")
-        if isinstance(lead_minutes, bool) or not isinstance(lead_minutes, (int, float)):
-            continue
-        # The chained comparison also rejects NaN and both infinities, and is exact for a huge int.
-        if not -MAGNITUDE_LIMIT < lead_minutes < MAGNITUDE_LIMIT:
-            continue
-        try:
-            lead_s = lead_minutes * 60 - elapsed_s
-            if lead_s <= 0:
-                continue
-            valid_time = parse_timestamp(row.get("valid_time"))
-            display_row = {
-                "time": central_datetime_display(valid_time) if valid_time else None,
-                "predicted": amps_display(row.get("forecast_amps")),
-                "low": amps_display(row.get("forecast_ci_lower_amps")),
-                "high": amps_display(row.get("forecast_ci_upper_amps")),
-                "from_now": lead_phrase(math.ceil(lead_s / 60) * 60),
-            }
-        except Exception as error:  # one row must never take the page down
-            logger.warning(
-                "homepage: unexpected %s formatting a forecast row", type(error).__name__
-            )
-            continue
-        shown.append(display_row)
-        if len(shown) == FORECAST_ROW_LIMIT:
-            break
-    return shown
-
-
-@never_cache
-def forecast(request):
-    """The day-ahead outlook for one city from the shared, cached all-cities read.
-
-    The page renders complete and does not refresh in place. A failed read is a normal
-    state with its own copy, never an error page (defects V9, X3).
-    """
-    name = request.GET.get("category")
-    context = {
-        "nav": "forecast",
-        "city_names": CITY_NAMES,
-        "selected_name": "",
-        "live": False,
-    }
-    key = _KEY_BY_NAME.get(name) if isinstance(name, str) else None
-    if key is None:
-        return render(request, "forecast.html", context)
-
-    result = get_day_ahead_upcoming()
-    loaded_at = (
-        central_time_display(result.last_success_utc) if result.last_success_utc else None
-    )
-    if result.never_had_data:
-        banner = {"kind": "never", "time": None}
-    elif not result.db_ok:
-        banner = {"kind": "database", "time": loaded_at}
-    else:
-        banner = None
-    context.update(
-        selected_name=name,
-        rows=_outlook_rows(result.rows_by_city.get(key, ()), result.elapsed_s),
-        loaded_at=loaded_at,
-        load_failed=result.never_had_data,
-        banner=banner,
-    )
-    return render(request, "forecast.html", context)

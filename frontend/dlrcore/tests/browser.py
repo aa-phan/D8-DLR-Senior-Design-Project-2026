@@ -31,9 +31,10 @@ NOT_INSTALLED = (
 
 
 # The page that renders one city's ``_city_panel.html`` for tests. The overview replaces Home at
-# the root (D-05), so tests must not reach a single city through the root path. When
-# dashboard-detail replaces History, this is the one line to change.
-ONE_CARD_URL = "/history/"
+# the root (D-05), so tests must not reach a single city through the root path. The detail page
+# replaced History for users (D-27), so the one-card page is now a test-only route, mounted by
+# the test URLconf frontend/testing.py (enabled for every run by TEST_RUNNER).
+ONE_CARD_URL = "/one-card/"
 
 
 def one_card_path(city):
