@@ -1,9 +1,13 @@
-{% comment %}Both history tables, one per window, newest row first. Rendered inside
-[data-history-tables] and as the "tables" refresh fragment.{% endcomment %}
-{% if history.available and history.model.has_rows %}{% for window in history.model.windows %}<table class="data-table" data-history-table data-history-window="{{ window.key }}"{% if window.key != history.selected_window %} hidden{% endif %}>
-<thead><tr><th scope="col">Time</th><th scope="col">Rating</th><th scope="col">Compared with normal</th></tr></thead>
+{% comment %}Both history tables, one per window, newest row first, inside one scrolling region.
+Rendered inside [data-history-tables] and as the "tables" refresh fragment. A missing value shows the
+dash with hidden words, the same markup the Technical details use.{% endcomment %}
+{% if history.available and history.model.has_rows %}<div class="table-scroll" tabindex="0" role="region" aria-label="Rating history table">
+{% for window in history.model.windows %}<table class="data-table history-table" data-history-table data-history-window="{{ window.key }}"{% if window.key != history.selected_window %} hidden{% endif %}>
+<caption>Rating history, newest first. Times in Central Time.</caption>
+<thead><tr><th scope="col">Time</th><th scope="col" class="numeric">Rating</th><th scope="col" class="numeric">Compared with normal</th><th scope="col">State</th></tr></thead>
 <tbody>
-{% for row in window.table_rows %}<tr data-history-row data-time="{{ row.time }}"><td>{{ row.time_text }}</td><td>{% if row.rating %}{{ row.rating }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td>{% if row.compared %}{{ row.compared }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td></tr>
+{% for row in window.table_rows %}<tr data-history-row data-time="{{ row.time }}"><td>{{ row.time_text }}</td><td class="numeric">{% if row.rating %}{{ row.rating }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td class="numeric">{% if row.compared %}{{ row.compared }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td>{% if row.state_text %}{{ row.state_text }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}{% if row.extra %}<span class="state-extra">{{ row.extra }}</span>{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% endfor %}{% endif %}
+{% endfor %}</div>
+{% endif %}
