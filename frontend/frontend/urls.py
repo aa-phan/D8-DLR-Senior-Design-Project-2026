@@ -14,13 +14,13 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from django.urls import path
+from django.urls import include, path
 from dlrcore.views import ratings_json
 from homepage import views
 
 urlpatterns = [
     path("", views.overview, name="home"),
-    path("city/<str:slug>/", views.city_redirect, name="city"),
+    path("city/", include("citydetail.urls")),
     path("history/", views.history, name="history"),
     path("forecast/", views.forecast, name="forecast"),
     path("api/ratings/", ratings_json, name="ratings_json"),

@@ -10,7 +10,7 @@ This list only says which of them this workstream owns; the checklist of record 
 | DET-01 | Why the rating is what it is: three weather drivers with fixed explanations | 1 |
 | DET-02 | Next-hour forecast text by `forecast_status` | 1 |
 | DET-05 | About this rating: the full `rating_basis` | 1 |
-| DET-06 | Technical details, collapsed, 22 fields | 1 |
+| DET-06 | Technical details, collapsed, 19 fields (D-07; +3 in Phase 2) | 1 |
 | DATA-03 | Read the city's `city_rating` window; refresh every 10 minutes and on a newer hour | 1 |
 | DET-03 | History chart, 24 hours with a 7-day switch | 2 |
 | DET-04 | Day-ahead outlook with band, label and "Outlook delayed" | 2 |

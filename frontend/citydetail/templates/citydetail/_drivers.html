@@ -1,0 +1,27 @@
+{# DET-01 Why the rating is what it is. Reason first in Normal-rating-in-use, then the drivers
+   under "Weather at that time". A missing driver shows "No weather reading" (never 0); all three
+   missing shows one "No weather reading" line. Uses data-detail-* hooks only (the card owns the
+   live-payload hook; the detail sections never carry it, RESEARCH Pitfall 9). #}
+<section class="detail-section" data-detail-section="drivers" aria-labelledby="drivers-heading">
+<h2 id="drivers-heading">Why the rating is what it is</h2>
+<p class="details-time" data-detail-slot="drivers-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
+{% if sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% else %}
+{% if sections.normal_in_use %}<div class="reason-block" data-detail-slot="reason-block">
+<p class="reason-label">Reason</p>
+<ul class="reason-list">{% for line in sections.reasons %}<li>{{ line }}</li>{% endfor %}</ul>
+</div>
+<p class="weather-at-time">Weather at that time</p>
+{% endif %}
+{% if sections.drivers.0.value is None and sections.drivers.1.value is None and sections.drivers.2.value is None %}
+<p class="no-weather" data-detail-slot="no-weather">No weather reading</p>
+{% else %}<div class="drivers">
+{% for driver in sections.drivers %}<div class="driver-row" data-detail-slot="driver">
+<div class="driver-head"><span class="driver-name">{{ driver.name }}</span><span class="driver-value" data-detail-slot="driver-value">{% if driver.value is not None %}{{ driver.value }}{% else %}No weather reading{% endif %}</span></div>
+<p class="driver-explanation">{{ driver.explanation }}</p>
+{% if driver.note %}<p class="driver-note">{{ driver.note }}</p>{% endif %}
+</div>
+{% endfor %}</div>
+{% endif %}
+{% endif %}
+</section>
