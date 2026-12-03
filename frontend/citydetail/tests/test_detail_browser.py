@@ -306,6 +306,13 @@ class LifecycleTests(DetailBrowserTestCase):
         self.assertEqual(self.driver_values(page), before)
 
 
+# The Phase 1 sections the refresh script fills in. The history section (plan 02-01) is server
+# markup the script does not drive until plans 02-06 and 02-07, so these counts leave it out.
+PHASE1_UNAVAILABLE = (
+    "[data-detail-section]:not([data-detail-section='history']) .section-unavailable"
+)
+
+
 class StateChangeTests(DetailBrowserTestCase):
     def test_the_refresh_note_appears_and_the_values_stay(self):
         """D-03: a detail-only failure keeps the values and shows the server's note."""
@@ -330,10 +337,10 @@ class StateChangeTests(DetailBrowserTestCase):
         self.serve(None, db_ok=False, never_had_data=True)
         page = self.load()
         self.assertEqual(page.locator("details.technical").count(), 0)
-        self.assertEqual(page.locator(".section-unavailable").count(), 4)
+        self.assertEqual(page.locator(PHASE1_UNAVAILABLE).count(), 4)
         self.serve(ROW_POPULATED)
         self.poll(page)
-        self.assertEqual(page.locator(".section-unavailable").count(), 0)
+        self.assertEqual(page.locator(PHASE1_UNAVAILABLE).count(), 0)
         self.assertEqual(self.driver_values(page), ["86 °F", "11 mph", "612 W/m²"])
         self.assertEqual(page.locator("details.technical").count(), 1)
         self.assertFalse(page.evaluate("document.querySelector('details.technical').open"))
@@ -346,7 +353,7 @@ class StateChangeTests(DetailBrowserTestCase):
         page = self.load()
         self.serve(None, db_ok=False, never_had_data=True)
         self.poll(page)
-        notices = page.locator(".section-unavailable")
+        notices = page.locator(PHASE1_UNAVAILABLE)
         self.assertEqual(notices.count(), 4)
         for text in notices.all_text_contents():
             self.assertEqual(

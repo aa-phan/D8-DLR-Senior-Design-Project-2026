@@ -315,7 +315,11 @@ class MarkerTests(SimpleTestCase):
         self.assertEqual(self.marker_times(rows), [rows[3]["valid_time"]])
 
     def test_an_anomaly_model_change_marks_the_hour(self):
-        rows = with_slots(history_rows(6), slot_4={"anomaly_model_sha256": "an-2"})
+        rows = with_slots(
+            history_rows(6),
+            slot_4={"anomaly_model_sha256": "an-2"},
+            slot_5={"anomaly_model_sha256": "an-2"},
+        )
         self.assertEqual(self.marker_times(rows), [rows[4]["valid_time"]])
 
     def test_the_first_point_of_the_24_hour_window_is_compared_with_the_row_before_it(self):
