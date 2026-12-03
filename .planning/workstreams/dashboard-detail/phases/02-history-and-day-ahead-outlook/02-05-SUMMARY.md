@@ -134,7 +134,7 @@ Automated-only `<verify>` and `human_verify_mode` at its default (`end-of-phase`
 - `python manage.py test citydetail --exclude-tag browser`: 314 tests OK.
 - `python manage.py test citydetail.tests.test_detail_browser`: 20 tests OK (Phase 1 browser behaviour unchanged by the new section).
 - `python manage.py test homepage dlrcore citydetail --exclude-tag browser`: 1150 tests, failures=2, both the documented Windows-only ones (`NoSecretInStaticFilesTests.test_no_served_static_file_carries_the_key_or_the_host`, `WireErrorTests.test_closed_port_is_a_connection_error`), untouched by this plan.
-- Source assertions: `grep -c "_outlook.html" detail.html` 1; `grep -c "get_day_ahead_status" views.py` 5 (at least 1); `grep -c "dashed" detail.css` 2; `grep -c "_outlook_body.html" _outlook.html` 1; `grep -c '"Day-ahead"' views.py` 1; `grep -c "get_day_ahead_status" test_endpoint.py` 2.
+- Source assertions: `grep -c "_outlook.html" detail.html` 1; `grep -c "get_day_ahead_status" views.py` 2 (at least 1); `grep -c "dashed" detail.css` 2; `grep -c "_outlook_body.html" _outlook.html` 1; `grep -c '"Day-ahead"' views.py` 1; `grep -c "get_day_ahead_status" test_endpoint.py` 2.
 - `git diff --name-only 028b1dc..HEAD -- frontend/dlrcore frontend/homepage` lists nothing.
 - The cross-city scanner (`test_no_cross_city`) covers `outlook.py` and passes (it scans every `citydetail` module).
 - Not done: the section was not looked at in a real browser by eye (dashed border, table look, slot heights are asserted in the markup and stylesheet text only). Plan 02-07 owns the driven check and the screenshots.

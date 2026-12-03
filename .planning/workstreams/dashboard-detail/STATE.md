@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 02
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-12-03T13:14:10.491Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-12-03T13:28:56.436Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02 execution started
-state_head: 569ea0c3ff0e44b7f8f4d8ce6013d3e8d05fb2d8
+state_head: c58295bc3cf06fd2eb8150b27ce95ba4ac1512a2
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 11
-  completed_plans: 7
+  completed_plans: 8
   percent: 50
 workstream: dashboard-detail
 created: 2026-11-25
@@ -30,7 +30,7 @@ order, ground rules and the starter prompt.
 
 ## Current Position
 
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 8
 Status: Executing Phase 02
 Progress: [█████░░░░░] 50%
@@ -65,16 +65,19 @@ Progress: [█████░░░░░] 50%
 - [Phase 02]: 02-04: each chart point group carries role=img with its aria-label so the label is announced
 - [Phase 02]: 02-04: Archive label has a second class chart-label-archive so it takes --color-text while other in-chart labels stay muted
 - [Phase 02]: 02-03: History and Forecast nav items removed by Aaron (nav is Overview only); redirect routes and names kept
+- [Phase 02]: Outlook rows are sorted by their own valid_time and dropped only when the aged lead time (lead_minutes * 60 - elapsed_s) is used up; a missing or unreadable lead_minutes keeps the row, and nothing reads the wall clock (D-20, Pitfall 7)
+- [Phase 02]: Outlook section keeps label, time line and notice slot present in every state (hidden or empty, never removed) and only the upcoming read gates the never-succeeded sentence; the status read alone only empties the notice and time line
+- [Phase 02]: Day-ahead Technical group is built by views._day_ahead_group from the city's own upcoming rows and status row and spliced between Forecast and Provenance; Technical details lists 22 fields on the page and the endpoint (the 19 row fields stay in _TECHNICAL_GROUPS)
 
 ## Progress
 
 **Phases Complete:** 0 of 2
-**Current Plan:** 5
+**Current Plan:** 6
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T13:14:09.918Z
-**Stopped At:** Completed 02-03-PLAN.md
+**Last session:** 2026-12-03T13:28:56.084Z
+**Stopped At:** Completed 02-05-PLAN.md
 **Resume File:** None
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
@@ -92,3 +95,4 @@ DASHBOARD-REQUIREMENTS.md ch. 5.6 and ch. 6.
 | Phase 02 P02 | 7 min | 3 tasks | 14 files |
 | Phase 02 P04 | 13min | 3 tasks | 8 files |
 | Phase 02 P03 | 5min | 3 tasks | 8 files |
+| Phase 02 P05 | 15 min | 3 tasks | 11 files |
