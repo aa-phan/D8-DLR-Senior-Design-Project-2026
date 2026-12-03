@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 02
-current_plan: 7
+current_plan: 8
 status: executing
-stopped_at: Completed 02-06-PLAN.md
-last_updated: "2026-12-03T17:44:00.428Z"
+stopped_at: Completed 02-07-PLAN.md
+last_updated: "2026-12-03T18:00:10.415Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02 execution started
-state_head: a756199b5d02219d49647131d5ec947266f75fe0
+state_head: c1f3c77a30ada9a4c520aded698f86fd1c1beceb
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 50
 workstream: dashboard-detail
 created: 2026-11-25
@@ -30,7 +30,7 @@ order, ground rules and the starter prompt.
 
 ## Current Position
 
-Current Plan: 7
+Current Plan: 8
 Total Plans in Phase: 8
 Status: Executing Phase 02
 Progress: [█████░░░░░] 50%
@@ -70,16 +70,17 @@ Progress: [█████░░░░░] 50%
 - [Phase 02]: Day-ahead Technical group is built by views._day_ahead_group from the city's own upcoming rows and status row and spliced between Forecast and Provenance; Technical details lists 22 fields on the page and the endpoint (the 19 row fields stay in _TECHNICAL_GROUPS)
 - [Phase 02]: 02-06: change values always start with the section state; unavailable is a state-only string, only an unknown slug is empty
 - [Phase 02]: 02-06: endpoint history fragments render the 24h window; the script re-applies the visitor's window after a swap
+- [Phase 02]: 02-07: history and outlook fragments are parsed with DOMParser, refused on script/iframe/object/embed/on*/javascript:, and only the body regions' children are replaced; chart.js owns window switch and roving focus
 
 ## Progress
 
 **Phases Complete:** 0 of 2
-**Current Plan:** 7
+**Current Plan:** 8
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T17:44:00.413Z
-**Stopped At:** Completed 02-06-PLAN.md
+**Last session:** 2026-12-03T18:00:10.399Z
+**Stopped At:** Completed 02-07-PLAN.md
 **Resume File:** None
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
@@ -99,3 +100,4 @@ DASHBOARD-REQUIREMENTS.md ch. 5.6 and ch. 6.
 | Phase 02 P03 | 5min | 3 tasks | 8 files |
 | Phase 02 P05 | 15 min | 3 tasks | 11 files |
 | Phase 02 P06 | 57min | 3 tasks | 8 files |
+| Phase 02 P07 | 55min | 3 tasks | 8 files |
