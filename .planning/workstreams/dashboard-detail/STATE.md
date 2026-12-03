@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 02
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-12-03T07:47:35.786Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-12-03T08:02:07.106Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02 execution started
-state_head: 968015e996381cbefd0cbee500a514b68948711b
+state_head: 2498b4c55dde719a0c1c9af48aecf303de7cacc2
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 11
-  completed_plans: 5
-  percent: 45
+  completed_plans: 6
+  percent: 50
 workstream: dashboard-detail
 created: 2026-11-25
 current_phase_name: History and day-ahead outlook
@@ -30,10 +30,10 @@ order, ground rules and the starter prompt.
 
 ## Current Position
 
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 8
 Status: Executing Phase 02
-Progress: [█████░░░░░] 45%
+Progress: [█████░░░░░] 50%
 
 **Status:** Ready to execute
 **Current Phase:** 02
@@ -59,16 +59,21 @@ Progress: [█████░░░░░] 45%
 - [Phase 02]: Retired History/Forecast pages redirect 301 (never_cache) to /city/<slug>/ by exact display-name lookup, Austin otherwise; no request text reaches Location (T-02-04)
 - [Phase 02]: One-card page kept only as a test-only route at /one-card/ via frontend/testing.py and TEST_RUNNER=OneCardTestRunner (recorded deviation from D-27, user decision 2026-12-03); style.css untouched
 - [Phase 02]: valuematch.py names ONE_CARD_PATH itself (its independence test forbids dlrcore imports); run_value_match keeps ignored day_ahead params for the value_match command
+- [Phase 02]: 02-04: 480px history region height carried by .history-state (loading block and notices); chart state is 424px plus the disclosure, so every state totals 480px
+- [Phase 02]: 02-04: aria-busy sits on the .history-state wrapper inside the body fragment, not on [data-history-body], so a refresh swap cannot leave a stale busy flag
+- [Phase 02]: 02-04: hover-priority rule is :has([data-point]:hover) [data-point]:focus:not(:hover) [data-tip]; the hovered point keeps its own tooltip
+- [Phase 02]: 02-04: each chart point group carries role=img with its aria-label so the label is announced
+- [Phase 02]: 02-04: Archive label has a second class chart-label-archive so it takes --color-text while other in-chart labels stay muted
 
 ## Progress
 
 **Phases Complete:** 0 of 2
-**Current Plan:** 3
+**Current Plan:** 4
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T07:47:35.297Z
-**Stopped At:** Completed 02-02-PLAN.md
+**Last session:** 2026-12-03T08:02:06.790Z
+**Stopped At:** Completed 02-04-PLAN.md
 **Resume File:** None
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
@@ -84,3 +89,4 @@ DASHBOARD-REQUIREMENTS.md ch. 5.6 and ch. 6.
 | Phase 01 P03 | closed out 2026-12-02 | 4 tasks | 5 files |
 | Phase 02 P01 | 14 min | 3 tasks | 8 files |
 | Phase 02 P02 | 7 min | 3 tasks | 14 files |
+| Phase 02 P04 | 13min | 3 tasks | 8 files |
