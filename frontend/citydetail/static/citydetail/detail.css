@@ -733,13 +733,34 @@ path[data-role="neutral"] {
   }
 }
 
-/* Wide screens (a full-HD window and up): the page becomes a dashboard grid so the whole city fits
-   in one window. The small Phase 1 sections share a top band; the history chart and the outlook
-   sit side by side below it, each in their own visual style (UI-10). DOM order is unchanged, so
-   the reading and Tab order are the same as the single column. */
+/* The three reading sections are native disclosures: the heading is the summary. Open they look as
+   they always did; the h2 stays a heading inside the summary. */
+.fold-summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.fold-summary h2 {
+  display: inline;
+}
+
+.fold[open] > .fold-summary {
+  margin-bottom: 0;
+}
+
+.fold-summary:focus-visible {
+  outline: 3px solid var(--color-system-blue);
+  outline-offset: 2px;
+}
+
+/* Wide screens (a full-HD window and up): the page becomes a dashboard so the whole city fits one
+   window. The history chart takes the left half; the card and the folded reading sections sit
+   beside it and the outlook below them. detail.js starts the folds closed here; the visitor opens
+   one with its heading. DOM order is unchanged, so reading and Tab order match the single column. */
 @media (min-width: 1600px) {
   .page:has(> .detail-column) {
     max-width: none;
+    padding-bottom: var(--space-md);
   }
 
   /* The toolbar title lines up with the full-width content edge. */
@@ -747,17 +768,26 @@ path[data-role="neutral"] {
     padding-inline: var(--space-xl);
   }
 
+  body:has(.detail-column) .banner-slot {
+    margin-bottom: 0;
+  }
+
   .detail-column {
     max-width: none;
+    margin-bottom: 0;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-areas:
       "back    back    back    back"
-      "card    drivers next    about"
-      "note    drivers tech    about"
+      "history history card    drivers"
+      "history history card    next"
+      "history history card    about"
+      "history history card    tech"
+      "history history note    note"
       "history history outlook outlook";
+    grid-template-rows: auto auto auto auto auto 1fr;
     align-items: start;
-    gap: var(--space-md);
+    gap: var(--space-sm) var(--space-md);
   }
 
   .detail-column > * {
@@ -777,6 +807,24 @@ path[data-role="neutral"] {
   .detail-column > .detail-section,
   .detail-column > .city-panel {
     padding: var(--space-md);
+  }
+
+  /* The note slot and the outlook notice slot hold no reserved height here: nothing sits below
+     them, so a note appearing only moves the outlook down. */
+  .detail-column > .note-slot,
+  .detail-column .outlook-notice-slot {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  /* Tighter outlook rows, so four upcoming targets still fit the window. */
+  .detail-column .outlook-section .outlook-table tbody tr td {
+    height: 32px;
+    padding-block: var(--space-xs);
+  }
+
+  .detail-column .outlook-section .table-wrap {
+    margin-top: var(--space-sm);
   }
 
   /* The chart scales with its column (it has a viewBox), so it never scrolls sideways here. */

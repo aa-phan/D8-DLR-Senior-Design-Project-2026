@@ -526,30 +526,43 @@ class LayoutBackstopTests(FullHistoryTestCase):
                 )
 
     def test_a_full_hd_window_lays_the_city_out_as_a_dashboard_grid(self):
-        """At 1920 px the sections form a grid: the small sections share one band, and the history
-        chart and the outlook sit side by side below it, with the chart scaled to its column (no
-        sideways scroll anywhere). Below 1600 px the single column is unchanged."""
+        """At 1920 px the history chart takes the left half; the card and the three folded reading
+        sections sit beside it, the outlook below them, and the whole city fits a 965 px window
+        with no vertical scroll and no sideways scroll. Below 1600 px the single column is
+        unchanged."""
         page = self.load(width=1920, height=965)
         self.assertEqual(page.evaluate(self.PAGE_WIDE), 0)
 
         def box(name):
-            return page.locator(f"[data-detail-section='{name}']").bounding_box()
+            return page.locator(f"[data-detail-section=\x27{name}\x27]").bounding_box()
 
         card = page.locator(".detail-column > .city-panel").bounding_box()
-        band = [card] + [box(n) for n in ("drivers", "forecast", "about")]
-        self.assertEqual(len({round(b["y"]) for b in band}), 1)
-        self.assertEqual(sorted(round(b["x"]) for b in band), [round(b["x"]) for b in band])
         history, outlook = box("history"), box("outlook")
-        self.assertEqual(round(history["y"]), round(outlook["y"]))
+        self.assertLess(history["x"] + history["width"], card["x"] + 1)
+        self.assertGreater(outlook["y"], card["y"] + card["height"] - 1)
         self.assertGreater(outlook["x"], history["x"] + history["width"] - 1)
+        folds = [box(n) for n in ("drivers", "forecast", "about")]
+        self.assertEqual(len({round(b["x"]) for b in folds}), 1)
+        self.assertGreater(folds[0]["x"], card["x"] + card["width"] - 1)
+        self.assertEqual(sorted(b["y"] for b in folds), [b["y"] for b in folds])
         chart = page.locator("svg.history-chart:not([hidden])")
         self.assertLessEqual(chart.bounding_box()["width"], history["width"])
         scroll = page.locator("#history .chart-scroll")
         self.assertEqual(scroll.evaluate("n => n.scrollWidth - n.clientWidth"), 0)
-        self.assertLess(page.evaluate("document.documentElement.scrollHeight"), 1500)
+        self.assertEqual(page.locator("details[data-fold][open]").count(), 0)
+        self.assertEqual(page.locator("details[data-fold]").count(), 3)
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollHeight"), 965)
+
+    def test_a_fold_opens_with_its_heading_and_shows_its_body(self):
+        page = self.load(width=1920, height=965)
+        fold = page.locator("[data-detail-section=\x27forecast\x27] details[data-fold]")
+        self.assertFalse(fold.locator(".forecast-line").is_visible())
+        fold.locator("summary").click()
+        self.assertTrue(fold.locator(".forecast-line").is_visible())
 
     def test_below_1600_the_single_column_is_unchanged(self):
         page = self.load(width=1366, height=900)
+        self.assertEqual(page.locator("details[data-fold][open]").count(), 3)
         display = page.locator(".detail-column").evaluate("n => getComputedStyle(n).display")
         self.assertEqual(display, "flex")
 

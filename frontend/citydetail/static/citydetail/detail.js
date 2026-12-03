@@ -211,13 +211,19 @@
     }
   }
 
-  // Everything after the section's time line is the body; replace it as a unit.
+  // Everything after the section's time line is the body; replace it as a unit. The time line and
+  // the body share a parent (the section, or its fold), so the swap works in either shape.
   function swapBody(sec, frag) {
     var node = timeSlot(sec);
-    while (node && node.nextSibling) {
-      sec.removeChild(node.nextSibling);
+    var host;
+    if (!node) {
+      return;
     }
-    sec.appendChild(frag);
+    host = node.parentNode;
+    while (node.nextSibling) {
+      host.removeChild(node.nextSibling);
+    }
+    host.appendChild(frag);
   }
 
   // The collapsible element is kept: only its inner groups are replaced, so its open or closed

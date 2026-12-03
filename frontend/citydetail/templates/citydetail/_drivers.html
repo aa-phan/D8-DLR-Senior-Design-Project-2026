@@ -3,7 +3,8 @@
    missing shows one "No weather reading" line. Uses data-detail-* hooks only (the card owns the
    live-payload hook; the detail sections never carry it, RESEARCH Pitfall 9).{% endcomment %}
 <section class="detail-section" data-detail-section="drivers" aria-labelledby="drivers-heading">
-<h2 id="drivers-heading">Why the rating is what it is</h2>
+<details class="fold" data-fold open>
+<summary class="fold-summary"><h2 id="drivers-heading">Why the rating is what it is</h2></summary>
 <p class="details-time" data-detail-slot="drivers-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
 {% if sections.unavailable and loading %}{% include "citydetail/_section_loading.html" %}
 {% elif sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
@@ -25,4 +26,5 @@
 {% endfor %}</div>
 {% endif %}
 {% endif %}
+</details>
 </section>
