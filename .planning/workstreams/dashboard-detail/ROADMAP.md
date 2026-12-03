@@ -23,7 +23,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 
 ## Phases
 
-- [ ] **Phase 1: Detail view and current conditions** - The city's state, the weather behind its rating, the next-hour forecast, "About this rating" and Technical details
+- [x] **Phase 1: Detail view and current conditions** - The city's state, the weather behind its rating, the next-hour forecast, "About this rating" and Technical details (completed 2026-12-02)
 - [ ] **Phase 2: History and day-ahead outlook** - The 24-hour and 7-day rating chart and the day-ahead outlook with its labels and delay notice
 
 ## Phase Details
@@ -40,7 +40,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
   4. "About this rating" equals the newest row's `rating_basis` character for character, and Technical details is collapsed on first open and lists all 19 fields (changed from 22 per D-07; the 3 day-ahead fields move to Phase 2).
   5. The page reads the city's `city_rating` newest row through the shared data layer and refreshes via a 2-minute poll keyed on the newest row's `valid_time` change, in step with the overview (reworded from "every 10 minutes and on a newer hour" per D-05).
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans complete
 **Wave 1**
 - [x] 01-01-PLAN.md — citydetail app + server-rendered page: card top + four sections (DET-01, DET-02, DET-05, DET-06) with formatting primitives and the three re-run foundation guards
 
@@ -48,7 +48,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 - [x] 01-02-PLAN.md — JSON endpoint + detail.js poller + browser tests (DATA-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 01-03-PLAN.md — wire into INSTALLED_APPS + route takeover; checkpoints on Aaron's get_city_newest shape and foundation-test coordination
+- [x] 01-03-PLAN.md — wire into INSTALLED_APPS + route takeover; checkpoints on Aaron's get_city_newest shape and foundation-test coordination
 
 ### Phase 2: History and day-ahead outlook
 
@@ -68,5 +68,5 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Detail view and current conditions | 2/3 | In Progress | - |
+| 1. Detail view and current conditions | 3/3 | Complete    | 2026-12-02 |
 | 2. History and day-ahead outlook | 0/TBD | Not started | - |
