@@ -6,7 +6,7 @@
 {# base.html has no head block, so the detail-only stylesheet is linked at the top of content,
    which browsers accept (RESEARCH Pitfall 8; UI-SPEC Stylesheet ownership). #}
 <link rel="stylesheet" href="{% static 'citydetail/detail.css' %}">
-{% if city %}<script src="{% static 'citydetail/detail.js' %}" defer></script>{% endif %}
+{% if city %}<script src="{% static 'citydetail/detail.js' %}" defer></script><script src="{% static 'citydetail/chart.js' %}" defer></script>{% endif %}
 <div class="detail-column"{% if city %} data-detail-root data-detail-url="{{ detail_data_url }}" data-detail-valid-time="{{ detail_valid_time }}"{% endif %}>
 <p class="back-link"><a href="{% url 'home' %}">Back to ratings</a></p>
 {% if city %}{% include "dlrcore/_city_panel.html" %}
