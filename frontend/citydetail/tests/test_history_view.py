@@ -173,7 +173,7 @@ class ChartMarkTests(HistoryPageCase):
     def test_a_backfill_run_draws_the_archive_strip_and_its_label(self):
         _, svg = self.chart(HISTORY_BACKFILL_ROWS)
         self.assertEqual(len(re.findall(r"<rect[^>]*data-archive", svg)), 1)
-        self.assertEqual(svg.count('class="chart-label">Archive</text>'), 1)
+        self.assertEqual(len(re.findall(r"<text[^>]*chart-label-archive[^>]*>Archive</text>", svg)), 1)
 
     def test_a_window_without_backfill_draws_no_archive_strip(self):
         _, svg = self.chart(history_rows(24))
@@ -357,3 +357,239 @@ class HistoryEscapingTests(HistoryPageCase):
                 self.assertNotIn("|safe", source)
                 self.assertNotIn("autoescape off", source)
                 self.assertNotIn("<title", source)
+
+
+# --- Task 3: edge states, time lines (D-03, D-08, D-09; UI-SPEC "Rating history") ---
+
+from contextlib import ExitStack  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from citydetail.tests.fixtures import (  # noqa: E402
+    ROW_POPULATED,
+    _fake_day_ahead,
+    _fake_newest,
+    _fake_status,
+    city_rating_row,
+    upcoming_row,
+)
+from citydetail.tests.test_view import _card_rows  # noqa: E402
+from dlrcore.supabase import UpstreamError  # noqa: E402
+
+_ABSENT = object()
+UNAVAILABLE = (
+    "Details unavailable right now. This page updates automatically when they&#x27;re back."
+)
+FAILED_SUFFIX = " Can&#x27;t refresh right now. This page updates automatically when it&#x27;s back."
+EL_PASO_SENTENCE = " El Paso is on Mountain Time; this page uses Central Time so cities can be compared."
+
+
+def region(section, start, end):
+    return section[section.index(start) : section.index(end)]
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class HistoryStateTests(SimpleTestCase):
+    """Every state of the section: body notice, time line, switch and disclosure."""
+
+    def setUp(self):
+        cache.clear()
+
+    def get(
+        self,
+        history=_ABSENT,
+        *,
+        card_overrides=None,
+        card_error=None,
+        slug="austin",
+        newest=None,
+        day_ahead=None,
+    ):
+        fetch = (
+            {"side_effect": UpstreamError(card_error)}
+            if card_error
+            else {"return_value": _card_rows(**(card_overrides or {}))}
+        )
+        with ExitStack() as stack:
+            stack.enter_context(mock.patch("dlrcore.supabase.fetch", **fetch))
+            stack.enter_context(
+                mock.patch(
+                    "dlrcore.datalayer.get_city_newest",
+                    create=True,
+                    return_value=newest if newest is not None else _fake_newest(row=ROW_POPULATED),
+                )
+            )
+            # An absent reader is a None attribute, which the view treats as not shipped.
+            if history is _ABSENT:
+                stack.enter_context(
+                    mock.patch("dlrcore.datalayer.get_city_history", None, create=True)
+                )
+            else:
+                stack.enter_context(
+                    mock.patch(
+                        "dlrcore.datalayer.get_city_history", create=True, return_value=history
+                    )
+                )
+            stack.enter_context(
+                mock.patch(
+                    "dlrcore.datalayer.get_day_ahead_upcoming",
+                    create=True,
+                    return_value=day_ahead if day_ahead is not None else _fake_day_ahead(),
+                )
+            )
+            stack.enter_context(
+                mock.patch(
+                    "dlrcore.datalayer.get_day_ahead_status", create=True, return_value=_fake_status()
+                )
+            )
+            response = self.client.get(f"/city/{slug}/")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        start = body.index('data-detail-section="history"')
+        return body[start : body.index('data-detail-section="about"')]
+
+    def body_region(self, section):
+        return region(section, "data-history-body", '<details class="chart-table"')
+
+    def switch_open_tag(self, section):
+        return re.findall(r"<div[^>]*data-history-switch[^>]*>", section)[0]
+
+    def disclosure_open_tag(self, section):
+        return re.findall(r'<details class="chart-table"[^>]*>', section)[0]
+
+    def time_slot(self, section):
+        return re.findall(r'<p[^>]*data-detail-slot="history-time"[^>]*>[^<]*</p>', section)[0]
+
+    # --- E1 / E2 / E3 loading ---
+
+    def test_loading_shows_one_placeholder_block_and_no_digits_or_chart(self):
+        section = self.get(_fake_history(history_rows(24)), card_error="timeout")
+        body = self.body_region(section)
+        self.assertEqual(body.count("placeholder-bar"), 1)
+        self.assertIn('aria-busy="true"', body)
+        self.assertNotRegex(body, r"\d")
+        self.assertNotIn("<svg", section)
+        self.assertNotIn("data-point", section)
+        self.assertIn(" hidden", self.switch_open_tag(section))
+        self.assertIn(" hidden", self.disclosure_open_tag(section))
+        self.assertIn(" hidden", self.time_slot(section).split(">", 1)[0])
+
+    # --- never succeeded, absent reader, card Data unavailable ---
+
+    def test_an_absent_reader_never_succeeded_and_a_dead_card_show_the_unavailable_sentence(self):
+        cases = {
+            "absent": self.get(),
+            "never succeeded": self.get(_fake_history((), db_ok=False, never_had_data=True)),
+            "card unavailable": self.get(_fake_history(history_rows(24)), card_error="connection"),
+        }
+        for label, section in cases.items():
+            with self.subTest(label):
+                self.assertIn(UNAVAILABLE, self.body_region(section))
+                self.assertNotIn("<svg", section)
+                self.assertIn(" hidden", self.switch_open_tag(section))
+                self.assertIn(" hidden", self.disclosure_open_tag(section))
+                self.assertIn(" hidden", self.time_slot(section).split(">", 1)[0])
+                self.assertNotIn("<table", section)
+
+    # --- no rows at all ---
+
+    def test_a_successful_read_with_no_rows_names_the_city_and_draws_no_axes(self):
+        section = self.get(_fake_history(()))
+        self.assertIn(
+            "There are no details to show yet because no rating has been received for Austin.",
+            self.body_region(section),
+        )
+        self.assertNotIn("<svg", section)
+        self.assertNotIn("gridline", section)
+        self.assertIn(" hidden", self.switch_open_tag(section))
+        self.assertIn(" hidden", self.disclosure_open_tag(section))
+        self.assertNotIn("<table", section)
+
+    def test_the_empty_sentence_names_the_city_of_the_page(self):
+        section = self.get(_fake_history(()), slug="corpus-christi")
+        self.assertIn("received for Corpus Christi.", section)
+
+    # --- time lines ---
+
+    def test_a_normal_card_reads_up_to_the_newest_point(self):
+        section = self.get(_fake_history(history_rows(24)))
+        slot = self.time_slot(section)
+        self.assertIn(">Up to 2:00 PM CST</p>", slot)
+        self.assertNotIn(" hidden", slot.split(">", 1)[0])
+
+    def test_a_late_card_keeps_the_chart_and_reads_history_as_of(self):
+        rows = history_rows(24)
+        section = self.get(
+            _fake_history(rows), card_overrides={"age_minutes": 91, "is_stale": True}
+        )
+        self.assertIn(">History as of 2:00 PM CST</p>", self.time_slot(section))
+        svg = one(section, "svg", "data-history-window", "24h")
+        times = re.findall(r'data-point data-time="([^"]+)"', svg)
+        self.assertEqual(times[-1], rows[-1]["valid_time"])
+        self.assertEqual(len(times), 24)
+
+    def test_a_failed_refresh_after_a_success_keeps_the_chart_and_says_so(self):
+        section = self.get(_fake_history(history_rows(24), db_ok=False))
+        self.assertIn(f">History as of 2:00 PM CST.{FAILED_SUFFIX}</p>", self.time_slot(section))
+        self.assertEqual(one(section, "svg", "data-history-window", "24h").count("data-point"), 24)
+        self.assertEqual(len(re.findall(r"data-history-row", section)), 48)
+        self.assertNotIn(" hidden", self.disclosure_open_tag(section))
+
+    def test_the_failed_refresh_sentence_wins_over_late(self):
+        section = self.get(
+            _fake_history(history_rows(24), db_ok=False),
+            card_overrides={"age_minutes": 91, "is_stale": True},
+        )
+        slot = self.time_slot(section)
+        self.assertIn(f">History as of 2:00 PM CST.{FAILED_SUFFIX}</p>", slot)
+
+    # --- captions ---
+
+    def test_el_paso_captions_carry_the_mountain_time_sentence(self):
+        section = self.get(_fake_history(history_rows(24)), slug="el-paso")
+        captions = re.findall(
+            r'<p[^>]*data-detail-slot="history-caption"[^>]*>([^<]*)</p>', section
+        )
+        self.assertEqual(len(captions), 2)
+        for caption in captions:
+            self.assertTrue(caption.endswith(EL_PASO_SENTENCE), caption)
+
+    def test_other_cities_carry_no_mountain_time_sentence(self):
+        section = self.get(_fake_history(history_rows(24)))
+        self.assertNotIn("Mountain Time", section)
+        self.assertIn("Amps per wire, one point per hour. Times in Central Time (CST).", section)
+
+    # --- D-19 / UI-10: no forecast value inside the history section ---
+
+    def test_no_forecast_or_day_ahead_value_appears_inside_the_history_section(self):
+        newest = _fake_newest(
+            row=city_rating_row(
+                forecast_amps=2345, forecast_ci_lower_amps=2111, forecast_ci_upper_amps=2999
+            )
+        )
+        day_ahead = _fake_day_ahead(
+            {"AUSTIN": (upcoming_row("2026-12-03T00:00:00+00:00", forecast_amps=3777),)}
+        )
+        section = self.get(_fake_history(history_rows(24)), newest=newest, day_ahead=day_ahead)
+        for text in ("2,345", "2,111", "2,999", "3,777", "Next hour", "outlook", "Outlook"):
+            with self.subTest(text=text):
+                self.assertNotIn(text, section)
+
+    # --- structure ---
+
+    def test_the_section_hooks_the_refresh_and_script_depend_on_exist(self):
+        section = self.get(_fake_history(history_rows(24)))
+        for hook in (
+            'data-detail-section="history"',
+            "data-history-body",
+            "data-history-tables",
+            "data-history-switch",
+            "data-history-table",
+            'data-detail-slot="history-time"',
+            'data-detail-slot="history-caption"',
+            'data-detail-slot="history-gaps"',
+        ):
+            with self.subTest(hook=hook):
+                self.assertIn(hook, section)
+        self.assertNotIn(" hidden", self.disclosure_open_tag(section))
+        self.assertNotIn(" hidden", self.switch_open_tag(section))
+        self.assertNotIn(" open", self.disclosure_open_tag(section))
