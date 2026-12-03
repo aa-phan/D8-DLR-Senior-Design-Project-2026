@@ -593,3 +593,85 @@ path[data-role="neutral"] {
   color: var(--color-text-muted);
   font-size: var(--text-subhead);
 }
+
+
+/* --- Tomorrow's outlook (DET-04, UI-10). A text table on the page colour inside a dashed border,
+   so it reads as a different kind of data from the history chart (solid border on white, drawn
+   line). Existing tokens only; nothing animates. --- */
+
+.outlook-section {
+  background: var(--color-page);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+}
+
+.outlook-label {
+  margin: var(--space-xs) 0 0 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+/* The time line and the notice slot keep their height empty or filled (D-13). */
+.outlook-time {
+  min-height: var(--space-lg);
+  margin: var(--space-xs) 0 0 0;
+}
+
+.outlook-notice-slot {
+  min-height: var(--space-2xl);
+  margin-top: var(--space-sm);
+  display: flex;
+  align-items: center;
+}
+
+.outlook-caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}
+
+.outlook-empty {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+}
+
+.outlook-state .placeholder-bar {
+  height: calc(var(--space-3xl) * 3);
+}
+
+.outlook-section .table-wrap {
+  margin-top: var(--space-md);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.outlook-table {
+  background: transparent;
+}
+
+.outlook-table th {
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-subhead);
+  font-weight: 600;
+}
+
+.outlook-section .outlook-table tbody tr td {
+  height: 40px;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-divider);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.outlook-footer {
+  margin: var(--space-sm) 0 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}

@@ -12,23 +12,43 @@ Interface (all values are finished strings or None, and a None cell shows the da
 * ``build_outlook(rows, *, elapsed_s, normal_amps)`` -> ``{"rows": [...]}`` where each row has
   ``time`` (the row's own ``valid_time`` string, opaque), ``time_text``, ``predicted``, ``range``
   and ``compared``.
-* ``compose_section(...)`` -> ``state`` and ``model`` (plus the label and sentences the template
-  prints).
+* ``caption(rows, *, city_key)``, ``footer(normal_amps)``, ``time_line_*`` and ``NOTICE_LATE`` --
+  the wording of the section.
+* ``compose_section(...)`` -> ``state`` ("loading", "unavailable", "empty" or "rows"),
+  ``label_hidden``, ``notice``, ``time_line``, ``caption``, ``footer`` and ``model``.
+The Day-ahead group of Technical details is not composed here: it sits in ``views``, beside the
+other Technical formatting.
 """
 
+import math
+
 from dlrcore.formatting import (
+    CENTRAL,
     MAGNITUDE_LIMIT,
     amps_display,
     central_datetime_display,
+    central_time_display,
     headline_for_percent,
     parse_timestamp,
     whole_percent,
 )
 
 LABEL = "Planning estimate, not validated. Does not affect the current rating."
+NOTICE_LATE = "Outlook delayed. Some expected values have not arrived yet."
+EMPTY_TEXT = "No outlook available right now."
 UNAVAILABLE_TEXT = (
     "Details unavailable right now. This page updates automatically when they're back."
 )
+_ISSUED = "Issued {time}"
+_AS_OF = "Outlook as of {time}"
+_REFRESH_FAILED = "Can't refresh right now. This page updates automatically when it's back."
+_EL_PASO_SENTENCE = (
+    " El Paso is on Mountain Time; this page uses Central Time so cities can be compared."
+)
+_CAPTION = (
+    "Predicted amps per wire for each upcoming 6-hour target. Times in Central Time ({zone})."
+)
+_FOOTER = "Compared with the current normal rating, {amps} per wire."
 
 
 def _number(value):
@@ -98,23 +118,143 @@ def build_outlook(rows, *, elapsed_s, normal_amps):
     return {"rows": shown}
 
 
-def compose_section(*, rows, upcoming, normal_amps, **_unused):
-    """The outlook section's context: ``rows`` state with the table, or ``unavailable``.
+def _normal_known(normal_amps):
+    """True when the normal rating is a usable, non-zero number (a percentage can be formed)."""
+    return whole_percent(normal_amps, normal_amps) is not None
 
-    ``rows`` are one city's upcoming rows. ``upcoming`` is the read's envelope as a dict with
-    ``never_had_data`` and ``elapsed_s``, or None while the reader is absent. Unavailable means
-    the read never succeeded.
+
+def footer(normal_amps):
+    """"Compared with the current normal rating, 1,825 A per wire.", or None when unknown."""
+    if not _normal_known(normal_amps):
+        return None
+    return _FOOTER.format(amps=amps_display(normal_amps))
+
+
+def _zone_names(rows):
+    names = set()
+    for row in rows:
+        instant = _instant(row)
+        if instant is None:
+            continue
+        try:
+            names.add(instant.astimezone(CENTRAL).tzname())
+        except (OverflowError, ValueError):
+            continue
+    return names
+
+
+def caption(rows, *, city_key):
+    """The caption under the notice slot: "... Times in Central Time (CST)." plus El Paso's line."""
+    names = _zone_names(rows)
+    if {"CST", "CDT"} <= names:
+        zone = "CST and CDT"
+    else:
+        zone = next(iter(names)) if len(names) == 1 else "CST"
+    text = _CAPTION.format(zone=zone)
+    if city_key == "EL_PASO":
+        text += _EL_PASO_SENTENCE
+    return text
+
+
+def time_line_issued(status_row):
+    """"Issued 6:00 AM CST" from the status row's newest issue time, or None."""
+    time = _issue_time_text(status_row)
+    return None if time is None else _ISSUED.format(time=time)
+
+
+def time_line_failed(status_row, last_success_utc):
+    """"Outlook as of 6:00 AM CST. Can't refresh right now. ..." (D-03, D-23).
+
+    The time is the newest issue time; when there is none, the last successful read time. With
+    neither, the sentence stands without the "as of" clause.
+    """
+    time = _issue_time_text(status_row)
+    if time is None and last_success_utc is not None:
+        time = central_time_display(last_success_utc)
+    if time is None:
+        return _REFRESH_FAILED
+    return f"{_AS_OF.format(time=time)}. {_REFRESH_FAILED}"
+
+
+def _issue_time_text(status_row):
+    if not isinstance(status_row, dict):
+        return None
+    instant = parse_timestamp(status_row.get("newest_issued_at"))
+    return central_time_display(instant) if instant else None
+
+
+def _never_succeeded(envelope):
+    return envelope is None or bool(envelope.get("never_had_data"))
+
+
+def _failed_after_success(envelope):
+    return (
+        envelope is not None
+        and not envelope.get("never_had_data")
+        and not envelope.get("db_ok", True)
+    )
+
+
+def compose_section(
+    *,
+    rows,
+    status_row,
+    upcoming,
+    status,
+    normal_amps,
+    loading,
+    city_key,
+    city_name,
+):
+    """The outlook section's context (UI-SPEC "Tomorrow's outlook", D-03, D-23).
+
+    ``rows`` are one city's upcoming rows and ``status_row`` its one status row (or None).
+    ``upcoming`` and ``status`` are the two reads' envelopes as dicts with ``db_ok``,
+    ``never_had_data``, ``elapsed_s`` and ``last_success_utc``, or None while a reader is absent.
+    ``city_name`` is accepted so the section can name the city; no state needs it yet.
+
+    Returns ``state`` ("loading", "unavailable", "empty" or "rows"), ``label_hidden`` (the label
+    shows in every state but "unavailable"), ``notice``, ``time_line``, ``caption``, ``footer`` and
+    ``model`` (the table rows, rows state only).
     """
     context = {
         "state": "rows",
+        "label_hidden": False,
         "label": LABEL,
-        "unavailable_text": UNAVAILABLE_TEXT,
+        "notice": None,
+        "time_line": None,
+        "caption": None,
+        "footer": None,
         "model": None,
+        "empty_text": EMPTY_TEXT,
+        "unavailable_text": UNAVAILABLE_TEXT,
     }
-    if upcoming is None or upcoming.get("never_had_data"):
-        context["state"] = "unavailable"
+    if loading:
+        context["state"] = "loading"
         return context
-    context["model"] = build_outlook(
-        rows or (), elapsed_s=upcoming.get("elapsed_s"), normal_amps=normal_amps
+    if _never_succeeded(upcoming):
+        context.update(state="unavailable", label_hidden=True)
+        return context
+
+    elapsed_s = upcoming.get("elapsed_s")
+    model = build_outlook(rows or (), elapsed_s=elapsed_s, normal_amps=normal_amps)
+
+    if isinstance(status_row, dict) and status_row.get("is_late") is True:
+        context["notice"] = NOTICE_LATE
+
+    if _failed_after_success(upcoming) or _failed_after_success(status):
+        last_success = upcoming.get("last_success_utc") or (status or {}).get("last_success_utc")
+        context["time_line"] = time_line_failed(status_row, last_success)
+    else:
+        context["time_line"] = time_line_issued(status_row)
+
+    if not model["rows"]:
+        context["state"] = "empty"
+        return context
+
+    context.update(
+        model=model,
+        caption=caption(rows, city_key=city_key),
+        footer=footer(normal_amps),
     )
     return context

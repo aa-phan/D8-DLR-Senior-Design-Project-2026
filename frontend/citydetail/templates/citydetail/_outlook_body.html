@@ -1,0 +1,15 @@
+{% comment %}The outlook body region: the loading block, the state sentence, or the caption, the table
+and the footer. Rendered inside [data-outlook-body] and as the "body" refresh fragment. A missing
+value shows the dash with hidden words, the same markup the Technical details use.{% endcomment %}
+{% if outlook.state == "loading" %}<div class="outlook-state" aria-busy="true"><span class="placeholder-bar" aria-hidden="true"></span></div>
+{% elif outlook.state == "unavailable" %}<p class="section-unavailable">{{ outlook.unavailable_text }}</p>
+{% elif outlook.state == "empty" %}<p class="outlook-empty">{{ outlook.empty_text }}</p>
+{% else %}<p class="outlook-caption" data-detail-slot="outlook-caption">{{ outlook.caption }}</p>
+<div class="table-wrap"><table class="data-table outlook-table">
+<thead><tr><th scope="col">Time</th><th scope="col" class="numeric">Predicted</th><th scope="col">Range</th><th scope="col" class="numeric">Compared with normal</th></tr></thead>
+<tbody>
+{% for row in outlook.model.rows %}<tr data-outlook-row data-time="{{ row.time }}"><td>{% if row.time_text %}{{ row.time_text }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td class="numeric">{% if row.predicted %}{{ row.predicted }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td>{% if row.range %}{{ row.range }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td class="numeric">{% if row.compared %}{{ row.compared }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% if outlook.footer %}<p class="outlook-footer" data-detail-slot="outlook-footer">{{ outlook.footer }}</p>
+{% endif %}{% endif %}
