@@ -79,8 +79,11 @@ _HISTORY_EMPTY = (
     "There are no details to show yet because no rating has been received for {city}."
 )
 
-# The 19 Technical-details fields, grouped (DET-06, D-07). Each entry: (label, column, kind).
-# kind: "text" (as stored), "datetime" (Central + UTC), "mw", "kv", "degrees", "min".
+# The 19 city_rating fields of Technical details, grouped (DET-06, D-07). Each entry:
+# (label, column, kind). kind: "text" (as stored), "datetime" (Central + UTC), "mw", "kv",
+# "degrees", "min". The Day-ahead group (3 more fields, 22 in all) comes from the day-ahead reads,
+# not from the newest row, so ``_day_ahead_group`` builds it and ``_technical_groups`` splices it
+# in between "Forecast" and "Provenance".
 _TECHNICAL_GROUPS = (
     (
         "Weather source",
@@ -207,10 +210,90 @@ def _technical_value(column, kind, row):
     return _as_text(value)
 
 
-def _technical_groups(row):
-    """The 19 fields grouped for the template; each value is a finished string or None (dash)."""
+_DAY_AHEAD_FIELDS = (
+    ("Band source", "band_source"),
+    ("Issued at", "issued_at"),
+    ("Missing targets", "missing_targets"),
+)
+
+
+def _band_sources(rows):
+    """The distinct ``band_source`` values among the city's upcoming rows, in row order, joined by
+    ", "; None when there are none."""
+    seen = []
+    for row in rows:
+        text = _as_text(row.get("band_source")) if isinstance(row, dict) else None
+        if text is not None and text not in seen:
+            seen.append(text)
+    return ", ".join(seen) if seen else None
+
+
+def _time_both(value):
+    """A stored time as "Dec 3, 6:00 AM CST (Dec 3, 12:00 PM UTC)", else None (never raises)."""
+    return _datetime_both(value) if isinstance(value, str) else None
+
+
+def _missing_targets(status_row):
+    """Each missing target as Central plus UTC, joined by "; ". An empty list is the real value
+    "None"; an absent status row, or no list at all, is missing (None, shown as the dash). A target
+    that cannot be read as a time is shown as stored rather than dropped."""
+    if not isinstance(status_row, dict):
+        return None
+    targets = status_row.get("missing_targets")
+    if isinstance(targets, str):
+        return _as_text(targets)
+    if not isinstance(targets, (list, tuple)):
+        return None
+    shown = [_time_both(target) or _as_text(target) for target in targets]
+    shown = [text for text in shown if text is not None]
+    return "; ".join(shown) if shown else "None"
+
+
+def _day_ahead_group(upcoming_rows, status_row, *, never_succeeded):
+    """The Day-ahead group of Technical details (D-07), in the shape ``_technical_groups`` makes.
+
+    The three fields come from two reads: Band source from the city's upcoming rows, Issued at and
+    Missing targets from its status row. Reads that never succeeded (``never_succeeded``) show the
+    dash in all three; after a failed refresh the envelopes keep their last good rows, so the
+    values stay and no note is added (the owner's E6 answer, 02-01 Task 1).
+    """
+    if never_succeeded:
+        upcoming_rows, status_row = (), None
+    values = {
+        "band_source": _band_sources(upcoming_rows),
+        "issued_at": _time_both(status_row.get("newest_issued_at"))
+        if isinstance(status_row, dict)
+        else None,
+        "missing_targets": _missing_targets(status_row),
+    }
+    return {
+        "name": "Day-ahead",
+        "note": None,
+        "fields": [
+            {"label": label, "column": column, "value": values[column]}
+            for label, column in _DAY_AHEAD_FIELDS
+        ],
+    }
+
+
+def _day_ahead_inputs(upcoming, status, key):
+    """One city's upcoming rows and status row, and whether neither read ever succeeded."""
+    rows = getattr(upcoming, "rows_by_city", {}).get(key, ()) if upcoming is not None else ()
+    status_row = getattr(status, "rows_by_city", {}).get(key) if status is not None else None
+    never_succeeded = all(
+        result is None or getattr(result, "never_had_data", False)
+        for result in (upcoming, status)
+    )
+    return rows, status_row, never_succeeded
+
+
+def _technical_groups(row, day_ahead=None):
+    """The 22 fields grouped for the template (the 19 row fields plus the Day-ahead group between
+    "Forecast" and "Provenance"); each value is a finished string or None (dash)."""
     groups = []
     for name, note, fields in _TECHNICAL_GROUPS:
+        if name == "Provenance" and day_ahead is not None:
+            groups.append(day_ahead)
         groups.append(
             {
                 "name": name,
@@ -325,12 +408,13 @@ def _reason_lines(entry):
     return list(reasons) if isinstance(reasons, list) else []
 
 
-def _sections(row, entry, *, late, details_failed, never_succeeded):
+def _sections(row, entry, *, late, details_failed, never_succeeded, day_ahead=None):
     """Build the four-section context of finished display strings.
 
     ``late`` is the card's late/unavailable flag; ``details_failed`` means only this read failed
     with last good values kept; ``never_succeeded`` means the details read never succeeded (or the
     card is unavailable / there is no row) -- then the section bodies show the plain notice.
+    ``day_ahead`` is the finished Day-ahead group of Technical details (``_day_ahead_group``).
     """
     time_source = row.get("valid_time") if isinstance(row, dict) else None
     details_time = central_time_display(parse_timestamp(time_source)) if time_source else None
@@ -361,7 +445,7 @@ def _sections(row, entry, *, late, details_failed, never_succeeded):
         drivers=_drivers(row),
         forecast=_forecast(row, late=late),
         rating_basis=_as_text(row.get("rating_basis")),
-        technical=_technical_groups(row),
+        technical=_technical_groups(row, day_ahead),
     )
     return context
 
@@ -400,8 +484,10 @@ def _read_card(key):
     return payload, entry, loading
 
 
-def _compose_sections(entry, newest, *, loading):
-    """The four sections of finished display strings from one detail read (D-01, D-02).
+def _compose_sections(entry, newest, *, loading, upcoming=None, status=None, key=None):
+    """The four sections of finished display strings from one detail read (D-01, D-02), with the
+    Day-ahead group of Technical details built from the two day-ahead reads (``None`` while a
+    reader is absent).
 
     The ONE composer shared by the page and the refresh endpoint, so both emit identical text.
     banner_for reads only the card read, so it will NOT fire for a detail-only failure (D-03);
@@ -413,12 +499,16 @@ def _compose_sections(entry, newest, *, loading):
     )
     never_succeeded = getattr(newest, "never_had_data", False) or row is None
     late = _card_is_late(entry) or loading
+    if key is None and isinstance(entry, dict):
+        key = entry.get("key")
+    day_ahead_rows, status_row, no_day_ahead = _day_ahead_inputs(upcoming, status, key)
     return _sections(
         row,
         entry,
         late=late,
         details_failed=details_failed,
         never_succeeded=never_succeeded,
+        day_ahead=_day_ahead_group(day_ahead_rows, status_row, never_succeeded=no_day_ahead),
     )
 
 
@@ -612,7 +702,11 @@ def city_detail(request, slug):
         context["unavailable_payload"] = build_unavailable_payload()
 
     newest = _read_newest(key)
-    context["sections"] = _compose_sections(entry, newest, loading=loading)
+    upcoming = _read_upcoming()
+    status = _read_status()
+    context["sections"] = _compose_sections(
+        entry, newest, loading=loading, upcoming=upcoming, status=status, key=key
+    )
     context["history"] = _compose_history(
         entry,
         _read_history(key),
@@ -620,8 +714,8 @@ def city_detail(request, slug):
         selected_window=_selected_window(request),
     )
     context["outlook"] = _compose_outlook(
-        _read_upcoming(),
-        _read_status(),
+        upcoming,
+        status,
         newest,
         loading=loading,
         key=key,
@@ -725,7 +819,14 @@ def city_detail_data(request, slug):
 
     _payload, entry, loading = _read_card(key)
     newest = _read_newest(key)
-    sections = _compose_sections(entry, newest, loading=loading)
+    sections = _compose_sections(
+        entry,
+        newest,
+        loading=loading,
+        upcoming=_read_upcoming(),
+        status=_read_status(),
+        key=key,
+    )
     return JsonResponse(_detail_json(sections, getattr(newest, "row", None)))
 
 
