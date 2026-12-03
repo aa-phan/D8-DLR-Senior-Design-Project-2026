@@ -6,6 +6,8 @@ in tests only. The user-approved guard makes a missing function fall back to the
 empty namespace so the test holds whether or not the real function has landed.
 """
 
+import html
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -66,3 +68,78 @@ class MissingNewestReaderTests(SimpleTestCase):
         response = self._get("/city/atlantis/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content.decode().count("data-city="), 0)
+
+
+# --- Plan 02-06: the history and outlook sections with no reader at all. -----------------------
+
+HISTORY_AND_OUTLOOK_MARKERS = ("data-history-row", "data-outlook-row", "<svg class=\"history-chart\"")
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class MissingHistoryAndOutlookReaderTests(SimpleTestCase):
+    """With an empty datalayer namespace none of the four detail readers exists: both new sections
+    say they are unavailable, the endpoint's blocks hold no data, and nothing raises."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _get(self, path):
+        with mock.patch("dlrcore.supabase.fetch", return_value=_card_rows()):
+            with mock.patch("citydetail.views.datalayer", SimpleNamespace()):
+                return self.client.get(path)
+
+    def test_the_page_sections_show_the_unavailable_sentence_and_no_data(self):
+        from citydetail.outlook import UNAVAILABLE_TEXT
+
+        response = self._get("/city/austin/")
+        self.assertEqual(response.status_code, 200)
+        page = response.content.decode()
+        history = page[page.index('data-detail-section="history"') :]
+        history = history[: history.index('class="detail-section outlook-section"')]
+        outlook = page[page.index('data-detail-section="outlook"') :]
+        outlook = outlook[: outlook.index("</section>")]
+        self.assertIn(UNAVAILABLE.replace("'", "&#x27;"), history)
+        self.assertIn(UNAVAILABLE_TEXT.replace("'", "&#x27;"), outlook)
+        for marker in HISTORY_AND_OUTLOOK_MARKERS:
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, history + outlook)
+
+    def test_the_endpoint_blocks_carry_no_data_and_the_unavailable_markup(self):
+        from citydetail.outlook import UNAVAILABLE_TEXT
+
+        response = self._get("/city/austin/data/")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        # The change value is the state alone: every data part after it is empty.
+        for name, state in (("history", "unavailable"), ("outlook", "unavailable")):
+            with self.subTest(block=name):
+                parts = body[name]["change"].split("|")
+                self.assertEqual(parts[0], state)
+                self.assertEqual([p for p in parts[1:] if p], [])
+                self.assertIsNone(body[name]["time_line"])
+        self.assertIn(UNAVAILABLE, html.unescape(body["history"]["fragments"]["body"]))
+        self.assertEqual(body["history"]["fragments"]["tables"], "")
+        self.assertIs(body["history"]["switch_hidden"], True)
+        self.assertIs(body["history"]["tables_hidden"], True)
+        self.assertEqual(body["history"]["captions"], {"24h": None, "7d": None})
+        self.assertIn(UNAVAILABLE_TEXT, html.unescape(body["outlook"]["fragments"]["body"]))
+        self.assertIs(body["outlook"]["label_hidden"], True)
+        self.assertIsNone(body["outlook"]["notice"])
+
+    def test_the_page_and_the_endpoint_stamp_the_same_values(self):
+        page = self._get("/city/austin/").content.decode()
+        body = self._get("/city/austin/data/").json()
+        for name in ("history", "outlook"):
+            with self.subTest(block=name):
+                stamped = re.search(rf'data-{name}-change="([^"]*)"', page).group(1)
+                self.assertEqual(html.unescape(stamped), body[name]["change"])
+
+    def test_every_known_slug_answers_both_blocks_without_raising(self):
+        for slug in ("austin", "corpus-christi", "midland", "el-paso"):
+            with self.subTest(slug=slug):
+                cache.clear()
+                body = self._get(f"/city/{slug}/data/").json()
+                self.assertEqual(set(body["history"]), {
+                    "change", "time_line", "captions", "switch_hidden", "tables_hidden", "fragments",
+                })
+                self.assertEqual(body["outlook"]["change"].split("|")[0], "unavailable")

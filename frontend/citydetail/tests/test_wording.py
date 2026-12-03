@@ -56,8 +56,12 @@ from dlrcore.tests.test_wording import visible_text, violations
 
 # --- The two exempt regions, as selectors over the rendered HTML. -------------------------------
 
-# Technical details: the whole native <details> element (it never nests another <details>).
-_DETAILS_BLOCK = re.compile(r"<details\b.*?</details>", re.DOTALL | re.IGNORECASE)
+# Technical details: the native <details class="technical"> element only (it never nests another
+# <details>). The history's "Show as table" disclosure (class chart-table) is NOT exempt, so its
+# table is scanned like the rest of the page (ch. 2.3).
+_DETAILS_BLOCK = re.compile(
+    r"<details\b[^>]*\bclass=\"technical\"[^>]*>.*?</details>", re.DOTALL | re.IGNORECASE
+)
 # About this rating: the rating_basis paragraph, found by its data-detail-slot hook (present for
 # both the populated text and the missing-value dash).
 _RATING_BASIS_BODY = re.compile(
@@ -226,10 +230,10 @@ class SelectorScopeTests(SimpleTestCase):
 
     def test_both_exempt_regions_are_actually_removed(self):
         html = self._html(city_rating_row(rating_basis="Zebra basis text 7QX"))
-        self.assertIn("<details", html)
+        self.assertIn('<details class="technical"', html)
         self.assertIn("Zebra basis text 7QX", html)
         stripped = plain_language_html(html)
-        self.assertNotIn("<details", stripped)
+        self.assertNotIn('<details class="technical"', stripped)
         self.assertNotIn("Zebra basis text 7QX", stripped)
         self.assertNotIn("station_id", stripped)
 
@@ -288,3 +292,221 @@ class DetailWordingTests(SimpleTestCase):
                 self.assertEqual(violations(text), [], f"{label}: {text}")
             seen += 1
         self.assertEqual(seen, len(DETAIL_STATES) + 5)
+
+
+# --- Plan 02-06: every Rating history and Tomorrow's outlook state, on the page and in the -------
+# --- endpoint fragments. -------------------------------------------------------------------------
+
+from citydetail.tests.fixtures import (  # noqa: E402
+    HISTORY_BACKFILL_ROWS,
+    HISTORY_SINGLE_ROW,
+    HISTORY_UI09_ROWS,
+    history_rows,
+    status_row,
+    upcoming_row,
+)
+
+_OUTLOOK_TIMES = (
+    "2026-12-03T00:00:00+00:00",
+    "2026-12-03T06:00:00+00:00",
+    "2026-12-03T12:00:00+00:00",
+    "2026-12-03T18:00:00+00:00",
+)
+
+
+def _outlook_reads(city="AUSTIN", count=4, **status_overrides):
+    rows = tuple(upcoming_row(time, city=city) for time in _OUTLOOK_TIMES[:count])
+    return {
+        "upcoming": _fake_day_ahead({city: rows}),
+        "status": _fake_status({city: status_row(city=city, **status_overrides)}),
+    }
+
+
+def _populated(**overrides):
+    """Healthy history and outlook reads for Austin; ``overrides`` replace any one of them."""
+    reads = {"history": _fake_history(rows=HISTORY_UI09_ROWS), **_outlook_reads()}
+    reads.update(overrides)
+    return reads
+
+
+# (label, keyword arguments for ``detail_get`` and ``test_endpoint.data_get``).
+NEW_SECTION_STATES = (
+    ("history UI-09 populated", _populated()),
+    ("history archive rows", _populated(history=_fake_history(rows=HISTORY_BACKFILL_ROWS))),
+    ("history single row", _populated(history=_fake_history(rows=HISTORY_SINGLE_ROW))),
+    ("history 168 rows", _populated(history=_fake_history(rows=history_rows(168)))),
+    ("history zero rows", _populated(history=_fake_history())),
+    (
+        "history never succeeded",
+        _populated(history=_fake_history(db_ok=False, never_had_data=True)),
+    ),
+    (
+        "history failed after success",
+        _populated(history=_fake_history(rows=HISTORY_UI09_ROWS, db_ok=False)),
+    ),
+    (
+        "history Data late card",
+        _populated(card_rows=[ROW_LATE_91], newest=_fake_newest(row=ROW_LATE)),
+    ),
+    (
+        "history loading",
+        {
+            "card_error": "timeout",
+            "newest": _fake_newest(row=None, never_had_data=True, timed_out=True),
+        },
+    ),
+    ("outlook rows", _populated()),
+    ("outlook is late", _populated(**_outlook_reads(is_late=True))),
+    ("outlook empty", _populated(upcoming=_fake_day_ahead())),
+    (
+        "outlook never succeeded",
+        _populated(upcoming=_fake_day_ahead(db_ok=False, never_had_data=True)),
+    ),
+    (
+        "outlook failed after success",
+        _populated(
+            upcoming=_fake_day_ahead(
+                {"AUSTIN": tuple(upcoming_row(time) for time in _OUTLOOK_TIMES)}, db_ok=False
+            )
+        ),
+    ),
+    ("outlook one row", _populated(**_outlook_reads(count=1))),
+    ("El Paso", {"slug": "el-paso", **_outlook_reads(city="EL_PASO")}),
+)  # fmt: skip
+
+
+def new_section_states():
+    """Yield (label, kwargs) for the history and outlook states (shared with the other guards)."""
+    yield from NEW_SECTION_STATES
+
+
+def fragments_of(body):
+    """Every endpoint fragment as (name, markup); a block with no fragments yields nothing."""
+    for block, names in (("history", ("body", "tables")), ("outlook", ("body",))):
+        fragments = body[block]["fragments"]
+        if fragments:
+            for name in names:
+                yield f"{block}.{name}", fragments[name]
+
+
+def _scanned(markup):
+    """Visible text, title and aria-label text of a piece of markup (no exemption at all)."""
+    return visible_text(markup)
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class NewSectionWordingTests(SimpleTestCase):
+    """Rating history and Tomorrow's outlook, in every state, obey ch. 2.3 on the page and in the
+    refresh fragments (SVG text, title and aria-label included)."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_every_new_state_on_the_page_is_free_of_forbidden_wording(self):
+        seen = 0
+        for label, kwargs in new_section_states():
+            with self.subTest(page=label):
+                response = detail_get(self.client, **kwargs)
+                self.assertEqual(response.status_code, 200)
+                text = plain_language_text(response.content.decode())
+                self.assertEqual(violations(text), [], f"{label}: {text}")
+            seen += 1
+        self.assertEqual(seen, len(NEW_SECTION_STATES))
+
+    def test_every_new_state_in_the_endpoint_fragments_is_free_of_forbidden_wording(self):
+        from citydetail.tests.test_endpoint import body_of, data_get
+
+        scanned = 0
+        for label, kwargs in new_section_states():
+            body = body_of(data_get(self.client, **kwargs))
+            for name, markup in fragments_of(body):
+                with self.subTest(state=label, fragment=name):
+                    text = _scanned(markup)
+                    self.assertEqual(violations(text), [], f"{label} {name}: {text}")
+                scanned += 1
+            for name in ("history", "outlook"):
+                with self.subTest(state=label, block=name):
+                    for key in ("time_line", "notice"):
+                        value = body[name].get(key)
+                        if value:
+                            self.assertEqual(violations(value), [], f"{label} {name}.{key}")
+        self.assertGreater(scanned, 20)
+
+    def test_the_history_captions_in_the_endpoint_are_free_of_forbidden_wording(self):
+        from citydetail.tests.test_endpoint import body_of, data_get
+
+        body = body_of(data_get(self.client, **_populated()))
+        for key, caption in body["history"]["captions"].items():
+            with self.subTest(window=key):
+                self.assertTrue(caption)
+                self.assertEqual(violations(caption), [])
+
+    def test_the_fragments_hold_text_the_scan_can_see(self):
+        # The scan means nothing if it reads an empty string.
+        from citydetail.tests.test_endpoint import body_of, data_get
+
+        body = body_of(data_get(self.client, **_populated()))
+        body_text = _scanned(body["history"]["fragments"]["body"])
+        self.assertIn("Weather-based rating", body_text)
+        self.assertIn("Rating history, newest first", _scanned(body["history"]["fragments"]["tables"]))
+        self.assertIn("Predicted", _scanned(body["outlook"]["fragments"]["body"]))
+        # A chart point's aria-label is read too.
+        self.assertRegex(body["history"]["fragments"]["body"], r'aria-label="[^"]+"')
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class NewSectionGuardCanFailTests(SimpleTestCase):
+    """The guard has to be able to fail where the new sections can carry a word."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _page(self, **kwargs):
+        return detail_get(self.client, **(kwargs or _populated())).content.decode()
+
+    def test_show_as_table_disclosure_is_scanned(self):
+        crafted = (
+            '<details class="technical"><summary>Technical details</summary>'
+            "<p>Times in UTC, station_id, dynamic line rating</p></details>"
+            '<details class="chart-table"><summary>Show as table</summary>'
+            '<div data-history-tables><table><tbody><tr><td>fallback hour</td></tr></tbody></table>'
+            "</div></details>"
+        )
+        found = violations(plain_language_text(crafted))
+        # The disclosure's table cell is reported ...
+        self.assertIn("fallback", found)
+        # ... while the Technical details block beside it is still exempt.
+        self.assertNotIn("UTC", found)
+        self.assertNotIn("dynamic", found)
+        # On the real page the disclosure survives the exemption and its table is scanned.
+        stripped = plain_language_html(self._page())
+        self.assertIn('<details class="chart-table"', stripped)
+        self.assertIn("data-history-row", stripped)
+
+    def test_a_forbidden_word_in_the_history_table_is_caught(self):
+        page = self._page()
+        match = re.search(r'<tr data-history-row[^>]*><td>([^<]+)</td>', page)
+        self.assertIsNotNone(match)
+        injected = page.replace(match.group(0), match.group(0) + "<td>dynamic</td>", 1)
+        self.assertTrue(violations(plain_language_text(injected)))
+
+    def test_a_forbidden_word_in_a_history_tooltip_is_caught(self):
+        page = self._page()
+        match = re.search(r'<g data-point [^>]*aria-label="([^"]+)"', page)
+        self.assertIsNotNone(match)
+        injected = page.replace(match.group(1), match.group(1) + " UTC", 1)
+        self.assertTrue(violations(plain_language_text(injected)))
+
+    def test_a_forbidden_word_in_the_outlook_notice_is_caught(self):
+        page = self._page(**_populated(**_outlook_reads(is_late=True)))
+        notice = "Outlook delayed. Some expected values have not arrived yet."
+        self.assertIn(notice, page)
+        self.assertTrue(violations(plain_language_text(page.replace(notice, notice + " fallback"))))
+
+    def test_a_forbidden_word_in_an_endpoint_fragment_is_caught(self):
+        from citydetail.tests.test_endpoint import body_of, data_get
+
+        body = body_of(data_get(self.client, **_populated()))
+        markup = body["outlook"]["fragments"]["body"]
+        self.assertEqual(violations(_scanned(markup)), [])
+        self.assertTrue(violations(_scanned(markup.replace("Predicted", "Predicted UTC"))))

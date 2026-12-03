@@ -16,7 +16,12 @@ from django.test import SimpleTestCase, override_settings
 from citydetail.tests.fixtures import ROW_POPULATED, _fake_newest
 from citydetail.tests.test_endpoint import data_get
 from citydetail.tests.test_view import _APPS
-from citydetail.tests.test_wording import detail_get, detail_responses
+from citydetail.tests.test_wording import (
+    NEW_SECTION_STATES,
+    detail_get,
+    detail_responses,
+    new_section_states,
+)
 from dlrcore.tests.test_no_secret_in_output import HOST, KEY, leaks_in
 
 APP_DIR = Path(__file__).resolve().parents[1]  # frontend/citydetail
@@ -54,6 +59,33 @@ class DetailNoSecretTests(SimpleTestCase):
             with self.subTest(slug=slug):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(leaks_in(response), [])
+
+    def test_no_history_or_outlook_state_leaks_on_the_page_or_in_the_endpoint(self):
+        # Every new state, the page and the endpoint body (the fragments are inside the body).
+        seen = 0
+        for label, kwargs in new_section_states():
+            with self.subTest(state=label):
+                page = detail_get(self.client, **kwargs)
+                self.assertEqual(page.status_code, 200)
+                self.assertEqual(leaks_in(page), [])
+                data = data_get(self.client, **kwargs)
+                self.assertEqual(data.status_code, 200)
+                self.assertEqual(leaks_in(data), [])
+                # The fragments are in the body, so the search above covers them; say so by
+                # checking that this body really carries them.
+                if kwargs.get("slug", "austin") == "austin" and "card_error" not in kwargs:
+                    fragments = data.json()["history"]["fragments"]
+                    self.assertTrue(fragments["body"])
+            seen += 1
+        self.assertEqual(seen, len(NEW_SECTION_STATES))
+
+    def test_a_key_or_host_inside_a_fragment_would_be_found(self):
+        class Fake:
+            content = f'{{"history": {{"fragments": {{"body": "<p>{KEY}</p>"}}}}}}'.encode()
+            headers = {}
+            cookies = {}
+
+        self.assertEqual(len(leaks_in(Fake())), 1)
 
     def test_a_wrong_method_on_the_data_endpoint(self):
         response = data_get(self.client, method="post")

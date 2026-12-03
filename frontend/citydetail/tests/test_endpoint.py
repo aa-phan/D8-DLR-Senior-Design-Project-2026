@@ -580,3 +580,152 @@ class HistoryOutlookBlockTests(SimpleTestCase):
         for query in ("?window=7d", "?x=1&history=evil&city=MIDLAND", "?slug=midland&%00=1"):
             with self.subTest(query=query):
                 self.assertEqual(data_get(self.client, query=query, **_population()).content, plain)
+
+
+# --- Plan 02-06: fragment safety (T-02-14) and the payload budget (T-02-16). ---------------------
+
+from html.parser import HTMLParser  # noqa: E402
+
+_FORBIDDEN_TAGS = {"script", "iframe", "object", "embed"}
+_SCRIPT_LIKE = '<script>alert(1)</script><img src=x onerror=alert(1)> javascript:alert(1) "\'>'
+PAYLOAD_BUDGET_BYTES = 400_000
+
+
+class _Unsafe(HTMLParser):
+    """Collects every forbidden element and every on* attribute in a piece of markup."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _FORBIDDEN_TAGS:
+            self.found.append(f"<{tag}>")
+        for name, value in attrs:
+            if name.lower().startswith("on"):
+                self.found.append(f"{tag} {name}")
+            if value and value.strip().lower().startswith("javascript:"):
+                self.found.append(f"{tag} {name}=javascript:")
+
+    handle_startendtag = handle_starttag
+
+
+def unsafe_in(markup):
+    """What the script's own refusal rule would refuse in ``markup`` (empty when it is safe)."""
+    parser = _Unsafe()
+    parser.feed(markup)
+    parser.close()
+    found = list(parser.found)
+    if "javascript:" in html.unescape(markup).lower():
+        found.append("javascript: text")
+    return found
+
+
+def _hostile_reads():
+    """History, upcoming and status rows whose database text columns all carry script-like text."""
+    rows = [
+        history_row(
+            row["valid_time"],
+            status=_SCRIPT_LIKE,
+            config_fingerprint=_SCRIPT_LIKE + str(index),
+            forecast_model_sha256=_SCRIPT_LIKE,
+            anomaly_model_sha256=_SCRIPT_LIKE,
+            origin=_SCRIPT_LIKE,
+        )
+        for index, row in enumerate(history_rows(24))
+    ]
+    upcoming = tuple(
+        upcoming_row(time, band_source=_SCRIPT_LIKE) for time in _UPCOMING_TIMES
+    )
+    return {
+        "history": _fake_history(rows=rows),
+        "upcoming": _fake_day_ahead({"AUSTIN": upcoming}),
+        "status": _fake_status(
+            {
+                "AUSTIN": status_row(
+                    missing_targets=[_SCRIPT_LIKE], newest_issued_at="2026-12-03T06:03:00+00:00"
+                )
+            }
+        ),
+    }
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class FragmentSafetyTests(SimpleTestCase):
+    def test_the_checker_finds_unsafe_markup(self):
+        for markup in (
+            "<p>ok</p><script>x</script>",
+            "<iframe src=a></iframe>",
+            "<object></object>",
+            "<embed>",
+            '<p onclick="x">a</p>',
+            '<a href=" JavaScript:alert(1)">a</a>',
+            "<p>javascript:alert(1)</p>",
+        ):
+            with self.subTest(markup=markup):
+                self.assertTrue(unsafe_in(markup))
+        self.assertEqual(unsafe_in("<p>Up to 2:00 PM CST</p>"), [])
+
+    def test_no_fragment_has_a_script_element_an_on_attribute_or_a_javascript_url(self):
+        body = body_of(data_get(self.client, **_hostile_reads()))
+        seen = 0
+        for block, names in (("history", ("body", "tables")), ("outlook", ("body",))):
+            for name in names:
+                markup = body[block]["fragments"][name]
+                with self.subTest(fragment=f"{block}.{name}"):
+                    self.assertTrue(markup)
+                    self.assertEqual(unsafe_in(markup), [])
+                seen += 1
+        self.assertEqual(seen, 3)
+
+    def test_the_history_and_outlook_blocks_carry_no_executable_markup_from_database_text(self):
+        # Only these two blocks are inserted as markup. The Technical values (band_source and the
+        # rest) are plain text the script writes with textContent, so they may hold any characters.
+        body = body_of(data_get(self.client, **_hostile_reads()))
+        for name in ("history", "outlook"):
+            for leaf in strings_in(body[name]):
+                if isinstance(leaf, str) and "<" in leaf:
+                    with self.subTest(block=name, prefix=leaf[:30]):
+                        self.assertEqual(unsafe_in(leaf), [])
+        # The same script-like text does reach the plain-text Technical value, escaped by JSON only.
+        values = [f["value"] for g in body["technical"] for f in g["fields"]]
+        self.assertTrue(any(isinstance(v, str) and "<script>" in v for v in values))
+
+    def test_script_like_text_that_is_shown_is_escaped_not_dropped_into_markup(self):
+        # Whatever the sections choose to echo, a raw "<script" can never appear in a fragment.
+        body = body_of(data_get(self.client, **_hostile_reads()))
+        for markup in (
+            body["history"]["fragments"]["body"],
+            body["history"]["fragments"]["tables"],
+            body["outlook"]["fragments"]["body"],
+        ):
+            self.assertNotIn("<script", markup.lower())
+            self.assertNotIn("<img", markup.lower())
+
+    def test_the_page_regions_are_as_safe_as_the_fragments(self):
+        page = detail_get(self.client, **_hostile_reads()).content.decode()
+        for start, end in (
+            ("data-history-body>", '</div>\n<details class="chart-table"'),
+            ("<div data-history-tables>", "</div>\n</details>"),
+            ("<div data-outlook-body>", "</div>\n</section>"),
+        ):
+            region = page[page.index(start) : page.index(end, page.index(start))]
+            self.assertEqual(unsafe_in(region), [])
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class PayloadBudgetTests(SimpleTestCase):
+    def test_a_full_168_row_history_and_four_outlook_rows_stay_under_the_budget(self):
+        reads = _population(history=_fake_history(rows=history_rows(168)))
+        response = data_get(self.client, **reads)
+        size = len(response.content)
+        # Recorded in the plan SUMMARY (RESEARCH Pitfall 12).
+        print(f"\nPAYLOAD_BYTES={size}")
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(size, PAYLOAD_BUDGET_BYTES)
+        body = body_of(response)
+        self.assertEqual(body["history"]["change"].split("|")[0], "chart")
+        self.assertEqual(len(re.findall(r"data-outlook-row", body["outlook"]["fragments"]["body"])), 4)
+
+    def test_the_hostile_text_does_not_inflate_the_body_past_the_budget(self):
+        self.assertLess(len(data_get(self.client, **_hostile_reads()).content), PAYLOAD_BUDGET_BYTES)
