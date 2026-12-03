@@ -63,7 +63,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
   4. History and the day-ahead outlook are visually separate, so neither is read as the other.
   5. The existing `/history/` and `/forecast/` pages are replaced by the detail view or redirect to it.
 
-**Plans**: 5/8 plans executed
+**Plans**: 6/8 plans executed
 **Wave 1**
 - [x] 02-01-PLAN.md — owner decisions (UI-SPEC OI-1, OI-2, E6) + history tracer through the page + pure chart model with every UI-09 rule (DET-03, UI-09)
 - [x] 02-02-PLAN.md — `/history/` and `/forecast/` 301 to `/city/<slug>/`; one-card page kept test-only behind `frontend/testing.py`; Forecast page retired; non-browser shared tests updated (DET-03, DET-04)
@@ -76,7 +76,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 - [x] 02-05-PLAN.md — Tomorrow's outlook table with label, notice and edge states; Day-ahead group of Technical details (22 fields) (DET-04, DATA-04, UI-10)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-06-PLAN.md — refresh endpoint carries history and outlook fragments and change values; five concurrent reads with a UI-18 timing test; guards extended (DATA-04)
+- [x] 02-06-PLAN.md — refresh endpoint carries history and outlook fragments and change values; five concurrent reads with a UI-18 timing test; guards extended (DATA-04)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-07-PLAN.md — detail.js fragment swap with refusal check and deferral; chart.js window switch and roving focus; browser tests and backstop screenshots (DET-03, DATA-04, UI-09, UI-10)
@@ -89,4 +89,4 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Detail view and current conditions | 3/3 | Complete    | 2026-12-02 |
-| 2. History and day-ahead outlook | 5/8 | In Progress | - |
+| 2. History and day-ahead outlook | 6/8 | In Progress | - |

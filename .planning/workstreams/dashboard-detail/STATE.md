@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 02
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-12-03T13:28:56.436Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-12-03T17:44:00.428Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02 execution started
-state_head: c58295bc3cf06fd2eb8150b27ce95ba4ac1512a2
+state_head: a756199b5d02219d49647131d5ec947266f75fe0
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 11
-  completed_plans: 8
+  completed_plans: 9
   percent: 50
 workstream: dashboard-detail
 created: 2026-11-25
@@ -30,7 +30,7 @@ order, ground rules and the starter prompt.
 
 ## Current Position
 
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 8
 Status: Executing Phase 02
 Progress: [█████░░░░░] 50%
@@ -68,16 +68,18 @@ Progress: [█████░░░░░] 50%
 - [Phase 02]: Outlook rows are sorted by their own valid_time and dropped only when the aged lead time (lead_minutes * 60 - elapsed_s) is used up; a missing or unreadable lead_minutes keeps the row, and nothing reads the wall clock (D-20, Pitfall 7)
 - [Phase 02]: Outlook section keeps label, time line and notice slot present in every state (hidden or empty, never removed) and only the upcoming read gates the never-succeeded sentence; the status read alone only empties the notice and time line
 - [Phase 02]: Day-ahead Technical group is built by views._day_ahead_group from the city's own upcoming rows and status row and spliced between Forecast and Provenance; Technical details lists 22 fields on the page and the endpoint (the 19 row fields stay in _TECHNICAL_GROUPS)
+- [Phase 02]: 02-06: change values always start with the section state; unavailable is a state-only string, only an unknown slug is empty
+- [Phase 02]: 02-06: endpoint history fragments render the 24h window; the script re-applies the visitor's window after a swap
 
 ## Progress
 
 **Phases Complete:** 0 of 2
-**Current Plan:** 6
+**Current Plan:** 7
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T13:28:56.084Z
-**Stopped At:** Completed 02-05-PLAN.md
+**Last session:** 2026-12-03T17:44:00.413Z
+**Stopped At:** Completed 02-06-PLAN.md
 **Resume File:** None
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
@@ -96,3 +98,4 @@ DASHBOARD-REQUIREMENTS.md ch. 5.6 and ch. 6.
 | Phase 02 P04 | 13min | 3 tasks | 8 files |
 | Phase 02 P03 | 5min | 3 tasks | 8 files |
 | Phase 02 P05 | 15 min | 3 tasks | 11 files |
+| Phase 02 P06 | 57min | 3 tasks | 8 files |
