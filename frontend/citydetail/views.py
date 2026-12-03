@@ -440,23 +440,38 @@ def _read_history(key):
     return reader(key, history.READ_HOURS)
 
 
-def _compose_history(entry, result):
-    """The history section's context: ``{"available": bool, "model": dict or None}``.
+_WINDOW_KEYS = ("24h", "7d")
+_DEFAULT_WINDOW = "24h"
+
+
+def _selected_window(request):
+    """The window the page opens on: the ``?window=`` value only when it is exactly one of the two
+    keys, otherwise the 24-hour default (D-17, ASVS V5). The raw value is only compared, never
+    stored in the context or printed (T-02-10)."""
+    value = request.GET.get("window")
+    if isinstance(value, str) and value in _WINDOW_KEYS:
+        return value
+    return _DEFAULT_WINDOW
+
+
+def _compose_history(entry, result, *, loading=False, selected_window=_DEFAULT_WINDOW):
+    """The history section's context: ``{"available": bool, "model": dict or None, ...}``.
 
     Unavailable when the read never succeeded (None result or ``never_had_data``) or the card is
     Data unavailable; otherwise the pure chart model built from this one city's rows. A failed
-    refresh after a success still carries the last good rows (D-03).
+    refresh after a success still carries the last good rows (D-03). ``selected_window`` is a
+    whitelisted key (``_selected_window``), so templates compare it and never print request text.
     """
     never_succeeded = result is None or getattr(result, "never_had_data", False)
     card_unavailable = (not isinstance(entry, dict)) or entry.get("state") == "data_unavailable"
     if never_succeeded or card_unavailable:
-        return {"available": False, "model": None}
+        return {"available": False, "model": None, "selected_window": selected_window}
     model = history.build_history(
         getattr(result, "rows", ()),
         city_key=entry.get("key"),
         city_name=entry.get("name"),
     )
-    return {"available": True, "model": model}
+    return {"available": True, "model": model, "selected_window": selected_window}
 
 
 @never_cache
@@ -490,7 +505,12 @@ def city_detail(request, slug):
 
     newest = _read_newest(key)
     context["sections"] = _compose_sections(entry, newest, loading=loading)
-    context["history"] = _compose_history(entry, _read_history(key))
+    context["history"] = _compose_history(
+        entry,
+        _read_history(key),
+        loading=loading,
+        selected_window=_selected_window(request),
+    )
     # The opaque stamp the page was rendered from: the script compares it with each answer so the
     # first poll of an unchanged hour rewrites nothing.
     context["detail_valid_time"] = _opaque_valid_time(getattr(newest, "row", None)) or ""

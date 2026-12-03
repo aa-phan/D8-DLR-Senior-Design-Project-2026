@@ -1,0 +1,12 @@
+{% comment %}The history body region: one chart and one gaps line per window, or the state notice.
+Rendered inside [data-history-body] and as the "body" refresh fragment.{% endcomment %}
+{% if history.available and history.model.has_rows %}<div class="chart-scroll">
+{% for window in history.model.windows %}<svg data-history-window="{{ window.key }}" viewBox="0 0 904 312" width="904" height="312" role="group" aria-label="{{ window.chart_label }}"{% if window.key != history.selected_window %} hidden{% endif %}>
+{% for segment in window.segments %}<path d="{{ segment.d }}" data-role="{{ segment.role }}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+{% endfor %}{% for point in window.points %}<g data-point data-time="{{ point.time }}" data-state="{{ point.state }}" tabindex="0" aria-label="{{ point.label }}"><circle cx="{{ point.x }}" cy="{{ point.y }}" r="4"/></g>
+{% endfor %}</svg>
+{% endfor %}</div>
+{% for window in history.model.windows %}<p class="history-gaps" data-detail-slot="history-gaps" data-history-window="{{ window.key }}"{% if window.key != history.selected_window %} hidden{% endif %}>{{ window.gaps_text }}</p>
+{% endfor %}{% elif history.available %}<p class="section-unavailable">There are no details to show yet because no rating has been received for {{ history.model.city_name }}.</p>
+{% else %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% endif %}
