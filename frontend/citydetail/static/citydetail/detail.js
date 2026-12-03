@@ -310,7 +310,239 @@
     lastTimeLine = line;
   }
 
+  // ---- history and outlook: server-finished markup, swapped only when its change value moves ---
+  //
+  // The two sections arrive as finished markup (autoescaped server templates). Before any of it
+  // touches the page it is parsed into an inert document and checked; one refused or malformed
+  // piece leaves the page and the stored change value alone, so the next poll tries again.
+  // Only the children of the body regions are replaced: the section, the window switch and the
+  // "Show as table" element stay, so the disclosure keeps its open or closed state.
+
+  var BANNED_TAGS = ['script', 'iframe', 'object', 'embed'];
+  var URL_ATTRS = ['href', 'src', 'xlink:href', 'action', 'formaction'];
+  var SWAPPED = 'citydetail:history-swapped';
+  var SCROLLERS = ['.chart-scroll', '.table-scroll'];
+
+  function setText(node, text) {
+    if (node && node.textContent !== text) {
+      node.textContent = text;
+    }
+  }
+
+  function setHidden(node, hide) {
+    if (!node) {
+      return;
+    }
+    if (hide && !node.hasAttribute('hidden')) {
+      node.setAttribute('hidden', '');
+    } else if (!hide && node.hasAttribute('hidden')) {
+      node.removeAttribute('hidden');
+    }
+  }
+
+  // The markup as a fragment of imported nodes, or null when anything in it is refused.
+  function parseMarkup(markup) {
+    var doc;
+    var all;
+    var el;
+    var attr;
+    var name;
+    var kids;
+    var frag;
+    var i;
+    var j;
+    if (!isText(markup)) {
+      return null;
+    }
+    doc = new DOMParser().parseFromString(markup, 'text/html');
+    if (doc.head.children.length > 0) {
+      return null;
+    }
+    all = doc.getElementsByTagName('*');
+    for (i = 0; i < all.length; i += 1) {
+      el = all[i];
+      if (BANNED_TAGS.indexOf(el.localName.toLowerCase()) !== -1) {
+        return null;
+      }
+      for (j = 0; j < el.attributes.length; j += 1) {
+        attr = el.attributes[j];
+        name = attr.name.toLowerCase();
+        if (name.indexOf('on') === 0) {
+          return null;
+        }
+        if (URL_ATTRS.indexOf(name) !== -1 &&
+            attr.value.replace(/[\s\u0000-\u001f]+/g, '').toLowerCase().indexOf('javascript:') === 0) {
+          return null;
+        }
+      }
+    }
+    frag = document.createDocumentFragment();
+    kids = doc.body.childNodes;
+    for (i = 0; i < kids.length; i += 1) {
+      frag.appendChild(document.importNode(kids[i], true));
+    }
+    return frag;
+  }
+
+  // A wide chart or table that was slid sideways keeps its place through a swap.
+  function remember(region) {
+    return SCROLLERS.map(function (selector) {
+      var node = region.querySelector(selector);
+      return node ? node.scrollLeft : 0;
+    });
+  }
+
+  function restore(region, saved) {
+    SCROLLERS.forEach(function (selector, index) {
+      var node = region.querySelector(selector);
+      if (node && saved[index]) {
+        node.scrollLeft = saved[index];
+      }
+    });
+  }
+
+  // pairs: [[region, markup], ...]. Every piece is built and checked first; true when swapped.
+  function swapRegions(pairs) {
+    var frags = [];
+    var saved = [];
+    var i;
+    for (i = 0; i < pairs.length; i += 1) {
+      if (!pairs[i][0]) {
+        return false;
+      }
+      frags.push(parseMarkup(pairs[i][1]));
+      if (!frags[i]) {
+        return false;
+      }
+    }
+    for (i = 0; i < pairs.length; i += 1) {
+      saved.push(remember(pairs[i][0]));
+      pairs[i][0].replaceChildren(frags[i]);
+      restore(pairs[i][0], saved[i]);
+    }
+    return true;
+  }
+
+  // The reader is inside the chart or table, or the pointer is over either: wait a poll.
+  function inUse(body, tables) {
+    var active = document.activeElement;
+    return !!(active && (body.contains(active) || tables.contains(active))) ||
+      body.matches(':hover') || tables.matches(':hover');
+  }
+
+  function maybeText(value) {
+    return value === null || isText(value);
+  }
+
+  function validHistory(h) {
+    return !!(h && typeof h === 'object' && isText(h.change) && maybeText(h.time_line) &&
+      h.captions && typeof h.captions === 'object' &&
+      typeof h.switch_hidden === 'boolean' && typeof h.tables_hidden === 'boolean' &&
+      (h.fragments === null || (h.fragments && isText(h.fragments.body) &&
+        isText(h.fragments.tables))));
+  }
+
+  function validOutlook(o) {
+    return !!(o && typeof o === 'object' && isText(o.change) && maybeText(o.time_line) &&
+      typeof o.label_hidden === 'boolean' && maybeText(o.notice) &&
+      (o.fragments === null || (o.fragments && isText(o.fragments.body))));
+  }
+
+  // The captions sit outside the swapped region: written as text, made when the page was served
+  // without them, taken away when the server sends none. True when one was made.
+  function syncCaptions(sec, captions, before) {
+    var nodes = sec.querySelectorAll('[data-detail-slot="history-caption"]');
+    var have = {};
+    var made = false;
+    var key;
+    var node;
+    var i;
+    for (i = 0; i < nodes.length; i += 1) {
+      key = nodes[i].getAttribute('data-history-window');
+      if (isText(captions[key])) {
+        setText(nodes[i], captions[key]);
+        have[key] = true;
+      } else {
+        sec.removeChild(nodes[i]);
+      }
+    }
+    Object.keys(captions).forEach(function (name) {
+      if (!isText(captions[name]) || have[name]) {
+        return;
+      }
+      node = withSlot(make('p', 'history-caption', captions[name]), 'history-caption');
+      node.setAttribute('data-history-window', name);
+      node.setAttribute('hidden', '');
+      sec.insertBefore(node, before);
+      made = true;
+    });
+    return made;
+  }
+
+  function applyHistory(h) {
+    var sec = section('history');
+    var body;
+    var tables;
+    var made;
+    var swapped = false;
+    if (!sec || !validHistory(h)) {
+      return;
+    }
+    body = sec.querySelector('[data-history-body]');
+    tables = sec.querySelector('[data-history-tables]');
+    setText(sec.querySelector('.details-time'), isText(h.time_line) ? h.time_line : '');
+    setHidden(sec.querySelector('.details-time'), !isText(h.time_line) || h.time_line === '');
+    setHidden(sec.querySelector('[data-history-switch]'), h.switch_hidden);
+    setHidden(sec.querySelector('details.chart-table'), h.tables_hidden);
+    made = body ? syncCaptions(sec, h.captions, body) : false;
+    if (h.fragments && body && tables && h.change !== sec.getAttribute('data-history-change') &&
+        !inUse(body, tables)) {
+      swapped = swapRegions([[body, h.fragments.body], [tables, h.fragments.tables]]);
+      if (swapped) {
+        sec.setAttribute('data-history-change', h.change);
+      }
+    }
+    if (swapped || made) {
+      sec.dispatchEvent(new CustomEvent(SWAPPED, { bubbles: true }));
+    }
+  }
+
+  function applyOutlook(o) {
+    var sec = section('outlook');
+    var note;
+    var has;
+    if (!sec || !validOutlook(o)) {
+      return;
+    }
+    setText(sec.querySelector('[data-detail-slot="outlook-time"]'), isText(o.time_line) ? o.time_line : '');
+    setHidden(sec.querySelector('[data-detail-slot="outlook-label"]'), o.label_hidden);
+    note = sec.querySelector('[data-detail-slot="outlook-notice"] .note');
+    has = isText(o.notice) && o.notice !== '';
+    setText(sec.querySelector('[data-detail-slot="outlook-notice-text"]'), has ? o.notice : '');
+    setHidden(note, !has);
+    if (o.fragments && o.change !== sec.getAttribute('data-outlook-change') &&
+        swapRegions([[sec.querySelector('[data-outlook-body]'), o.fragments.body]])) {
+      sec.setAttribute('data-outlook-change', o.change);
+    }
+  }
+
+  // Each section is applied on its own and neither can stop the other or the poller.
+  function applySections(data) {
+    try {
+      applyHistory(data.history);
+    } catch (ignored) {
+      // The page keeps what it has; the next poll tries again.
+    }
+    try {
+      applyOutlook(data.outlook);
+    } catch (ignored) {
+      // Same: nothing was half-written, because every piece is built before the page is touched.
+    }
+  }
+
   // ---- the answer must have the shape the server promises ------------------------------------
+  // The history and outlook blocks are optional here: a missing or malformed block is skipped by
+  // its own check above and never blocks the four Phase 1 sections.
 
   function validAnswer(data) {
     var d;
@@ -367,6 +599,7 @@
         throw new Error('shape');
       }
       applyData(data);
+      applySections(data);
       return true;
     }).catch(function () {
       // This handler never throws, so the cleanup below always runs and polling goes on.

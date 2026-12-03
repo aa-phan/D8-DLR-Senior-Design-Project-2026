@@ -22,10 +22,13 @@ REQUIRED = (
     "AbortController",
     "visibilitychange",
     "pageshow",
+    "DOMParser",
+    "replaceChildren",
 )
 
-# The script stays small and plain.
-MAX_BYTES = 20 * 1000
+# The script stays small and plain. Phase 2 adds the history and outlook fragment swap (as the
+# shared guard's cap did for live.js), so the cap moves from 20,000 to 24,000 bytes.
+MAX_BYTES = 24 * 1000
 
 
 def code_of(source):
@@ -131,6 +134,30 @@ class DetailScriptSourceTests(SimpleTestCase):
         self.assertNotRegex(self.code, r"details\.(remove|parentNode)")
         self.assertNotRegex(self.code, r"\.(open|removeAttribute\('open'\))")
         self.assertNotIn("setAttribute('open'", self.code)
+
+    def test_the_fragment_swap_refuses_unsafe_markup_before_touching_the_page(self):
+        # UI-SPEC Open Item 2: script, iframe, object, embed, on* attributes and javascript: URLs.
+        for token in ("'script'", "'iframe'", "'object'", "'embed'", "indexOf('on') === 0", "javascript:"):
+            with self.subTest(token=token):
+                self.assertIn(token, self.code)
+        # The markup is parsed into an inert document and imported; it is never assigned as text
+        # to a live element.
+        self.assertIn("parseFromString", self.code)
+        self.assertIn("importNode", self.code)
+
+    def test_only_the_children_of_the_body_regions_are_replaced(self):
+        # The section, the window switch and the Show as table element are never replaced.
+        self.assertEqual(self.code.count("replaceChildren("), 1)
+        for pattern in (r"replaceWith\(", r"replaceChild\(", r"\.remove\(\)", r"\.after\(", r"\.before\("):
+            with self.subTest(pattern=pattern):
+                self.assertIsNone(re.search(pattern, self.code))
+        for selector in ("[data-history-body]", "[data-history-tables]", "[data-outlook-body]"):
+            with self.subTest(selector=selector):
+                self.assertIn(selector, self.code)
+
+    def test_the_script_announces_the_swap_to_the_chart_script(self):
+        self.assertIn("citydetail:history-swapped", self.code)
+        self.assertIn("dispatchEvent", self.code)
 
     def test_the_script_holds_no_state_wording(self):
         for words in (
