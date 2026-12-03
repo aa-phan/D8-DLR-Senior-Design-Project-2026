@@ -404,6 +404,7 @@ class HistoryStateTests(SimpleTestCase):
         newest=None,
         day_ahead=None,
     ):
+        cache.clear()  # one call per read state; the data layer caches between calls
         fetch = (
             {"side_effect": UpstreamError(card_error)}
             if card_error

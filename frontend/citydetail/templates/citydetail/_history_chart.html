@@ -10,7 +10,7 @@ baselines inside the tooltip group, which the model places with a translate.{% e
 {% endfor %}{% for marker in window.markers %}<line data-marker="settings" data-time="{{ marker.time }}" x1="{{ marker.x }}" x2="{{ marker.x }}" y1="24" y2="240"/>
 {% if marker.labelled %}<text x="{{ marker.label_x }}" y="16" text-anchor="{{ marker.anchor }}" class="chart-label">{{ marker.label }}</text>
 {% endif %}{% endfor %}{% for strip in window.archive %}<rect data-archive x="{{ strip.x }}" y="{{ strip.y }}" width="{{ strip.width }}" height="{{ strip.height }}"/>
-{% endfor %}{% if window.archive_label %}<text x="{{ window.archive_label.x }}" y="{{ window.archive_label.y }}" class="chart-label">{{ window.archive_label.text }}</text>
+{% endfor %}{% if window.archive_label %}<text x="{{ window.archive_label.x }}" y="{{ window.archive_label.y }}" class="chart-label chart-label-archive">{{ window.archive_label.text }}</text>
 {% endif %}<line class="axis-baseline" x1="64" x2="840" y1="240" y2="240"/>
 {% for tick in window.ticks %}<line class="tick-mark" x1="{{ tick.x }}" x2="{{ tick.x }}" y1="240" y2="244"/><text class="tick-label" x="{{ tick.label_x }}" y="280" text-anchor="{{ tick.anchor }}">{{ tick.row1 }}</text>{% if tick.row2 %}<text class="tick-label" x="{{ tick.label_x }}" y="304" text-anchor="{{ tick.anchor }}">{{ tick.row2 }}</text>{% endif %}
 {% endfor %}{% for segment in window.segments %}<path d="{{ segment.d }}" data-role="{{ segment.role }}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>

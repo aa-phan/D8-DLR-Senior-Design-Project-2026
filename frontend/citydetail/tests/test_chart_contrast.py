@@ -99,7 +99,9 @@ class HistoryStylesheetTests(SimpleTestCase):
 
     def test_a_hovered_chart_hides_a_focused_points_tooltip(self):
         self.assertIn(":has([data-point]:hover)", self.source)
-        rule = self.rules(".history-chart:has([data-point]:hover) [data-point]:focus [data-tip]")
+        rule = self.rules(
+            ".history-chart:has([data-point]:hover) [data-point]:focus:not(:hover) [data-tip]"
+        )
         self.assertIn("display: none", rule)
 
     def test_the_focus_ring_circle_is_the_visible_focus_indicator(self):

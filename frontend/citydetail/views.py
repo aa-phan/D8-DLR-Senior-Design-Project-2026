@@ -69,6 +69,16 @@ _SECTION_UNAVAILABLE = (
     "Details unavailable right now. This page updates automatically when they're back."
 )
 
+# Rating history time lines and the no-rows sentence (UI-SPEC Copywriting "Rating history").
+_HISTORY_TIME_UP_TO = "Up to {time}"
+_HISTORY_TIME_AS_OF = "History as of {time}"
+_HISTORY_REFRESH_FAILED = (
+    ". Can't refresh right now. This page updates automatically when it's back."
+)
+_HISTORY_EMPTY = (
+    "There are no details to show yet because no rating has been received for {city}."
+)
+
 # The 19 Technical-details fields, grouped (DET-06, D-07). Each entry: (label, column, kind).
 # kind: "text" (as stored), "datetime" (Central + UTC), "mw", "kv", "degrees", "min".
 _TECHNICAL_GROUPS = (
@@ -455,23 +465,63 @@ def _selected_window(request):
 
 
 def _compose_history(entry, result, *, loading=False, selected_window=_DEFAULT_WINDOW):
-    """The history section's context: ``{"available": bool, "model": dict or None, ...}``.
+    """The history section's context (UI-SPEC "Rating history", D-03, D-08, D-09).
 
-    Unavailable when the read never succeeded (None result or ``never_had_data``) or the card is
-    Data unavailable; otherwise the pure chart model built from this one city's rows. A failed
-    refresh after a success still carries the last good rows (D-03). ``selected_window`` is a
+    Returns ``state`` ("loading", "unavailable", "empty" or "chart"), ``time_line`` (a finished
+    string or None), ``notice`` (the sentence the body shows in the unavailable and empty states),
+    ``model`` (the pure chart model, or the empty one), ``captions`` (key -> caption, chart only),
+    ``switch_hidden``, ``tables_hidden`` and ``selected_window``. ``selected_window`` is a
     whitelisted key (``_selected_window``), so templates compare it and never print request text.
+
+    Loading is the card's loading shell. Unavailable is a read that never succeeded (None result
+    or ``never_had_data``) or a Data unavailable card. A failed refresh after a success keeps the
+    last good rows and says so in the time line; that sentence wins over Data late.
     """
+    context = {
+        "state": "chart",
+        "time_line": None,
+        "notice": None,
+        "model": None,
+        "captions": None,
+        "switch_hidden": True,
+        "tables_hidden": True,
+        "selected_window": selected_window,
+    }
+    if loading:
+        context["state"] = "loading"
+        return context
+
     never_succeeded = result is None or getattr(result, "never_had_data", False)
     card_unavailable = (not isinstance(entry, dict)) or entry.get("state") == "data_unavailable"
     if never_succeeded or card_unavailable:
-        return {"available": False, "model": None, "selected_window": selected_window}
+        context.update(state="unavailable", notice=_SECTION_UNAVAILABLE)
+        return context
+
     model = history.build_history(
         getattr(result, "rows", ()),
         city_key=entry.get("key"),
         city_name=entry.get("name"),
     )
-    return {"available": True, "model": model, "selected_window": selected_window}
+    context["model"] = model
+    if not model["has_rows"]:
+        city = entry.get("name") or "this city"
+        context.update(state="empty", notice=_HISTORY_EMPTY.format(city=city))
+        return context
+
+    newest = model["newest_text"]
+    if not getattr(result, "db_ok", True):
+        time_line = _HISTORY_TIME_AS_OF.format(time=newest) + _HISTORY_REFRESH_FAILED
+    elif _card_is_late(entry):
+        time_line = _HISTORY_TIME_AS_OF.format(time=newest)
+    else:
+        time_line = _HISTORY_TIME_UP_TO.format(time=newest)
+    context.update(
+        time_line=time_line,
+        captions={window["key"]: window["caption"] for window in model["windows"]},
+        switch_hidden=False,
+        tables_hidden=False,
+    )
+    return context
 
 
 @never_cache
