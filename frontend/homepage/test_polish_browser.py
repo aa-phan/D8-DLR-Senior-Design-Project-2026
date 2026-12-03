@@ -1,7 +1,7 @@
 """Phase 4 (UI polish): browser checks of the shared shell, from 04-UI-SPEC.md.
 
-The toolbar header and the segmented navigation are measured in headless Chromium on all three
-pages. Plans 04-02 and 04-03 add their own classes here. Run, from ``frontend/``, with::
+The toolbar header and the segmented navigation are measured in headless Chromium on the overview and the one-card
+page (the Forecast page is retired). Plans 04-02 and 04-03 add their own classes here. Run, from ``frontend/``, with::
 
     DLR_SCREENSHOT_DIR=../.planning/workstreams/software-dashboard/phases/04-ui-polish/04-screenshots \\
         .venv/bin/python manage.py test homepage.test_polish_browser --tag browser -v 2
@@ -18,11 +18,11 @@ from playwright.sync_api import expect
 
 from dlrcore.supabase import UpstreamError
 from dlrcore.tests.axe import axe_findings
+from dlrcore.tests.browser import ONE_CARD_URL
 from dlrcore.tests.fixtures import (
     CITY_KEYS,
     ROW_FALLBACK_G4,
     ROW_LATE_91,
-    day_ahead_row,
     row,
     rows_all_states,
 )
@@ -40,7 +40,7 @@ from homepage.test_overview_browser import (
 
 LOG = logging.getLogger(__name__)
 
-PAGES = ("/", "/history/", "/forecast/")
+PAGES = ("/", "/history/")
 SIZES = ((1366, 768), (1920, 1080))
 HEADER_HEIGHT = 52
 SEGMENT_HEIGHT = 28
@@ -60,16 +60,12 @@ class ToolbarTests(OverviewLiveTestCase):
     Overview, History, Forecast control that marks the current page by more than colour."""
 
     def visit(self, path, width=1366, height=768):
-        """Open one of the three pages with the database stubbed."""
+        """Open one of the two pages (the overview, or the one-card page) with the database stubbed."""
         if not hasattr(self, "fetch"):
             self.stub_fetch(rows_all_states())
         if path == "/":
             return self.open(rows_all_states(), width=width, height=height)
-        if path == "/history/":
-            return self.load(city="Austin", width=width, height=height)
-        page = self.new_page(width=width, height=height)
-        page.goto(f"{self.live_server_url}{path}")
-        return page
+        return self.load(city="Austin", width=width, height=height)
 
     def test_the_header_is_one_row_and_52px_tall_on_every_page(self):
         """UI-01, UI-04: the same one-row header height on all three pages at both desk sizes."""
@@ -376,177 +372,20 @@ class HistoryShellTests(LiveTestCase):
         self.scan(page, "History with the database banner")
 
 
-WRAP = ".table-wrap"
-WRAP_STYLE = """el => { const s = getComputedStyle(el);
-                       return {width: el.getBoundingClientRect().width, radius: s.borderTopLeftRadius,
-                               overflow: s.overflowX, scroll: el.scrollWidth, client: el.clientWidth,
-                               tableRight: el.querySelector('table').getBoundingClientRect().right,
-                               wrapRight: el.getBoundingClientRect().right}; }"""
 EMPTY_STYLE = """el => { const s = getComputedStyle(el);
                         return [s.borderTopWidth, s.borderTopLeftRadius, s.paddingTop, s.backgroundColor]; }"""
 CONTROL_STYLE = """el => { const s = getComputedStyle(el);
                          return {background: s.backgroundColor, colour: s.color, height: s.height,
                                  width: el.getBoundingClientRect().width, radius: s.borderTopLeftRadius}; }"""
-PAGE_SCROLL = "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
-WIDTHS = (768, 1024, 1280, 1366, 1920)
-
-
-def forecast_rows():
-    """The four rows the Forecast page shows, as the day-ahead read returns them."""
-    return [
-        day_ahead_row("AUSTIN", f"2026-11-27T2{h}:00:00+00:00", lead_minutes=60 * (h + 1))
-        for h in range(4)
-    ]
-
-
-class ForecastPageMixin:
-    """Open the Forecast page for a city, or with no city, in a fresh browser context."""
-
-    def forecast(self, rows, city="Austin", width=1366, height=768):
-        cache.clear()
-        self.stub_fetch(rows)
-        page = self.new_page(width=width, height=height)
-        suffix = f"?category={city}" if city else ""
-        page.goto(f"{self.live_server_url}/forecast/{suffix}")
-        return page
-
-    def database_banner_on_reload(self, page):
-        """Reload with the database failing: the cached rows stay under the database banner."""
-        self.ttl_zero()
-        self.fetch.side_effect = UpstreamError("connection")
-        page.goto(page.url)
-        expect(self.banners(page)).to_have_count(1)
-        self.assertEqual(self.banners(page).first.get_attribute("data-banner"), "database")
 
 
 @tag("browser")
-class ForecastShellTests(ForecastPageMixin, LiveTestCase):
-    """UI-06, UI-07, UI-08, UI-14, UI-15, E15: the Forecast table in its rounded container, and the
-    boxed empty states, at both desk sizes."""
-
-    def test_the_table_sits_in_a_rounded_container_at_most_960px_wide(self):
-        for width, height in SIZES:
-            with self.subTest(size=f"{width}x{height}"):
-                page = self.forecast(forecast_rows(), width=width, height=height)
-                expect(page.locator(".data-table tbody tr")).to_have_count(4)
-                style = page.locator(WRAP).evaluate(WRAP_STYLE)
-                LOG.info("%sx%s: container %.1f px wide", width, height, style["width"])
-                self.assertLessEqual(style["width"], 960)
-                self.assertEqual(style["radius"], "14px")
-                self.assertEqual(style["overflow"], "hidden")
-                self.assertLessEqual(style["scroll"], style["client"])
-                shot(page, f"forecast-{width}x{height}")
-
-    def test_the_empty_states_are_white_cards_with_14px_corners_and_24px_padding(self):
-        for width, height in SIZES:
-            with self.subTest(size=f"{width}x{height}"):
-                page = self.forecast([], city="", width=width, height=height)
-                box = page.locator("section.empty-state")
-                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
-                self.assertEqual(box.locator("h2").text_content(), "Choose a city")
-                shot(page, f"forecast-empty-{width}x{height}")
-                page = self.load(city="Austin", width=width, height=height)
-                page.goto(f"{self.live_server_url}/history/")
-                box = page.locator("section.empty-state")
-                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
-                shot(page, f"history-empty-{width}x{height}")
-
-    def test_the_no_outlook_state_is_the_same_box(self):
-        page = self.forecast([])
-        box = page.locator("section.empty-state")
-        self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
-        self.assertEqual(
-            box.text_content().strip(), "No day-ahead outlook is available for Austin right now."
-        )
-
-    def test_the_database_banner_keeps_the_four_rows_under_it(self):
-        for width, height in SIZES:
-            with self.subTest(size=f"{width}x{height}"):
-                page = self.forecast(forecast_rows(), width=width, height=height)
-                expect(page.locator(".data-table tbody tr")).to_have_count(4)
-                self.database_banner_on_reload(page)
-                expect(page.locator(".data-table tbody tr")).to_have_count(4)
-                banner = self.banners(page).first.bounding_box()
-                table = page.locator(WRAP).bounding_box()
-                self.assertLessEqual(banner["y"] + banner["height"], table["y"])
-                shot(page, f"forecast-banner-{width}x{height}")
-
-    def test_only_the_caption_and_column_headers_are_below_16px(self):
-        """Owner decision 1: on the Forecast page the caption is 14 px and the column headers
-        13 px; the cells, the notes, the form and the heading are 16 px or more."""
-        page = self.forecast(forecast_rows())
-        expect(page.locator(".data-table tbody tr")).to_have_count(4)
-        sizes = page.evaluate(
-            """() => [...document.querySelectorAll('main *, header *')]
-                 .filter(el => el.getClientRects().length > 0
-                               && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
-                               && !el.closest('.sr-only'))
-                 .map(el => ({tag: el.tagName, size: parseFloat(getComputedStyle(el).fontSize),
-                              text: el.textContent.trim().slice(0, 40)}))"""
-        )
-        small = {"CAPTION": 14, "TH": 13}
-        seen = set()
-        for item in sizes:
-            with self.subTest(tag=item["tag"], text=item["text"]):
-                if item["tag"] in small:
-                    seen.add(item["tag"])
-                    self.assertEqual(item["size"], small[item["tag"]])
-                else:
-                    self.assertGreaterEqual(item["size"], 16)
-        self.assertEqual(seen, set(small))
-
-
-@tag("browser")
-class ForecastNoClipTests(ForecastPageMixin, LiveTestCase):
-    """UI-08, T-04-05: with the widest content the formatter can produce, no Forecast cell is
-    clipped at any viewport width from 768 to 1920."""
-
-    def widest_rows(self):
-        rows = forecast_rows()
-        rows[1] = day_ahead_row(
-            "AUSTIN",
-            "2026-11-27T18:00:00+00:00",
-            forecast_amps=999_999_999,
-            low=999_999_999,
-            high=999_999_999,
-            lead_minutes=1439,
-        )
-        return rows
-
-    def test_nothing_is_clipped_from_768_to_1920(self):
-        page = self.forecast(self.widest_rows(), width=768)
-        expect(page.locator(".data-table tbody tr")).to_have_count(4)
-        # The page lists rows by time, so the 12:00 PM row comes first; find it by its label.
-        widest = page.locator(".data-table tbody tr", has_text="12:00 PM CST").locator("td")
-        self.assertEqual(widest.nth(0).text_content().strip(), "Nov 27, 12:00 PM CST")
-        for index in (1, 2, 3):
-            self.assertEqual(widest.nth(index).text_content().strip(), "999,999,999 A")
-        for width in WIDTHS:
-            with self.subTest(width=width):
-                page.set_viewport_size({"width": width, "height": 768})
-                page.wait_for_timeout(100)
-                style = page.locator(WRAP).evaluate(WRAP_STYLE)
-                LOG.info(
-                    "%s px wide: container scrollWidth %s, clientWidth %s",
-                    width,
-                    style["scroll"],
-                    style["client"],
-                )
-                self.assertLessEqual(style["scroll"], style["client"])
-                self.assertLessEqual(style["tableRight"], style["wrapRight"] + 0.5)
-                scroll, client = page.evaluate(PAGE_SCROLL)
-                self.assertLessEqual(scroll, client)
-                self.assertEqual(style["overflow"], "hidden")
-
-
-@tag("browser")
-class ShellControlTests(ForecastPageMixin, LiveTestCase):
+class ShellControlTests(LiveTestCase):
     """UI-05, UI-16, E16: the 32 px popup select and the system-blue button with the blue focus ring,
-    and axe on the Forecast and empty History variants."""
+    the empty one-card state box, and axe on the empty one-card page."""
 
     def pages(self):
         yield "/history/", self.load(city="Austin")
-        yield "/forecast/", self.forecast(forecast_rows())
 
     def test_the_button_is_system_blue_and_the_select_is_208px_wide(self):
         self.stub_fetch([row()])
@@ -590,13 +429,20 @@ class ShellControlTests(ForecastPageMixin, LiveTestCase):
             ),
         )
 
-    def test_axe_finds_nothing_on_forecast_or_the_empty_history(self):
-        page = self.forecast(forecast_rows())
-        self.scan(page, "Forecast with rows")
-        self.database_banner_on_reload(page)
-        self.scan(page, "Forecast with the database banner")
-        page = self.forecast([], city="")
-        self.scan(page, "Forecast empty")
+    def test_the_empty_state_is_a_white_card_with_14px_corners_and_24px_padding(self):
+        """UI-14: the one-card page with no city named shows the boxed 'Choose a city' state."""
+        self.stub_fetch([row()])
+        for width, height in SIZES:
+            with self.subTest(size=f"{width}x{height}"):
+                page = self.load(city="Austin", width=width, height=height)
+                page.goto(f"{self.live_server_url}{ONE_CARD_URL}")
+                box = page.locator("section.empty-state")
+                self.assertEqual(box.evaluate(EMPTY_STYLE), ["1px", "14px", "24px", WHITE])
+                self.assertEqual(box.locator("h2").text_content(), "Choose a city")
+                shot(page, f"history-empty-{width}x{height}")
+
+    def test_axe_finds_nothing_on_the_empty_one_card_page(self):
+        self.stub_fetch([row()])
         page = self.load(city="Austin")
-        page.goto(f"{self.live_server_url}/history/")
+        page.goto(f"{self.live_server_url}{ONE_CARD_URL}")
         self.scan(page, "History empty")

@@ -12,7 +12,7 @@ from django.test import SimpleTestCase, tag
 
 from . import axe
 from .axe import AXE_PATH, AXE_SRI, AXE_TAGS, axe_findings, sri_of
-from .browser import PlaywrightTestCase
+from .browser import PlaywrightTestCase, one_card_path
 from .fixtures import row
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
@@ -64,7 +64,7 @@ class AxeHelperBrowserTests(PlaywrightTestCase):
     def test_axe_runs_against_a_live_page(self):
         self.stub_fetch([row()])
         page = self.new_page()
-        page.goto(f"{self.live_server_url}/history/?category=Austin")
+        page.goto(f"{self.live_server_url}{one_card_path('Austin')}")
         findings = axe_findings(page)
         # This proves the helper runs. The zero-violation scans of the overview are plan 02-07's.
         found = ", ".join(v["id"] for v in findings["violations"]) or "none"

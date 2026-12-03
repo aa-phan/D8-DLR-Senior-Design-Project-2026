@@ -21,7 +21,7 @@ from dlrcore.payload import build_payload
 from dlrcore.supabase import UpstreamError
 
 from .browser import PlaywrightTestCase, one_card_path
-from .fixtures import CITY_KEYS, ROW_FALLBACK_G4, day_ahead_row, row
+from .fixtures import CITY_KEYS, ROW_FALLBACK_G4, row
 
 START = datetime(2026, 11, 26, 20, 0, tzinfo=timezone.utc)
 AUSTIN = "AUSTIN"
@@ -997,28 +997,6 @@ class LayoutBackstopTests(LiveTestCase):
                 banner = self.banners(page).first.bounding_box()
                 self.assertLessEqual(banner["height"], after[1]["height"])
                 self.shot(page, f"e1-database-banner-{width}")
-
-    def test_e6_the_forecast_table_scrolls_inside_its_wrapper_at_390(self):
-        rows = [
-            day_ahead_row("AUSTIN", f"2026-11-27T2{h}:00:00+00:00", lead_minutes=60 * (h + 1))
-            for h in range(4)
-        ]
-        self.stub_fetch(rows)
-        page = self.new_page(width=390, height=844)
-        page.goto(f"{self.live_server_url}/forecast/?category=Austin")
-        expect(page.locator(".data-table tbody tr")).to_have_count(4)
-        widths = page.evaluate(
-            """() => ({
-              page: document.documentElement.scrollWidth,
-              viewport: document.documentElement.clientWidth,
-              wrap: document.querySelector('.table-wrap').clientWidth,
-              overflow: getComputedStyle(document.querySelector('.table-wrap')).overflowX,
-            })"""
-        )
-        self.assertLessEqual(widths["page"], widths["viewport"])  # no sideways page scroll
-        self.assertLessEqual(widths["wrap"], widths["viewport"])
-        self.assertEqual(widths["overflow"], "auto")
-        self.shot(page, "e6-forecast-390x844")
 
     def reason_layout(self, gates):
         cache.clear()
