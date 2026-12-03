@@ -1,0 +1,21 @@
+{% comment %}One window's chart (UI-09), drawn in the UI-SPEC paint order. Included once per window by
+_history_body.html with the window dict. Every coordinate arrives from history.build_history as a
+string; this template only prints them (D-14). Colour, weight and size come from detail.css, never
+from this markup (D-16). There is no title element and no id attribute in the svg: a title would add
+a second tooltip, and an id would repeat across the two windows. The tip text lines sit at fixed
+baselines inside the tooltip group, which the model places with a translate.{% endcomment %}
+<svg class="history-chart" data-history-window="{{ window.key }}" viewBox="0 0 904 312" width="904" height="312" role="group" aria-label="{{ window.chart_label }}"{% if window.key != history.selected_window %} hidden{% endif %}>
+{% for rect in window.shading %}<rect data-shading x="{{ rect.x }}" y="{{ rect.y }}" width="{{ rect.width }}" height="{{ rect.height }}"/>
+{% endfor %}{% for line in window.gridlines %}<line class="gridline" x1="64" x2="840" y1="{{ line.y }}" y2="{{ line.y }}"/><text class="axis-label" x="56" y="{{ line.y }}" text-anchor="end" dominant-baseline="central">{{ line.label }}</text>
+{% endfor %}{% for marker in window.markers %}<line data-marker="settings" data-time="{{ marker.time }}" x1="{{ marker.x }}" x2="{{ marker.x }}" y1="24" y2="240"/>
+{% if marker.labelled %}<text x="{{ marker.label_x }}" y="16" text-anchor="{{ marker.anchor }}" class="chart-label">{{ marker.label }}</text>
+{% endif %}{% endfor %}{% for strip in window.archive %}<rect data-archive x="{{ strip.x }}" y="{{ strip.y }}" width="{{ strip.width }}" height="{{ strip.height }}"/>
+{% endfor %}{% if window.archive_label %}<text x="{{ window.archive_label.x }}" y="{{ window.archive_label.y }}" class="chart-label chart-label-archive">{{ window.archive_label.text }}</text>
+{% endif %}<line class="axis-baseline" x1="64" x2="840" y1="240" y2="240"/>
+{% for tick in window.ticks %}<line class="tick-mark" x1="{{ tick.x }}" x2="{{ tick.x }}" y1="240" y2="244"/><text class="tick-label" x="{{ tick.label_x }}" y="280" text-anchor="{{ tick.anchor }}">{{ tick.row1 }}</text>{% if tick.row2 %}<text class="tick-label" x="{{ tick.label_x }}" y="304" text-anchor="{{ tick.anchor }}">{{ tick.row2 }}</text>{% endif %}
+{% endfor %}{% for segment in window.segments %}<path d="{{ segment.d }}" data-role="{{ segment.role }}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+{% endfor %}{% for segment in window.normal_segments %}<path class="normal-line" data-normal-line d="{{ segment.d }}" fill="none" stroke-width="1"/>
+{% endfor %}{% if window.normal_label %}{% for line in window.normal_label.lines %}<text x="{{ window.normal_label.x }}" y="{{ line.y }}" class="chart-label">{{ line.text }}</text>
+{% endfor %}{% endif %}{% for dot in window.dots %}<circle data-dot data-kind="{{ dot.kind }}" data-role="{{ dot.role }}" cx="{{ dot.x }}" cy="{{ dot.y }}" r="4"/>
+{% endfor %}{% for point in window.points %}<g data-point data-time="{{ point.time }}" data-state="{{ point.state }}" tabindex="0" role="img" aria-label="{{ point.label }}"><rect class="point-hit" x="{{ point.hit.x }}" y="24" width="{{ point.hit.width }}" height="216" fill="transparent"/><line class="point-cross" x1="{{ point.x }}" x2="{{ point.x }}" y1="24" y2="240"/><circle class="point-ring" cx="{{ point.x }}" cy="{{ point.y }}" r="10" fill="none"/><circle class="point-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="4"/><g data-tip aria-hidden="true" transform="translate({{ point.tip.x }} {{ point.tip.y }})"><rect class="tip-box" x="0" y="0" width="{{ point.tip.width }}" height="{{ point.tip.height }}" rx="6"/>{% for line in point.tip.lines %}<text class="tip-{{ line.kind }}" x="8" y="{% if forloop.counter == 1 %}25{% elif forloop.counter == 2 %}49{% elif forloop.counter == 3 %}73{% elif forloop.counter == 4 %}97{% else %}121{% endif %}">{% if line.missing %}&mdash; {% endif %}{{ line.text }}</text>{% endfor %}</g></g>
+{% endfor %}</svg>

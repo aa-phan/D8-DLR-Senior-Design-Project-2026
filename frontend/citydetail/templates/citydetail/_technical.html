@@ -1,0 +1,29 @@
+{% comment %}DET-06 Technical details. A native <details>/<summary>, collapsed on every full load (no open
+   attribute). Opened, it lists all 22 fields in their UI-SPEC groups with the column
+   name in parentheses; a missing field shows the dash with hidden "No data". Engineering
+   vocabulary is allowed in this section only; the wording guard skips it by selector.{% endcomment %}
+<section class="detail-section" data-detail-section="technical" aria-labelledby="technical-heading">
+<h2 id="technical-heading" class="sr-only">Technical details</h2>
+<p class="details-time" data-detail-slot="technical-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
+{% if sections.unavailable and loading %}<details class="technical">
+<summary>Technical details</summary>
+<div class="technical-body">{% include "citydetail/_section_loading.html" %}</div>
+</details>
+{% elif sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% else %}<details class="technical">
+<summary>Technical details</summary>
+<div class="technical-body">
+{% for group in sections.technical %}<div class="technical-group">
+<p class="technical-group-name">{{ group.name }}</p>
+{% if group.note %}<p class="technical-group-note">{{ group.note }}</p>{% endif %}
+<dl>
+{% for field in group.fields %}<div class="technical-row" data-detail-slot="technical-field" data-detail-column="{{ field.column }}">
+<dt>{{ field.label }} <span class="technical-column">({{ field.column }})</span></dt>
+<dd data-detail-slot="technical-value">{% if field.value is not None %}{{ field.value }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</dd>
+</div>
+{% endfor %}</dl>
+</div>
+{% endfor %}</div>
+</details>
+{% endif %}
+</section>

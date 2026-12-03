@@ -1,0 +1,10 @@
+<div class="banner" data-banner="{{ kind }}">
+<svg class="banner-icon" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+<p>{% if kind == "database" %}
+Can't reach the rating database since <span data-slot="banner-time">{{ time|default_if_none:"" }}</span>. Ratings below are from the last successful update.
+{% elif kind == "never" %}
+Can't reach the rating database. No ratings have been received yet.
+{% else %}
+Can't reach the dashboard server since <span data-slot="banner-time">{{ time|default_if_none:"" }}</span>. Ratings below are from the last successful update.
+{% endif %}</p>
+</div>

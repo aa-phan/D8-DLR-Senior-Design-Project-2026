@@ -1,0 +1,14 @@
+{% comment %}The history body region: one chart and one gaps line per window plus the legend, the
+loading block, or the state notice (each state block holds the region's full height). Rendered inside [data-history-body] and as the "body" refresh fragment.{% endcomment %}
+{% if history.state == "chart" %}<div class="chart-scroll">
+{% for window in history.model.windows %}{% include "citydetail/_history_chart.html" with window=window %}{% endfor %}</div>
+{% for window in history.model.windows %}<p class="history-gaps" data-detail-slot="history-gaps" data-history-window="{{ window.key }}"{% if window.key != history.selected_window %} hidden{% endif %}>{{ window.gaps_text }}</p>
+{% endfor %}<div class="history-legend" data-history-legend>
+<span class="legend-item"><svg class="legend-key" width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" focusable="false"><line class="key-line key-info" x1="0" x2="24" y1="6" y2="6"/></svg><span class="legend-text">Weather-based rating</span></span>
+<span class="legend-item"><svg class="legend-key" width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" focusable="false"><line class="key-line key-caution" x1="0" x2="24" y1="6" y2="6"/><circle class="key-dot key-caution" cx="12" cy="6" r="4"/></svg><span class="legend-text">Below normal</span></span>
+<span class="legend-item"><svg class="legend-key" width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" focusable="false"><rect class="key-swatch" x="0.5" y="0.5" width="23" height="11"/></svg><span class="legend-text">Normal rating in use</span></span>
+<span class="legend-item"><svg class="legend-key" width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" focusable="false"><line class="key-normal" x1="0" x2="24" y1="6" y2="6"/></svg><span class="legend-text">Normal rating</span></span>
+</div>
+{% elif history.state == "loading" %}<div class="history-state" aria-busy="true"><span class="placeholder-bar" aria-hidden="true"></span></div>
+{% else %}<div class="history-state"><p class="section-unavailable">{{ history.notice }}</p></div>
+{% endif %}

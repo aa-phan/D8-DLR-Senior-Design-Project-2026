@@ -1,0 +1,22 @@
+<section class="city-panel" data-city="{{ city.key }}" data-state="{% if loading %}loading{% else %}{{ city.state }}{% endif %}" data-role="{% if loading %}neutral{% else %}{{ city.role }}{% endif %}" aria-labelledby="city-{{ city.key }}-name"{% if loading %} aria-busy="true"{% endif %}>
+<h2 class="city-name" id="city-{{ city.key }}-name">{{ city.name }}</h2>
+{% include "dlrcore/_state_badge.html" %}
+<div class="headline-row">
+<p class="headline" data-slot="headline">{% if not loading %}{{ city.headline }}{% endif %}</p>
+<span class="placeholder-bar" data-slot="placeholder" aria-hidden="true"{% if not loading %} hidden{% endif %}></span>
+</div>
+<p class="amps-line"><span data-slot="amps" title="The current on each wire, not the whole line's total"{% if loading or not city.amps_line %} hidden{% endif %}>{% if city.amps_line and not loading %}{{ city.amps_line }}{% endif %}</span><span class="missing" data-slot="amps-missing" title="No data"{% if loading or city.amps_line %} hidden{% endif %}>&mdash; <span class="sr-only">No data</span></span><span class="placeholder-bar" data-slot="placeholder" aria-hidden="true"{% if not loading %} hidden{% endif %}></span></p>
+<p class="age-line"><span data-slot="age"{% if loading or not city.age_line %} hidden{% endif %}>{% if city.age_line and not loading %}{{ city.age_line }}{% endif %}</span><span class="missing" data-slot="age-missing" title="No data"{% if loading or city.age_line %} hidden{% endif %}>&mdash; <span class="sr-only">No data</span></span><span class="placeholder-bar" data-slot="placeholder" aria-hidden="true"{% if not loading %} hidden{% endif %}></span></p>
+<div class="reasons" data-slot="reasons">
+<p class="reasons-label" data-slot="reasons-label"{% if loading or not city.reasons %} hidden{% endif %}>Reason</p>
+<ul data-slot="reason-list"{% if loading or not city.reasons %} hidden{% endif %}>
+{% if not loading %}{% for reason in city.reasons %}<li data-slot="reason">{{ reason }}</li>
+{% endfor %}{% endif %}<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+</ul>
+</div>
+</section>

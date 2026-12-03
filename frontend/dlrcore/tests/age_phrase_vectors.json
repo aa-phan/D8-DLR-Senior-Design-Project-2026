@@ -1,0 +1,14 @@
+[
+  {"minutes": 0, "short": "just now", "words": "just now"},
+  {"minutes": 1, "short": "1 min ago", "words": "1 minute ago"},
+  {"minutes": 12, "short": "12 min ago", "words": "12 minutes ago"},
+  {"minutes": 59, "short": "59 min ago", "words": "59 minutes ago"},
+  {"minutes": 60, "short": "1 h ago", "words": "1 hour ago"},
+  {"minutes": 61, "short": "1 h 1 min ago", "words": "1 hour 1 minute ago"},
+  {"minutes": 120, "short": "2 h ago", "words": "2 hours ago"},
+  {"minutes": 190, "short": "3 h 10 min ago", "words": "3 hours 10 minutes ago"},
+  {"minutes": 1439, "short": "23 h 59 min ago", "words": "23 hours 59 minutes ago"},
+  {"minutes": 1440, "short": "1 d ago", "words": "1 day ago"},
+  {"minutes": 1500, "short": "1 d 1 h ago", "words": "1 day 1 hour ago"},
+  {"minutes": 1620, "short": "1 d 3 h ago", "words": "1 day 3 hours ago"}
+]

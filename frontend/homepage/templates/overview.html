@@ -1,0 +1,42 @@
+{% extends "dlrcore/base.html" %}
+{% block title %}Line ratings{% endblock %}
+{% block heading %}Line ratings{% endblock %}
+{% block content %}
+<div class="overview-summary">
+<p class="summary-count" data-slot="summary-count">{% if loading %}Loading ratings{% else %}{{ summary_count }}{% endif %}</p>
+<p class="summary-named" data-slot="summary-named">{% if not loading %}{{ summary_named }}{% endif %}</p>
+</div>
+<div class="city-grid">
+{% for card in cards %}{% with city=card.city %}<section class="city-card" data-city="{{ city.key }}" data-state="{% if loading %}loading{% else %}{{ city.state }}{% endif %}" data-role="{% if loading %}neutral{% else %}{{ city.role }}{% endif %}"{% if loading %} aria-busy="true"{% endif %}>
+<a class="city-link" href="{{ card.href }}">
+<div class="card-name-row">
+<h2 class="city-name">{{ city.name }}</h2>
+<span class="provisional-badge" data-slot="provisional" title="Calculated before the latest re-check of the rating method."{% if loading or not city.is_provisional %} hidden{% endif %}>Provisional</span>
+</div>
+{% include "dlrcore/_state_badge.html" %}
+<div class="headline-row">
+<p class="headline" data-slot="headline"><span class="headline-figure" data-slot="headline-figure">{% if not loading %}{{ city.headline_figure }}{% endif %}</span><span class="headline-words" data-slot="headline-words"{% if loading or not city.headline_words %} hidden{% endif %}>{% if not loading and city.headline_words %}{{ city.headline_words }}{% endif %}</span></p>
+<span class="placeholder-bar" data-slot="placeholder" aria-hidden="true"{% if not loading %} hidden{% endif %}></span>
+</div>
+<p class="amps-line"><span data-slot="amps" title="The current on each wire, not the whole line's total"{% if loading or not city.amps_line %} hidden{% endif %}>{% if city.amps_line and not loading %}{{ city.amps_line }}{% endif %}</span><span class="missing" data-slot="amps-missing" title="No data"{% if loading or city.amps_line %} hidden{% endif %}>&mdash; <span class="sr-only">No data</span></span><span class="placeholder-bar" data-slot="placeholder" aria-hidden="true"{% if not loading %} hidden{% endif %}></span></p>
+<p class="age-line"><span data-slot="age"{% if loading or not city.age_line %} hidden{% endif %}>{% if city.age_line and not loading %}{{ city.age_line }}{% endif %}</span><span class="missing" data-slot="age-missing" title="No data"{% if loading or city.age_line %} hidden{% endif %}>&mdash; <span class="sr-only">No data</span></span><span class="placeholder-bar" data-slot="placeholder" aria-hidden="true"{% if not loading %} hidden{% endif %}></span></p>
+<p class="until-line"><span data-slot="until"{% if loading or not city.current_until_display %} hidden{% endif %}>Current until
+<span data-slot="until-time">{% if not loading and city.current_until_display %}{{ city.current_until_display }}{% endif %}</span></span></p>
+<div class="reasons" data-slot="reasons">
+<p class="reasons-label" data-slot="reasons-label"{% if loading or not city.reasons %} hidden{% endif %}>Reason</p>
+<ul data-slot="reason-list"{% if loading or not city.reasons %} hidden{% endif %}>
+{% if not loading %}{% for reason in city.reasons %}<li data-slot="reason">{{ reason }}</li>
+{% endfor %}{% endif %}<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+<li data-slot="reason" hidden></li>
+</ul>
+</div>
+<p class="estimate-label">{{ estimate_label }}</p>
+</a>
+</section>
+{% endwith %}{% endfor %}
+</div>
+{% endblock %}

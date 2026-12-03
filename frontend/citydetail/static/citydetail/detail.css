@@ -1,0 +1,891 @@
+/* Detail-only rules for /city/<slug>/. Uses only the existing custom properties declared in
+   homepage/static/css/style.css: no new hex value, no new font size, no new spacing value
+   (UI-SPEC Stylesheet ownership). The token block stays in style.css. */
+
+/* The column is 960px wide so the history and outlook sections can use the full width; every other
+   child (the card, the note slot and each Phase 1 section) keeps its 640px edge (UI-SPEC Layout
+   locks). */
+.detail-column {
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-3xl);
+}
+
+.detail-column > * {
+  max-width: 640px;
+}
+
+.detail-column > [data-detail-section="history"],
+.detail-column > [data-detail-section="outlook"] {
+  max-width: none;
+}
+
+.detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.back-link {
+  margin: 0;
+}
+
+/* The city selector: the same segmented look as the history window switch, one link per city. */
+.city-switch {
+  display: flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  padding: var(--space-xs);
+  background: var(--color-track);
+  border-radius: var(--radius-track);
+}
+
+.city-switch a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding-inline: var(--space-md);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.city-switch a:hover {
+  background: var(--color-track-hover);
+}
+
+.city-switch a[aria-current="page"] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-segment);
+  text-decoration: underline;
+  text-decoration-color: var(--color-system-blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.city-switch a:focus-visible {
+  outline: 3px solid var(--color-system-blue);
+  outline-offset: 2px;
+}
+
+.back-link a {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link a:hover,
+.back-link a:focus {
+  text-decoration: underline;
+}
+
+/* The note slot always takes its height so a state change moves nothing (D-13). */
+.note-slot {
+  min-height: var(--space-2xl);
+  display: flex;
+  align-items: center;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  width: 100%;
+  background: var(--caution-bg);
+  border: 1px solid var(--caution-edge);
+  border-radius: var(--radius);
+  color: var(--caution-text);
+  font-size: var(--text-body);
+}
+
+.note svg {
+  color: var(--caution-edge);
+  flex: none;
+}
+
+.detail-section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-lg);
+}
+
+.detail-section h2 {
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+
+/* The "Details for" / "Details as of" line always takes its height (D-13). */
+.details-time {
+  min-height: var(--space-lg);
+  margin: var(--space-xs) 0 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-unavailable {
+  margin: var(--space-md) 0 0 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+}
+
+.reason-block {
+  margin-top: var(--space-md);
+}
+
+.reason-label,
+.weather-at-time {
+  font-weight: 600;
+  margin: 0;
+}
+
+.weather-at-time {
+  margin-top: var(--space-md);
+}
+
+.reason-list {
+  margin: var(--space-xs) 0 0 0;
+  padding-left: var(--space-lg);
+}
+
+.no-weather {
+  margin: var(--space-md) 0 0 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+
+.drivers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.driver-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: baseline;
+}
+
+.driver-name {
+  font-weight: 600;
+  font-size: var(--text-body);
+}
+
+.driver-value {
+  font-size: var(--text-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-explanation,
+.driver-note {
+  margin: var(--space-xs) 0 0 0;
+  font-size: var(--text-body);
+}
+
+.driver-note {
+  color: var(--color-text-muted);
+}
+
+.forecast-line,
+.forecast-percent {
+  margin: var(--space-md) 0 0 0;
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-note {
+  margin: var(--space-sm) 0 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}
+
+.about-text {
+  margin: var(--space-md) 0 0 0;
+  font-size: var(--text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.technical {
+  margin-top: var(--space-md);
+}
+
+.technical summary,
+.chart-table summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.technical summary:hover,
+.chart-table summary:hover {
+  border-color: var(--color-text);
+}
+
+.technical-body {
+  margin-top: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.technical-group-name {
+  font-weight: 600;
+  margin: 0;
+}
+
+.technical-group-note {
+  margin: var(--space-xs) 0 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}
+
+.technical-group dl {
+  margin: var(--space-xs) 0 0 0;
+}
+
+.technical-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  min-height: 40px;
+  align-items: center;
+  padding: var(--space-xs) 0;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.technical-row dt {
+  font-weight: 600;
+  font-size: var(--text-body);
+  margin: 0;
+}
+
+.technical-row dd {
+  margin: 0;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.technical-column {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+@media (min-width: 768px) {
+  .technical-row {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+}
+
+
+/* --- Rating history (DET-03, UI-09). Paint comes from existing tokens only; nothing animates. --- */
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  min-height: 40px;
+}
+
+.window-switch {
+  display: flex;
+  box-sizing: border-box;
+  height: 40px;
+  padding: var(--space-xs);
+  background: var(--color-track);
+  border-radius: var(--radius-track);
+}
+
+.window-switch a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 120px;
+  padding-inline: var(--space-md);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.window-switch a:hover {
+  background: var(--color-track-hover);
+}
+
+.window-switch a[aria-current="true"] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-segment);
+  text-decoration: underline;
+  text-decoration-color: var(--color-system-blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.history-caption,
+.history-gaps {
+  margin: var(--space-sm) 0 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-gaps {
+  min-height: var(--space-lg);
+  margin-top: var(--space-md);
+}
+
+.history-body {
+  margin-top: var(--space-md);
+}
+
+/* The loading block and the two notices hold the whole region (chart, gaps line, legend and
+   disclosure), so a state change moves nothing below them (UI-04). */
+.history-state {
+  min-height: 480px;
+}
+
+.history-state .section-unavailable {
+  margin-top: 0;
+}
+
+.history-state .placeholder-bar {
+  height: 312px;
+  border-radius: var(--space-xs);
+}
+
+.chart-scroll {
+  overflow-x: auto;
+}
+
+.history-chart {
+  display: block;
+  width: 904px;
+  height: 312px;
+  font-family: var(--font-body);
+  font-size: var(--text-subhead);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-chart text {
+  fill: var(--color-text-muted);
+}
+
+.history-chart .chart-label {
+  font-weight: 600;
+}
+
+.history-chart .chart-label-archive {
+  fill: var(--color-text);
+}
+
+[data-shading] {
+  fill: var(--neutral-bg);
+}
+
+.gridline {
+  stroke: var(--color-hairline);
+  stroke-width: 1;
+}
+
+.axis-baseline,
+.tick-mark {
+  stroke: var(--color-divider);
+  stroke-width: 1;
+}
+
+[data-marker="settings"] {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+[data-archive] {
+  fill: var(--color-track);
+}
+
+path[data-role="info"] {
+  stroke: var(--info-edge);
+}
+
+path[data-role="caution"] {
+  stroke: var(--caution-edge);
+}
+
+path[data-role="neutral"] {
+  stroke: var(--neutral-edge);
+}
+
+.normal-line {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 6 4;
+}
+
+/* Every dot carries a 2px ring in the surface colour; the stroke is painted first, so only the
+   outer half shows (a 4px stroke gives a 2px ring outside the 4px radius). */
+[data-dot],
+.point-dot {
+  stroke: var(--color-surface);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+[data-dot][data-role="info"] {
+  fill: var(--info-edge);
+}
+
+[data-dot][data-role="caution"],
+[data-point][data-state="below_normal"] .point-dot {
+  fill: var(--caution-edge);
+}
+
+[data-dot][data-role="neutral"],
+[data-point][data-state="normal_in_use"] .point-dot,
+[data-point][data-state=""] .point-dot {
+  fill: var(--neutral-edge);
+}
+
+[data-point][data-state="weather_based"] .point-dot {
+  fill: var(--info-edge);
+}
+
+/* The transparent hit rectangle tiles the plot, so pointing near an hour is enough. */
+.point-hit {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.point-cross,
+.point-ring,
+.point-dot,
+[data-tip] {
+  display: none;
+}
+
+.point-cross {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.point-ring {
+  stroke: var(--color-system-blue);
+  stroke-width: 3;
+}
+
+[data-tip] {
+  pointer-events: none;
+}
+
+.tip-box {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.history-chart .tip-label,
+.history-chart .tip-body {
+  fill: var(--color-text);
+  font-size: var(--text-body);
+}
+
+.history-chart .tip-label {
+  font-weight: 600;
+}
+
+.history-chart .tip-note {
+  fill: var(--color-text-muted);
+}
+
+/* The ring circle is the visible focus indicator for a point, so the group's own outline is off. */
+[data-point]:focus {
+  outline: none;
+}
+
+[data-point]:hover .point-cross,
+[data-point]:focus .point-cross,
+[data-point]:hover .point-ring,
+[data-point]:focus .point-ring,
+[data-point]:hover .point-dot,
+[data-point]:focus .point-dot,
+[data-point]:hover [data-tip],
+[data-point]:focus [data-tip] {
+  display: inline;
+}
+
+/* The ring belongs to focus; a point that is only hovered shows the dot, crosshair and tooltip. */
+[data-point]:hover:not(:focus) .point-ring {
+  display: none;
+}
+
+/* While any point is hovered, a focused point shows no tooltip, so only one is ever visible. */
+.history-chart:has([data-point]:hover) [data-point]:focus:not(:hover) [data-tip] {
+  display: none;
+}
+
+.history-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm) var(--space-md);
+  min-height: 56px;
+  margin-top: var(--space-md);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.legend-key {
+  flex: none;
+}
+
+.legend-text {
+  color: var(--color-text);
+  font-size: var(--text-body);
+}
+
+.key-line {
+  stroke-width: 2;
+}
+
+.key-line.key-info {
+  stroke: var(--info-edge);
+}
+
+.key-line.key-caution {
+  stroke: var(--caution-edge);
+}
+
+.key-dot {
+  fill: var(--caution-edge);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.key-swatch {
+  fill: var(--neutral-bg);
+  stroke: var(--neutral-edge);
+  stroke-width: 1;
+}
+
+.key-normal {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+}
+
+.chart-table {
+  margin-top: var(--space-md);
+}
+
+.chart-table summary:focus-visible,
+.table-scroll:focus-visible {
+  outline: 3px solid var(--color-system-blue);
+  outline-offset: 2px;
+}
+
+.table-scroll {
+  max-height: 400px;
+  overflow: auto;
+  margin-top: var(--space-md);
+}
+
+.history-table caption {
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}
+
+.history-table th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-subhead);
+  font-weight: 600;
+}
+
+.history-table td {
+  height: 40px;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.state-extra {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-subhead);
+}
+
+
+/* --- Tomorrow's outlook (DET-04, UI-10). A text table on the page colour inside a dashed border,
+   so it reads as a different kind of data from the history chart (solid border on white, drawn
+   line). Existing tokens only; nothing animates. --- */
+
+.outlook-section {
+  background: var(--color-page);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+}
+
+.outlook-label {
+  margin: var(--space-xs) 0 0 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+/* The time line and the notice slot keep their height empty or filled (D-13). */
+.outlook-time {
+  min-height: var(--space-lg);
+  margin: var(--space-xs) 0 0 0;
+}
+
+.outlook-notice-slot {
+  min-height: var(--space-2xl);
+  margin-top: var(--space-sm);
+  display: flex;
+  align-items: center;
+}
+
+.outlook-caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}
+
+.outlook-empty {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+}
+
+.outlook-state .placeholder-bar {
+  height: calc(var(--space-3xl) * 3);
+}
+
+.outlook-section .table-wrap {
+  margin-top: var(--space-md);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.outlook-table {
+  background: transparent;
+}
+
+.outlook-table th {
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-subhead);
+  font-weight: 600;
+}
+
+.outlook-section .outlook-table tbody tr td {
+  height: 40px;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-divider);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.outlook-footer {
+  margin: var(--space-sm) 0 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+}
+
+/* A Phase 1 section while the card is still loading: one placeholder bar where the body will go. */
+.section-loading {
+  margin-top: var(--space-md);
+}
+
+.section-loading .placeholder-bar {
+  height: var(--space-2xl);
+}
+
+/* Narrow screens: each outlook row becomes a short stack of "label  value" lines, so all four
+   columns stay in view with no sideways scroll. The header row stays in the accessibility tree
+   (visually hidden, not removed) and each cell names its column. */
+@media (max-width: 767px) {
+  .outlook-section .table-wrap {
+    overflow-x: visible;
+  }
+
+  .outlook-table thead th {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+  }
+
+  .outlook-table,
+  .outlook-table tbody,
+  .outlook-table tr {
+    display: block;
+  }
+
+  .outlook-section .outlook-table tbody tr {
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .outlook-section .outlook-table tbody tr td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-md);
+    height: auto;
+    padding: var(--space-xs) 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .outlook-section .outlook-table tbody tr td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-weight: 600;
+    text-align: left;
+  }
+}
+
+/* The three reading sections are native disclosures: the heading is the summary. Open they look as
+   they always did; the h2 stays a heading inside the summary. */
+.fold-summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.fold-summary h2 {
+  display: inline;
+}
+
+.fold[open] > .fold-summary {
+  margin-bottom: 0;
+}
+
+.fold-summary:focus-visible {
+  outline: 3px solid var(--color-system-blue);
+  outline-offset: 2px;
+}
+
+/* Wide screens (a full-HD window and up): the page becomes a dashboard so the whole city fits one
+   window. The history chart takes the left half; the card and the folded reading sections sit
+   beside it and the outlook below them. detail.js starts the folds closed here; the visitor opens
+   one with its heading. DOM order is unchanged, so reading and Tab order match the single column. */
+@media (min-width: 1600px) {
+  .page:has(> .detail-column) {
+    max-width: none;
+    padding-bottom: var(--space-md);
+  }
+
+  /* The toolbar title lines up with the full-width content edge. */
+  body:has(.detail-column) .site-header {
+    padding-inline: var(--space-xl);
+  }
+
+  body:has(.detail-column) .banner-slot {
+    margin-bottom: 0;
+  }
+
+  .detail-column {
+    max-width: none;
+    margin-bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "back    back    back    back"
+      "history history card    drivers"
+      "history history card    next"
+      "history history card    about"
+      "history history card    tech"
+      "history history note    note"
+      "history history outlook outlook";
+    grid-template-rows: auto auto auto auto auto 1fr;
+    align-items: start;
+    gap: var(--space-sm) var(--space-md);
+  }
+
+  .detail-column > * {
+    max-width: none;
+  }
+
+  .detail-column > .detail-bar { grid-area: back; }
+  .detail-column > .city-panel { grid-area: card; }
+  .detail-column > .note-slot { grid-area: note; }
+  .detail-column > [data-detail-section="drivers"] { grid-area: drivers; }
+  .detail-column > [data-detail-section="forecast"] { grid-area: next; }
+  .detail-column > [data-detail-section="technical"] { grid-area: tech; }
+  .detail-column > [data-detail-section="about"] { grid-area: about; }
+  .detail-column > [data-detail-section="history"] { grid-area: history; }
+  .detail-column > [data-detail-section="outlook"] { grid-area: outlook; }
+
+  .detail-column > .detail-section,
+  .detail-column > .city-panel {
+    padding: var(--space-md);
+  }
+
+  /* The note slot and the outlook notice slot hold no reserved height here: nothing sits below
+     them, so a note appearing only moves the outlook down. */
+  .detail-column > .note-slot,
+  .detail-column .outlook-notice-slot {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  /* Tighter outlook rows, so four upcoming targets still fit the window. */
+  .detail-column .outlook-section .outlook-table tbody tr td {
+    height: 32px;
+    padding-block: var(--space-xs);
+  }
+
+  .detail-column .outlook-section .table-wrap {
+    margin-top: var(--space-sm);
+  }
+
+  /* The chart scales with its column (it has a viewBox), so it never scrolls sideways here. */
+  .detail-column .history-chart {
+    width: 100%;
+    height: auto;
+  }
+
+  .detail-column .history-legend {
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    min-height: 0;
+  }
+}

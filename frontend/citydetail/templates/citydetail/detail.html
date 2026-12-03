@@ -1,0 +1,28 @@
+{% extends "dlrcore/base.html" %}
+{% load static %}
+{% block title %}{% if city %}{{ city.name }} details{% else %}City details{% endif %} - Line ratings{% endblock %}
+{% block heading %}Rating details{% endblock %}
+{% block content %}
+{% comment %}base.html has no head block, so the detail-only stylesheet is linked at the top of content,
+   which browsers accept (RESEARCH Pitfall 8; UI-SPEC Stylesheet ownership).{% endcomment %}
+<link rel="stylesheet" href="{% static 'citydetail/detail.css' %}">
+{% if city %}<script src="{% static 'citydetail/detail.js' %}" defer></script><script src="{% static 'citydetail/chart.js' %}" defer></script><script src="{% static 'citydetail/fold.js' %}" defer></script>{% endif %}
+<div class="detail-column"{% if city %} data-detail-root data-detail-url="{{ detail_data_url }}" data-detail-valid-time="{{ detail_valid_time }}"{% endif %}>
+<div class="detail-bar">
+<p class="back-link"><a href="{% url 'home' %}">Back to ratings</a></p>
+<nav class="city-switch" aria-label="Cities">{% for link in city_links %}<a href="{{ link.href }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.name }}</a>{% endfor %}</nav>
+</div>
+{% if city %}{% include "dlrcore/_city_panel.html" %}
+{% include "citydetail/_note_slot.html" %}
+{% include "citydetail/_drivers.html" %}
+{% include "citydetail/_forecast.html" %}
+{% include "citydetail/_history.html" %}
+{% include "citydetail/_outlook.html" %}
+{% include "citydetail/_about.html" %}
+{% include "citydetail/_technical.html" %}
+{% else %}<section class="empty-state">
+<h2>Choose a city</h2>
+<p>That city was not found. Go back to the ratings and pick one.</p>
+</section>{% endif %}
+</div>
+{% endblock %}

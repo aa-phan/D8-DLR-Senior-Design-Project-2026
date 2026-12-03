@@ -12,12 +12,56 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 load_dotenv()
 
+# True under `manage.py test`. Tests never see a real key or a real database address.
+TESTING = "test" in sys.argv
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = os.getenv("DJANGO_DEBUG", "").lower() in {"1", "true", "yes"}
+
+# The Supabase address and the read-only publishable key come from the environment
+# (python-dotenv fills them from the repo-root .env; it never overrides existing variables).
 SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+
+if TESTING:
+    # Whatever the developer's .env holds, no test can send or print a real key.
+    SUPABASE_URL = "https://supabase.invalid"
+    SUPABASE_PUBLISHABLE_KEY = "TEST-KEY-NOT-REAL"
+
+# Fail at start-up, naming the variable and never its value. An empty string counts as missing.
+_missing = [
+    name
+    for name, value in (
+        ("SUPABASE_URL", SUPABASE_URL),
+        ("SUPABASE_PUBLISHABLE_KEY", SUPABASE_PUBLISHABLE_KEY),
+    )
+    if not value
+]
+if _missing:
+    raise ImproperlyConfigured(
+        f"{' and '.join(_missing)} must be set in the repo-root .env or the host "
+        "environment (see frontend/README.md)."
+    )
+
+# Database client and cache budget (seconds). A tuple timeout is (connect, read).
+# SUPABASE_DEADLINE_S is the total wall-clock limit on one database read as a page sees it.
+# UI-18 asks a page to answer within 5 s and 3.5 s leaves 1.5 s for rendering and the
+# network. The per-receive read timeout alone cannot bound a server that trickles bytes, and
+# the connect timeout does not cover the name lookup, so only a deadline on the whole call
+# bounds the page. Each SUPABASE_TIMEOUT wait stays at or under the deadline, so a silent
+# server ends the request by itself (connect 3.05 s keeps the margin over the 3 s TCP
+# retransmission that requests recommends).
+SUPABASE_TIMEOUT = (3.05, 3.0)
+SUPABASE_DEADLINE_S = 3.5
+DLR_CACHE_TTL_S = 120
+DLR_BACKOFF_S = 60
+DLR_REFRESH_S = 120
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -27,12 +71,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-evdm0ruz+0grds8v2s9n1z%wcnz#mpvi=b4-%b2a7gaqrx0_bc'
+# Only a development or test run may fall back to a fixed, public, non-secret string.
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
+    "dev-and-test-only-not-a-secret" if (DEBUG or TESTING) else None
+)
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is not set. Set it in the repo-root .env or the host "
+        "environment (see frontend/README.md)."
+    )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+] or (["localhost", "127.0.0.1"] if DEBUG else [])
 
 
 # Application definition
@@ -44,7 +97,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'dlrcore',
     'homepage',
+    'citydetail',
 ]
 
 MIDDLEWARE = [
@@ -58,6 +113,7 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'frontend.urls'
+TEST_RUNNER = "frontend.testing.OneCardTestRunner"
 
 TEMPLATES = [
     {
@@ -128,3 +184,13 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Cache
+# One named in-process cache. Entries are stored without expiry; dlrcore.datalayer
+# decides freshness from the monotonic clock, not from cache timeouts.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'dlr-dashboard',
+    }
+}

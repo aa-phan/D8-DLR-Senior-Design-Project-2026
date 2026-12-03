@@ -1,0 +1,28 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Foundation and fail-safe",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Overview page",
+      "status": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Integration and usability review",
+      "status": "in_progress"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 3 of 4 · 67% · ready to verify"
+  },
+  "updated_at": "2026-12-01T03:39:20.765Z"
+}

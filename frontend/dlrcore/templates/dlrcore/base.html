@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Line ratings{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+<header class="site-header">
+<h1>{% block heading %}Line ratings{% endblock %}</h1>
+{% block nav %}<nav aria-label="Pages" class="site-nav">
+<a href="{% url 'home' %}"{% if nav == "home" %} aria-current="page"{% endif %}>Overview</a>
+</nav>{% endblock %}
+</header>
+<main id="main" class="page"{% if live %} data-live-root data-api-url="{% url 'ratings_json' %}" data-generated-display="{{ generated_display }}"{% endif %}>
+<div class="banner-slot" data-slot="banner" role="status" aria-live="polite">{% if banner %}{% include "dlrcore/_banner.html" with kind=banner.kind time=banner.time %}{% endif %}</div>
+{% if live %}<template id="dlr-banner-database">{% include "dlrcore/_banner.html" with kind="database" time="" %}</template>
+<template id="dlr-banner-never">{% include "dlrcore/_banner.html" with kind="never" time="" %}</template>
+<template id="dlr-banner-server">{% include "dlrcore/_banner.html" with kind="server" time="" %}</template>
+<div class="sr-only" data-slot="announcer" aria-live="polite">{% for key in panel_cities %}<p data-announce-city="{{ key }}"></p>{% endfor %}</div>
+{% endif %}{% block content %}{% endblock %}
+{% if payload %}{{ payload|json_script:"dlr-initial-payload" }}{% endif %}
+{% if live and unavailable_payload %}{{ unavailable_payload|json_script:"dlr-unavailable-payload" }}{% endif %}
+</main>
+<script src="{% static 'dlrcore/live.js' %}" defer></script>
+</body>
+</html>

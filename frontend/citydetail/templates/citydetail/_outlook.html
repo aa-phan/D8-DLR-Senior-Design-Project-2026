@@ -1,0 +1,18 @@
+{% comment %}DET-04 Tomorrow's outlook section shell. Every string comes finished from
+outlook.compose_section (via views._compose_outlook); this template only loops and prints, with
+autoescape on and no safe filter. Nothing here is drawn: the outlook is a text table on the page
+colour with a dashed border, so it cannot be mistaken for the history chart (UI-10). The label, the
+time line and the notice slot keep their place in every state (hidden or empty, never removed), so
+a state change moves nothing; the body region is also rendered alone as the "body" refresh
+fragment.{% endcomment %}
+<section class="detail-section outlook-section" data-detail-section="outlook" data-outlook-change="{{ outlook.change }}" id="outlook" aria-labelledby="outlook-heading">
+<h2 id="outlook-heading">Tomorrow's outlook</h2>
+<p class="outlook-label" data-detail-slot="outlook-label"{% if outlook.label_hidden %} hidden{% endif %}>{{ outlook.label }}</p>
+<p class="details-time outlook-time" data-detail-slot="outlook-time">{% if outlook.time_line %}{{ outlook.time_line }}{% endif %}</p>
+<div class="outlook-notice-slot" data-detail-slot="outlook-notice" role="status" aria-live="polite">
+<p class="note"{% if not outlook.notice %} hidden{% endif %}><svg data-icon="clock" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span data-detail-slot="outlook-notice-text">{% if outlook.notice %}{{ outlook.notice }}{% endif %}</span></p>
+</div>
+<div data-outlook-body>
+{% include "citydetail/_outlook_body.html" %}
+</div>
+</section>

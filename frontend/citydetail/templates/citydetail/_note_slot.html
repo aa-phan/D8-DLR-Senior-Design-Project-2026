@@ -1,0 +1,5 @@
+{% comment %}The late / refresh note slot: one note at a time, late first; the height is reserved by CSS
+   (D-13) so a state change moves nothing. Uses data-detail-* hooks only (RESEARCH Pitfall 9).{% endcomment %}
+<div class="note-slot" data-detail-section="note" role="status" aria-live="polite">
+<p class="note" data-detail-slot="note"{% if not sections.note %} hidden{% endif %}><svg data-icon="clock" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span data-detail-slot="note-text">{% if sections.note %}{{ sections.note }}{% endif %}</span></p>
+</div>
