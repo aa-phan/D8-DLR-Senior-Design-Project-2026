@@ -113,6 +113,7 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'frontend.urls'
+TEST_RUNNER = "frontend.testing.OneCardTestRunner"
 
 TEMPLATES = [
     {
