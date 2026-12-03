@@ -9,7 +9,9 @@ Every display string the page shows is composed server-side here; the browser sc
 only writes text and attributes.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.http import JsonResponse
@@ -564,6 +566,35 @@ def _read_status():
     return reader()
 
 
+def _detail_reads(key):
+    """The five reads of the page and the endpoint, run at the same time (UI-18, user decision
+    2026-12-03): the card, the newest row, the history, the upcoming day-ahead rows and the status.
+
+    Each read bounds itself by ``SUPABASE_DEADLINE_S`` and never raises (the shared data layer's
+    contract), so the pool needs no timeout of its own, and a read that does raise propagates
+    exactly as it did when the reads were serial. The helpers are called through the module's
+    globals so tests can patch them. The pool is a context manager, so its threads are gone before
+    this returns; it holds at most five workers per request (T-02-16). Rendering stays in the
+    request thread.
+    """
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        card = pool.submit(_read_card, key)
+        newest = pool.submit(_read_newest, key)
+        history_read = pool.submit(_read_history, key)
+        upcoming = pool.submit(_read_upcoming)
+        status = pool.submit(_read_status)
+        payload, entry, loading = card.result()
+        return SimpleNamespace(
+            payload=payload,
+            entry=entry,
+            loading=loading,
+            newest=newest.result(),
+            history=history_read.result(),
+            upcoming=upcoming.result(),
+            status=status.result(),
+        )
+
+
 def _envelope_of(result):
     """A read's envelope fields as a plain dict for the pure outlook module, or None if absent."""
     if result is None:
@@ -734,7 +765,8 @@ def city_detail(request, slug):
     if key is None:
         return render(request, "citydetail/detail.html", context)
 
-    payload, entry, loading = _read_card(key)
+    reads = _detail_reads(key)
+    payload, entry, loading = reads.payload, reads.entry, reads.loading
     context.update(
         city=entry,
         live=True,
@@ -751,15 +783,13 @@ def city_detail(request, slug):
         context["banner"] = banner_for(payload)
         context["unavailable_payload"] = build_unavailable_payload()
 
-    newest = _read_newest(key)
-    upcoming = _read_upcoming()
-    status = _read_status()
+    newest, upcoming, status = reads.newest, reads.upcoming, reads.status
     context["sections"] = _compose_sections(
         entry, newest, loading=loading, upcoming=upcoming, status=status, key=key
     )
     context["history"] = _compose_history(
         entry,
-        _read_history(key),
+        reads.history,
         loading=loading,
         selected_window=_selected_window(request),
     )
@@ -926,16 +956,15 @@ def city_detail_data(request, slug):
     if key is None:
         return JsonResponse(_detail_json(_empty_sections(), None))
 
-    _payload, entry, loading = _read_card(key)
-    newest = _read_newest(key)
-    upcoming = _read_upcoming()
-    status = _read_status()
+    reads = _detail_reads(key)
+    entry, loading = reads.entry, reads.loading
+    newest, upcoming, status = reads.newest, reads.upcoming, reads.status
     sections = _compose_sections(
         entry, newest, loading=loading, upcoming=upcoming, status=status, key=key
     )
     # The script re-applies the visitor's chosen window after a swap (UI-SPEC Refresh rule 4), so
     # the fragments are always rendered with the default window selected.
-    history_context = _compose_history(entry, _read_history(key), loading=loading)
+    history_context = _compose_history(entry, reads.history, loading=loading)
     outlook_context = _compose_outlook(
         upcoming,
         status,

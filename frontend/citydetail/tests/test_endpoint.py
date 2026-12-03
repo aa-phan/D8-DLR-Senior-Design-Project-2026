@@ -330,7 +330,9 @@ class SharedComposerTests(SimpleTestCase):
             with self.subTest(view=view.__name__):
                 source = inspect.getsource(inspect.unwrap(view))
                 self.assertIn("_compose_sections(", source)
-                self.assertIn("_read_card(", source)
+                # The reads are one concurrent helper shared by both views (plan 02-06).
+                self.assertIn("_detail_reads(", source)
+        self.assertIn("_read_card", inspect.getsource(views._detail_reads))
 
     def test_the_wording_literals_live_in_one_place(self):
         source = inspect.getsource(views)
