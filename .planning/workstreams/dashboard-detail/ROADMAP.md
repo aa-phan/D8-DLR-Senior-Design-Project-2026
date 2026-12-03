@@ -55,6 +55,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 **Goal**: The operator can see how the city's rating moved over the last day or week, and what the planning estimate for tomorrow is, without mistaking either for the current rating.
 **Depends on**: Phase 1.
 **Requirements**: DET-03, DET-04, DATA-04, UI-09, UI-10
+(DATA-04 reworded by D-26: the outlook refreshes with the detail page's 2-minute poll over the shared cache.)
 **Success Criteria** (what must be TRUE):
   1. The history chart's points equal the `city_rating` rows for the city and the chosen window (24 hours or 7 days), following the chart rules of UI-09.
   2. The day-ahead outlook lists every upcoming row for the city with its band, the percentage against the normal rating, the time in Central Time, and the label "Planning estimate, not validated. Does not affect the current rating."
