@@ -32,7 +32,10 @@ from citydetail.tests.fixtures import (
     ROW_MISSING_ALL_DRIVERS,
     ROW_MISSING_ONE_DRIVER,
     ROW_POPULATED,
+    _fake_day_ahead,
+    _fake_history,
     _fake_newest,
+    _fake_status,
     city_rating_row,
     without,
 )
@@ -84,8 +87,24 @@ def plain_language_text(html):
 # --- The detail page in every state. Shared with test_no_secret_in_output. ----------------------
 
 
-def detail_get(client, *, card_rows=None, card_error=None, newest=None, slug="austin"):
-    """One GET of ``/city/<slug>/`` with the card read and ``get_city_newest`` both stubbed."""
+def detail_get(
+    client,
+    *,
+    card_rows=None,
+    card_error=None,
+    newest=None,
+    history=None,
+    upcoming=None,
+    status=None,
+    slug="austin",
+):
+    """One GET of ``/city/<slug>/`` with the card read and every detail read stubbed.
+
+    ``get_city_newest``, ``get_city_history``, ``get_day_ahead_upcoming`` and
+    ``get_day_ahead_status`` are each patched (``create=True``) with an explicit envelope, so no
+    unstubbed read ever reaches the patched ``supabase.fetch`` (RESEARCH Pitfall 13). Pass an
+    envelope to override a default (an empty, healthy one).
+    """
     cache.clear()
     fetch = (
         {"side_effect": UpstreamError(card_error)}
@@ -101,6 +120,17 @@ def detail_get(client, *, card_rows=None, card_error=None, newest=None, slug="au
                 return_value=newest if newest is not None else _fake_newest(row=ROW_POPULATED),
             )
         )
+        for name, result in (
+            ("get_city_history", history if history is not None else _fake_history()),
+            (
+                "get_day_ahead_upcoming",
+                upcoming if upcoming is not None else _fake_day_ahead(),
+            ),
+            ("get_day_ahead_status", status if status is not None else _fake_status()),
+        ):
+            stack.enter_context(
+                mock.patch(f"dlrcore.datalayer.{name}", create=True, return_value=result)
+            )
         return client.get(f"/city/{slug}/")
 
 

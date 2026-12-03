@@ -5,7 +5,7 @@ colour with a dashed border, so it cannot be mistaken for the history chart (UI-
 time line and the notice slot keep their place in every state (hidden or empty, never removed), so
 a state change moves nothing; the body region is also rendered alone as the "body" refresh
 fragment.{% endcomment %}
-<section class="detail-section outlook-section" data-detail-section="outlook" id="outlook" aria-labelledby="outlook-heading">
+<section class="detail-section outlook-section" data-detail-section="outlook" data-outlook-change="{{ outlook.change }}" id="outlook" aria-labelledby="outlook-heading">
 <h2 id="outlook-heading">Tomorrow's outlook</h2>
 <p class="outlook-label" data-detail-slot="outlook-label"{% if outlook.label_hidden %} hidden{% endif %}>{{ outlook.label }}</p>
 <p class="details-time outlook-time" data-detail-slot="outlook-time">{% if outlook.time_line %}{{ outlook.time_line }}{% endif %}</p>

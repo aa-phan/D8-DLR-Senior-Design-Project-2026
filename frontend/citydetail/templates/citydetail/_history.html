@@ -3,7 +3,7 @@ from history.build_history and views._compose_history; the includes below only l
 autoescape on (no safe filter, no title element and no id inside any svg). The two includes are also
 rendered on their own as refresh fragments, so everything that changes between refreshes lives inside
 them. The switch and the details element sit outside the fragments and are only shown or hidden.{% endcomment %}
-<section class="detail-section" data-detail-section="history" id="history" aria-labelledby="history-heading">
+<section class="detail-section" data-detail-section="history" data-history-change="{{ history.change }}" id="history" aria-labelledby="history-heading">
 <div class="history-head">
 <h2 id="history-heading">Rating history</h2>
 <div class="window-switch" role="group" aria-label="History window" data-history-switch{% if history.switch_hidden %} hidden{% endif %}>

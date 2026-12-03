@@ -5,8 +5,10 @@ only. Both database reads are stubbed (``get_city_newest`` is Aaron's function, 
 the endpoint share one section composer, so the strings must match what the page shows.
 """
 
+import html
 import inspect
 import json
+import re
 from contextlib import ExitStack
 from unittest import mock
 
@@ -15,6 +17,7 @@ from django.test import SimpleTestCase, override_settings
 
 from citydetail import views
 from citydetail.tests.fixtures import (
+    NEWEST_HOUR,
     ROW_FALLBACK,
     ROW_FORECAST_COLD_START,
     ROW_MISSING_ALL_DRIVERS,
@@ -24,6 +27,10 @@ from citydetail.tests.fixtures import (
     _fake_newest,
     _fake_status,
     city_rating_row,
+    history_row,
+    history_rows,
+    status_row,
+    upcoming_row,
 )
 from citydetail.tests.test_view import _APPS
 from citydetail.tests.test_wording import detail_get
@@ -45,7 +52,18 @@ KEYS = {
     "forecast",
     "about",
     "technical",
+    "history",
+    "outlook",
 }
+HISTORY_KEYS = {
+    "change",
+    "time_line",
+    "captions",
+    "switch_hidden",
+    "tables_hidden",
+    "fragments",
+}
+OUTLOOK_KEYS = {"change", "time_line", "label_hidden", "notice", "fragments"}
 
 
 def data_get(
@@ -59,6 +77,7 @@ def data_get(
     status=None,
     slug="austin",
     method="get",
+    query="",
 ):
     """One request to ``/city/<slug>/data/`` with the card read and every detail read stubbed.
 
@@ -92,7 +111,7 @@ def data_get(
             stack.enter_context(
                 mock.patch(f"dlrcore.datalayer.{name}", create=True, return_value=result)
             )
-        return getattr(client, method)(f"/city/{slug}/data/")
+        return getattr(client, method)(f"/city/{slug}/data/{query}")
 
 
 def body_of(response):
@@ -346,3 +365,216 @@ class PageAndEndpointAgreeTests(SimpleTestCase):
                 self.assertIn(field["label"], page)
                 if field["value"] is not None:
                     self.assertIn(field["value"], page)
+
+
+# --- Plan 02-06: the history and outlook blocks (D-26, UI-SPEC Open Items 2 and 3). ---------------
+
+_UPCOMING_TIMES = (
+    "2026-12-03T00:00:00+00:00",
+    "2026-12-03T06:00:00+00:00",
+    "2026-12-03T12:00:00+00:00",
+    "2026-12-03T18:00:00+00:00",
+)
+
+
+def _upcoming(count=4):
+    rows = tuple(upcoming_row(time) for time in _UPCOMING_TIMES[:count])
+    return _fake_day_ahead({"AUSTIN": rows})
+
+
+def _status(**overrides):
+    return _fake_status({"AUSTIN": status_row(**overrides)})
+
+
+def _population(**overrides):
+    """The three new reads, populated for Austin; ``overrides`` replace any of them."""
+    reads = {
+        "history": _fake_history(rows=history_rows(24)),
+        "upcoming": _upcoming(),
+        "status": _status(),
+    }
+    reads.update(overrides)
+    return reads
+
+
+def _normalised(markup):
+    return re.sub(r"\s+", " ", markup).strip()
+
+
+def _between(page, start, end):
+    """The page text between two anchors (the include a shell template places on its own line)."""
+    head = page.index(start) + len(start)
+    return page[head : page.index(end, head)]
+
+
+def _attribute(page, name):
+    return re.search(rf'{name}="([^"]*)"', page).group(1)
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class HistoryOutlookBlockTests(SimpleTestCase):
+    """The two additive blocks of the schema-1 body: shape, equality with the page and movement."""
+
+    def test_the_two_blocks_have_the_documented_shape(self):
+        body = body_of(data_get(self.client, **_population()))
+        self.assertEqual(set(body["history"]), HISTORY_KEYS)
+        self.assertEqual(set(body["outlook"]), OUTLOOK_KEYS)
+        self.assertEqual(set(body["history"]["captions"]), {"24h", "7d"})
+        self.assertEqual(set(body["history"]["fragments"]), {"body", "tables"})
+        self.assertEqual(set(body["outlook"]["fragments"]), {"body"})
+        self.assertEqual(body["schema"], 1)
+
+    def test_every_value_in_the_two_blocks_is_a_string_a_bool_or_none(self):
+        states = (
+            _population(),
+            {},
+            _population(history=_fake_history(never_had_data=True, db_ok=False)),
+            _population(upcoming=_upcoming(0)),
+        )
+        for reads in states:
+            body = body_of(data_get(self.client, **reads))
+            for name in ("history", "outlook"):
+                with self.subTest(block=name):
+                    for leaf in strings_in(body[name]):
+                        self.assertTrue(
+                            leaf is None or isinstance(leaf, (str, bool)),
+                            f"a raw value reached the {name} block: {leaf!r}",
+                        )
+
+    def test_the_change_values_and_captions_are_finished_strings(self):
+        body = body_of(data_get(self.client, **_population()))
+        self.assertIsInstance(body["history"]["change"], str)
+        self.assertIn(NEWEST_HOUR, body["history"]["change"])
+        self.assertTrue(body["history"]["change"].startswith("chart|"))
+        self.assertTrue(body["history"]["time_line"].startswith("Up to "))
+        self.assertTrue(body["history"]["captions"]["24h"])
+        self.assertTrue(body["history"]["captions"]["7d"])
+        self.assertIs(body["history"]["switch_hidden"], False)
+        self.assertIs(body["history"]["tables_hidden"], False)
+        self.assertTrue(body["outlook"]["change"].startswith("rows|"))
+        self.assertIn(_UPCOMING_TIMES[0], body["outlook"]["change"])
+        self.assertTrue(body["outlook"]["time_line"].startswith("Issued "))
+        self.assertIs(body["outlook"]["label_hidden"], False)
+        self.assertIsNone(body["outlook"]["notice"])
+
+    def test_the_change_values_equal_the_ones_the_page_renders(self):
+        reads = _population()
+        body = body_of(data_get(self.client, **reads))
+        page = detail_get(self.client, **reads).content.decode()
+        self.assertEqual(
+            html.unescape(_attribute(page, "data-history-change")), body["history"]["change"]
+        )
+        self.assertEqual(
+            html.unescape(_attribute(page, "data-outlook-change")), body["outlook"]["change"]
+        )
+
+    def test_the_change_values_equal_the_page_in_the_states_without_a_chart(self):
+        states = (
+            {},
+            _population(history=_fake_history(never_had_data=True, db_ok=False)),
+            _population(history=_fake_history(db_ok=False, rows=history_rows(24))),
+            _population(upcoming=_upcoming(0)),
+            _population(status=_status(is_late=True)),
+        )
+        for reads in states:
+            body = body_of(data_get(self.client, **reads))
+            page = detail_get(self.client, **reads).content.decode()
+            with self.subTest(history=body["history"]["change"], outlook=body["outlook"]["change"]):
+                self.assertEqual(
+                    html.unescape(_attribute(page, "data-history-change")),
+                    body["history"]["change"],
+                )
+                self.assertEqual(
+                    html.unescape(_attribute(page, "data-outlook-change")),
+                    body["outlook"]["change"],
+                )
+
+    def test_the_fragments_equal_the_pages_regions(self):
+        reads = _population()
+        body = body_of(data_get(self.client, **reads))
+        page = detail_get(self.client, **reads).content.decode()
+        regions = (
+            (
+                body["history"]["fragments"]["body"],
+                _between(page, "data-history-body>", '</div>\n<details class="chart-table"'),
+            ),
+            (
+                body["history"]["fragments"]["tables"],
+                _between(page, "<div data-history-tables>", "</div>\n</details>"),
+            ),
+            (
+                body["outlook"]["fragments"]["body"],
+                _between(page, "<div data-outlook-body>", "</div>\n</section>"),
+            ),
+        )
+        for fragment, region in regions:
+            self.assertTrue(_normalised(fragment))
+            self.assertEqual(_normalised(fragment), _normalised(region))
+
+    def test_two_consecutive_answers_for_unchanged_reads_have_equal_change_values(self):
+        first = body_of(data_get(self.client, **_population()))
+        second = body_of(data_get(self.client, **_population()))
+        self.assertEqual(first["history"]["change"], second["history"]["change"])
+        self.assertEqual(first["outlook"]["change"], second["outlook"]["change"])
+
+    def test_a_newer_history_row_changes_only_the_history_value(self):
+        before = body_of(data_get(self.client, **_population()))
+        newer = history_rows(24) + [
+            history_row("2026-12-02T21:00:00+00:00"),
+        ]
+        after = body_of(
+            data_get(self.client, **_population(history=_fake_history(rows=newer)))
+        )
+        self.assertNotEqual(before["history"]["change"], after["history"]["change"])
+        self.assertEqual(before["outlook"]["change"], after["outlook"]["change"])
+
+    def test_a_row_leaving_the_upcoming_list_changes_only_the_outlook_value(self):
+        before = body_of(data_get(self.client, **_population()))
+        after = body_of(data_get(self.client, **_population(upcoming=_upcoming(0))))
+        self.assertNotEqual(before["outlook"]["change"], after["outlook"]["change"])
+        self.assertEqual(before["history"]["change"], after["history"]["change"])
+        # Only the first of the four rows leaves: the count and the first time both move.
+        rest = _fake_day_ahead(
+            {"AUSTIN": tuple(upcoming_row(time) for time in _UPCOMING_TIMES[1:])}
+        )
+        shifted = body_of(data_get(self.client, **_population(upcoming=rest)))
+        self.assertNotEqual(before["outlook"]["change"], shifted["outlook"]["change"])
+        self.assertEqual(before["history"]["change"], shifted["history"]["change"])
+
+    def test_is_late_flipping_changes_only_the_outlook_value(self):
+        before = body_of(data_get(self.client, **_population()))
+        late = body_of(data_get(self.client, **_population(status=_status(is_late=True))))
+        self.assertNotEqual(before["outlook"]["change"], late["outlook"]["change"])
+        self.assertEqual(before["history"]["change"], late["history"]["change"])
+        self.assertTrue(late["outlook"]["notice"].startswith("Outlook delayed"))
+
+    def test_a_newer_issue_time_changes_the_outlook_value(self):
+        before = body_of(data_get(self.client, **_population()))
+        newer = body_of(
+            data_get(
+                self.client,
+                **_population(status=_status(newest_issued_at="2026-12-03T06:03:00+00:00")),
+            )
+        )
+        self.assertNotEqual(before["outlook"]["change"], newer["outlook"]["change"])
+
+    def test_an_unknown_slug_carries_both_blocks_with_empty_changes_and_no_fragments(self):
+        body = body_of(self.client.get("/city/atlantis/data/"))
+        self.assertEqual(set(body), KEYS)
+        self.assertEqual(body["history"]["change"], "")
+        self.assertEqual(body["outlook"]["change"], "")
+        self.assertIsNone(body["history"]["fragments"])
+        self.assertIsNone(body["outlook"]["fragments"])
+        self.assertEqual(set(body["history"]), HISTORY_KEYS)
+        self.assertEqual(set(body["outlook"]), OUTLOOK_KEYS)
+
+    def test_the_exact_key_set_is_still_checked_with_set_equality(self):
+        source = inspect.getsource(DetailEndpointContractTests)
+        self.assertIn("assertEqual(set(body), KEYS)", source)
+        self.assertLessEqual({"history", "outlook"}, KEYS)
+
+    def test_a_query_string_changes_nothing_in_the_body(self):
+        plain = data_get(self.client, **_population()).content
+        for query in ("?window=7d", "?x=1&history=evil&city=MIDLAND", "?slug=midland&%00=1"):
+            with self.subTest(query=query):
+                self.assertEqual(data_get(self.client, query=query, **_population()).content, plain)

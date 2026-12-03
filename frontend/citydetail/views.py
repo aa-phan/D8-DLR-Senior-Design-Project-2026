@@ -14,6 +14,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
@@ -575,18 +576,54 @@ def _envelope_of(result):
     }
 
 
+def _opaque(value):
+    """A stored value as an opaque string for a change value (only ever compared); "" when missing."""
+    return "" if value is None else str(value)
+
+
+def history_change(composed):
+    """The history section's opaque change value (D-26): its state, the newest ``valid_time`` and
+    the finished time line, joined with "|" (a missing part is an empty string). The script only
+    compares it with the one the page was rendered from; it is never a key or a parameter."""
+    model = composed.get("model")
+    newest = model.get("newest_valid_time") if isinstance(model, dict) else None
+    return "|".join((_opaque(composed.get("state")), _opaque(newest), _opaque(composed.get("time_line"))))
+
+
+def outlook_change(composed):
+    """The outlook section's opaque change value (D-26): its state, the newest issue time,
+    ``is_late``, the number of upcoming rows shown, the first row's ``valid_time`` and the finished
+    time line, joined with "|". The row count and first row's time are part of it so a row that
+    leaves ``day_ahead_upcoming`` as its target passes still changes it."""
+    model = composed.get("model")
+    shown = model.get("rows") if isinstance(model, dict) else None
+    shown = shown if isinstance(shown, list) else []
+    first = shown[0].get("time") if shown else None
+    return "|".join(
+        (
+            _opaque(composed.get("state")),
+            _opaque(composed.get("issued_at")),
+            "late" if composed.get("is_late") else "",
+            str(len(shown)) if shown else "",
+            _opaque(first),
+            _opaque(composed.get("time_line")),
+        )
+    )
+
+
 def _compose_outlook(upcoming, status, newest, *, loading, key, city_name):
     """The outlook section's context from the two day-ahead reads and the newest row (DET-04).
 
     Only gathers inputs; every decision is ``outlook.compose_section``'s. One city only: rows come
     from ``rows_by_city.get(key)`` and the status row for the same key (DATA-06). The percentages
-    compare against the newest ``city_rating`` row's normal rating (D-22).
+    compare against the newest ``city_rating`` row's normal rating (D-22). The result also carries
+    ``issued_at``, ``is_late`` and ``change`` (``outlook_change``) for the refresh poller.
     """
     rows = getattr(upcoming, "rows_by_city", {}).get(key, ()) if upcoming is not None else ()
     status_row = getattr(status, "rows_by_city", {}).get(key) if status is not None else None
     newest_row = getattr(newest, "row", None)
     normal_amps = newest_row.get("static_rating_amps") if isinstance(newest_row, dict) else None
-    return outlook.compose_section(
+    context = outlook.compose_section(
         rows=rows,
         status_row=status_row,
         upcoming=_envelope_of(upcoming),
@@ -596,6 +633,11 @@ def _compose_outlook(upcoming, status, newest, *, loading, key, city_name):
         city_key=key,
         city_name=city_name,
     )
+    issued = status_row.get("newest_issued_at") if isinstance(status_row, dict) else None
+    context["issued_at"] = issued if isinstance(issued, str) else None
+    context["is_late"] = isinstance(status_row, dict) and status_row.get("is_late") is True
+    context["change"] = outlook_change(context)
+    return context
 
 
 _WINDOW_KEYS = ("24h", "7d")
@@ -613,6 +655,14 @@ def _selected_window(request):
 
 
 def _compose_history(entry, result, *, loading=False, selected_window=_DEFAULT_WINDOW):
+    """The history section's context plus its opaque ``change`` value (``history_change``), shared
+    by the page and the refresh endpoint so both stamp the same string for the same reads."""
+    context = _history_context(entry, result, loading=loading, selected_window=selected_window)
+    context["change"] = history_change(context)
+    return context
+
+
+def _history_context(entry, result, *, loading=False, selected_window=_DEFAULT_WINDOW):
     """The history section's context (UI-SPEC "Rating history", D-03, D-08, D-09).
 
     Returns ``state`` ("loading", "unavailable", "empty" or "chart"), ``time_line`` (a finished
@@ -776,8 +826,65 @@ def _opaque_valid_time(row):
     return valid_time if isinstance(valid_time, str) else None
 
 
-def _detail_json(sections, row):
-    """The schema-1 response body: finished strings, whole seconds, an opaque valid_time only."""
+def _history_json(composed):
+    """The history block of the endpoint: the opaque change value, the finished time line, the two
+    window captions, the two hidden flags and the two server-rendered fragments (D-26).
+
+    The fragments are ``render_to_string`` of the same include templates the page renders, with the
+    same context, so the markup is identical and autoescaped (T-02-14). ``composed`` is None for a
+    slug with no city: nothing to show, so the change value is "" and the fragments are None.
+    """
+    if composed is None:
+        return {
+            "change": "",
+            "time_line": None,
+            "captions": {key: None for key in _WINDOW_KEYS},
+            "switch_hidden": True,
+            "tables_hidden": True,
+            "fragments": None,
+        }
+    context = {"history": composed}
+    captions = composed.get("captions") or {}
+    return {
+        "change": composed["change"],
+        "time_line": composed["time_line"],
+        "captions": {key: captions.get(key) for key in _WINDOW_KEYS},
+        "switch_hidden": composed["switch_hidden"],
+        "tables_hidden": composed["tables_hidden"],
+        "fragments": {
+            "body": render_to_string("citydetail/_history_body.html", context).strip(),
+            "tables": render_to_string("citydetail/_history_tables.html", context).strip(),
+        },
+    }
+
+
+def _outlook_json(composed):
+    """The outlook block of the endpoint: change value, time line, label flag, notice and the body
+    fragment (the same include the page renders). None composed means no city (change "")."""
+    if composed is None:
+        return {
+            "change": "",
+            "time_line": None,
+            "label_hidden": True,
+            "notice": None,
+            "fragments": None,
+        }
+    return {
+        "change": composed["change"],
+        "time_line": composed["time_line"],
+        "label_hidden": composed["label_hidden"],
+        "notice": composed["notice"],
+        "fragments": {
+            "body": render_to_string(
+                "citydetail/_outlook_body.html", {"outlook": composed}
+            ).strip(),
+        },
+    }
+
+
+def _detail_json(sections, row, history_context=None, outlook_context=None):
+    """The schema-1 response body: finished strings, whole seconds, an opaque valid_time only, plus
+    the additive ``history`` and ``outlook`` blocks (schema stays 1)."""
     available = not sections["unavailable"]
     details_time = sections["details_time"]
     body = {
@@ -793,6 +900,8 @@ def _detail_json(sections, row):
         "forecast": None,
         "about": None,
         "technical": None,
+        "history": _history_json(history_context),
+        "outlook": _outlook_json(outlook_context),
     }
     if available:
         body.update(
@@ -819,15 +928,25 @@ def city_detail_data(request, slug):
 
     _payload, entry, loading = _read_card(key)
     newest = _read_newest(key)
+    upcoming = _read_upcoming()
+    status = _read_status()
     sections = _compose_sections(
-        entry,
+        entry, newest, loading=loading, upcoming=upcoming, status=status, key=key
+    )
+    # The script re-applies the visitor's chosen window after a swap (UI-SPEC Refresh rule 4), so
+    # the fragments are always rendered with the default window selected.
+    history_context = _compose_history(entry, _read_history(key), loading=loading)
+    outlook_context = _compose_outlook(
+        upcoming,
+        status,
         newest,
         loading=loading,
-        upcoming=_read_upcoming(),
-        status=_read_status(),
         key=key,
+        city_name=entry.get("name") if isinstance(entry, dict) else None,
     )
-    return JsonResponse(_detail_json(sections, getattr(newest, "row", None)))
+    return JsonResponse(
+        _detail_json(sections, getattr(newest, "row", None), history_context, outlook_context)
+    )
 
 
 def _empty_sections():
