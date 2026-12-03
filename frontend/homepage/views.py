@@ -1,7 +1,6 @@
 import logging
 import math
 
-from urllib.parse import urlencode
 
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -18,7 +17,7 @@ from dlrcore.formatting import (
 )
 from dlrcore.payload import banner_for, build_payload, build_unavailable_payload, summary_lines
 from dlrcore.states import CITIES as CITY_PAIRS
-from dlrcore.states import key_for_slug, slug_for_key
+from dlrcore.states import slug_for_key
 
 logger = logging.getLogger(__name__)
 
@@ -121,21 +120,6 @@ def overview(request):
             payload["summary"], [(entry["name"], entry["state"]) for entry in payload["cities"]]
         )
     return render(request, "overview.html", context)
-
-
-@never_cache
-def city_redirect(request, slug):
-    """``/city/<slug>/`` for the four slugs goes to that city's History page (D-01).
-
-    A temporary redirect (302): dashboard-detail takes this route over later. An unknown slug
-    goes to the overview, never to an error page (T-02-08). It reads nothing from the data layer
-    and builds its target only from the city list, never from request text (T-02-06).
-    """
-    key = key_for_slug(slug)
-    if key is None:
-        return redirect("home")
-    display_name = dict(CITY_PAIRS)[key]
-    return redirect(reverse("history") + "?" + urlencode({"category": display_name}))
 
 
 @never_cache

@@ -12,7 +12,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 ROOT = Path(__file__).resolve().parents[2]  # the frontend directory
-SCANNED = ("dlrcore", "homepage")
+SCANNED = ("dlrcore", "homepage", "citydetail")
 SKIPPED_DIRS = {"tests", "migrations", "__pycache__", ".venv"}
 
 COMBINERS = {

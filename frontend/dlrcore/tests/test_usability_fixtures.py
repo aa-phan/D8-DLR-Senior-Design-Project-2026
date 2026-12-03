@@ -217,8 +217,9 @@ class SessionGuardTests(SimpleTestCase):
         from frontend import urls
 
         routes = " ".join(
-            f"{pattern.pattern} {pattern.name} {getattr(pattern.callback, '__module__', '')}"
-            f" {getattr(pattern.callback, '__name__', '')}"
+            f"{pattern.pattern} {getattr(pattern, 'name', '')} "
+            f"{getattr(getattr(pattern, 'callback', None), '__module__', '')}"
+            f" {getattr(getattr(pattern, 'callback', None), '__name__', '')}"
             for pattern in urls.urlpatterns
         ).lower()
         self.assertNotIn("usability", routes)

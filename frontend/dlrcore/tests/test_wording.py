@@ -209,11 +209,51 @@ def forecast_responses(client):
     yield "forecast no city chosen", _get(client, "/forecast/", rows=OUTLOOK)
 
 
+def detail_page_responses(client):
+    """Yield (label, response) for the city detail page (`/city/<slug>/`) in every state.
+
+    The page makes two reads (the latest ratings and the city's newest row); the stub answers
+    both with the same rows, which gives the detail sections their "no reading" states.
+    """
+    url = "/city/austin/"
+    for label, source in LATEST_ROWS.items():
+        cache.clear()
+        yield f"detail {label}", _get(client, url, rows=[source])
+    cache.clear()
+    yield "detail data unavailable", _get(client, url, error="connection")
+    cache.clear()
+    yield "detail loading", _get(client, url, error="timeout")
+    cache.clear()
+    _get(client, url, rows=[ROW_WEATHER_BASED])
+    yield "detail database banner", _get(client, url, error="connection", DLR_CACHE_TTL_S=0)
+    cache.clear()
+    yield "detail unknown city", _get(client, "/city/atlantis/", rows=[ROW_WEATHER_BASED])
+
+
+# The detail page's two regions that ch. 2.3 does not constrain, removed by selector before the
+# scan (never by loosening the word list): Technical details (DET-06, engineering words by spec)
+# and the rating_basis text of "About this rating" (DET-05, the pipeline's own words verbatim).
+_DETAIL_EXEMPT = (
+    re.compile(r"<details\b.*?</details>", re.DOTALL | re.IGNORECASE),
+    re.compile(r"<p\b[^>]*data-detail-slot=\"rating-basis\"[^>]*>.*?</p>", re.DOTALL | re.IGNORECASE),
+)
+
+
+def plain_language_html(label, html):
+    """The page as ch. 2.3 constrains it: the detail page loses its two exempt regions."""
+    if label.startswith("detail "):
+        for region in _DETAIL_EXEMPT:
+            html = region.sub(" ", html)
+    return html
+
+
 def every_page_response(client):
-    """Yield (label, response) for the Overview, History and Forecast in every state."""
+    """Yield (label, response) for the Overview, History, Forecast and city detail pages in
+    every state."""
     yield from overview_responses(client)
     yield from city_page_responses(client, "/history/")
     yield from forecast_responses(client)
+    yield from detail_page_responses(client)
 
 
 class CheckerTests(SimpleTestCase):
@@ -265,7 +305,7 @@ class WordingTests(TestCase):
         for label, response in every_page_response(self.client):
             with self.subTest(page=label):
                 self.assertEqual(response.status_code, 200)
-                text = visible_text(response.content.decode())
+                text = visible_text(plain_language_html(label, response.content.decode()))
                 self.assertTrue(text)
                 # ch. 2.3: "Provisional" is allowed only as the STA-05 badge on overview pages.
                 allow = ("Provisional",) if label.startswith("overview ") else ()
@@ -273,4 +313,5 @@ class WordingTests(TestCase):
             seen += 1
         # Overview: 10 rows, missing city, all states, unavailable, loading, banner = 15.
         # History: 10 rows, missing city, unavailable, loading, banner, no city = 15. Forecast 5.
-        self.assertEqual(seen, 15 + 15 + 5)
+        # Detail: 10 rows, unavailable, loading, banner, unknown city = 14.
+        self.assertEqual(seen, 15 + 15 + 5 + 14)

@@ -133,27 +133,24 @@ class RedirectTests(PageTestCase):
                     self.assertNotIn(value, response.content.decode())
                     self.assertNotIn("1=1", response.content.decode())
 
-    def test_each_slug_redirects_to_history_for_its_city(self):
-        expected = {
-            "austin": "/history/?category=Austin",
-            "corpus-christi": "/history/?category=Corpus+Christi",
-            "midland": "/history/?category=Midland",
-            "el-paso": "/history/?category=El+Paso",
-        }
-        for slug, location in expected.items():
+    def test_each_slug_serves_the_detail_page_for_its_city(self):
+        # The detail view (dashboard-detail) took /city/<slug>/ over from the old History redirect.
+        for slug, key in zip(("austin", "corpus-christi", "midland", "el-paso"), CITY_KEYS):
             with self.subTest(slug=slug):
-                response, fetch = self._get(f"/city/{slug}/")
-                self.assertEqual(response.status_code, 302)
-                self.assertEqual(response["Location"], location)
-                self.assertEqual(fetch.call_count, 0)
+                response, _ = self._get(f"/city/{slug}/")
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "citydetail/detail.html")
+                root = parse(response.content.decode())
+                self.assertEqual(root.one("section", class_="city-panel").get("data-city"), key)
 
-    def test_an_unknown_slug_redirects_to_the_overview(self):
+    def test_an_unknown_slug_shows_the_empty_page_without_a_database_read(self):
         for slug in ("atlantis", "AUSTIN", "el_paso", "Austin"):
             with self.subTest(slug=slug):
                 response, fetch = self._get(f"/city/{slug}/")
-                self.assertEqual(response.status_code, 302)
-                self.assertEqual(response["Location"], "/")
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "citydetail/detail.html")
                 self.assertEqual(fetch.call_count, 0)
+                self.assertNotIn("city-panel", response.content.decode())
 
     def test_nothing_is_cached(self):
         overview, _ = self._get("/")
@@ -163,14 +160,13 @@ class RedirectTests(PageTestCase):
         for response in (overview, by_name, by_slug, unknown):
             self.assertIn("no-store", response["Cache-Control"])
 
-    def test_following_a_city_link_ends_on_history_with_that_panel(self):
+    def test_following_a_city_link_ends_on_the_detail_page_with_that_panel(self):
         cache.clear()
         with mock.patch("dlrcore.supabase.fetch", return_value=all_cities()):
             response = self.client.get("/city/midland/", follow=True)
-        self.assertEqual(response.redirect_chain, [("/history/?category=Midland", 302)])
+        self.assertEqual(response.redirect_chain, [])
         root = parse(response.content.decode())
         self.assertEqual(root.one("section", class_="city-panel").get("data-city"), "MIDLAND")
-
 
 class CardStateTests(PageTestCase):
     """A card is a link in every state, and it shows the server's words (STA-04, HEAD-01, UI-06)."""
