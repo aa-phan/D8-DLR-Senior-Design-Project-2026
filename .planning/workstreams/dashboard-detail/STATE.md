@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 2 — History and day-ahead outlook
 current_plan: 3
 status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-12-03T05:14:46.682Z"
+stopped_at: Phase 2 UI-SPEC approved
+last_updated: "2026-12-03T06:24:56.834Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 1 complete, transitioned to Phase 2
-state_head: edbbc14706f6376d415d4f48d1986c3c222f8ecb
+state_head: 91ca09a23794fc353cb261e19a8f8ac6f9b1da5b
 progress:
   total_phases: 2
   completed_phases: 1
@@ -60,9 +60,9 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T05:14:46.325Z
-**Stopped At:** Phase 2 context gathered
-**Resume File:** .planning/workstreams/dashboard-detail/phases/02-history-and-day-ahead-outlook/02-CONTEXT.md
+**Last session:** 2026-12-03T06:24:56.423Z
+**Stopped At:** Phase 2 UI-SPEC approved
+**Resume File:** .planning/workstreams/dashboard-detail/phases/02-history-and-day-ahead-outlook/02-UI-SPEC.md
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
 Before then, the design work (layout of the detail page, chart sketches) can begin from
