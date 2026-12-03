@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 02
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-12-03T07:38:15.036Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-12-03T07:47:35.786Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02 execution started
-state_head: 773ebe9fbf1c2e68d070a03c5b1aac3c6628726c
+state_head: 968015e996381cbefd0cbee500a514b68948711b
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 11
-  completed_plans: 4
-  percent: 36
+  completed_plans: 5
+  percent: 45
 workstream: dashboard-detail
 created: 2026-11-25
 current_phase_name: History and day-ahead outlook
@@ -30,10 +30,10 @@ order, ground rules and the starter prompt.
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 8
 Status: Executing Phase 02
-Progress: [████░░░░░░] 36%
+Progress: [█████░░░░░] 45%
 
 **Status:** Ready to execute
 **Current Phase:** 02
@@ -56,16 +56,19 @@ Progress: [████░░░░░░] 36%
 - [Phase 02]: OI-2 approved: JSON endpoint carries server-finished markup; detail.js parses with DOMParser and replaces fragment children, refusing script/iframe/object/embed, on* attributes and javascript: URLs (owner, D-04 clarification)
 - [Phase 02]: E6: Day-ahead Technical group follows Phase 1 (keep last good values, dash with No data when never succeeded, no extra note)
 - [Phase 02]: History chart model is pure Python (history.py) returning strings only; per-hour state via decide_state with synthetic freshness; a point gets one dot (isolated, end, below in that order)
+- [Phase 02]: Retired History/Forecast pages redirect 301 (never_cache) to /city/<slug>/ by exact display-name lookup, Austin otherwise; no request text reaches Location (T-02-04)
+- [Phase 02]: One-card page kept only as a test-only route at /one-card/ via frontend/testing.py and TEST_RUNNER=OneCardTestRunner (recorded deviation from D-27, user decision 2026-12-03); style.css untouched
+- [Phase 02]: valuematch.py names ONE_CARD_PATH itself (its independence test forbids dlrcore imports); run_value_match keeps ignored day_ahead params for the value_match command
 
 ## Progress
 
 **Phases Complete:** 0 of 2
-**Current Plan:** 2
+**Current Plan:** 3
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T07:38:14.723Z
-**Stopped At:** Completed 02-01-PLAN.md
+**Last session:** 2026-12-03T07:47:35.297Z
+**Stopped At:** Completed 02-02-PLAN.md
 **Resume File:** None
 
 To start: once software-dashboard Phase 1 is complete, run `/gsd-discuss-phase 1 --ws dashboard-detail`.
@@ -80,3 +83,4 @@ DASHBOARD-REQUIREMENTS.md ch. 5.6 and ch. 6.
 | Phase 01 P02 | 12 min | 3 tasks | 8 files |
 | Phase 01 P03 | closed out 2026-12-02 | 4 tasks | 5 files |
 | Phase 02 P01 | 14 min | 3 tasks | 8 files |
+| Phase 02 P02 | 7 min | 3 tasks | 14 files |

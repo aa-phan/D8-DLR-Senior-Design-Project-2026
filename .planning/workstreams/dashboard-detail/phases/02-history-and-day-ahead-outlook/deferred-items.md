@@ -12,3 +12,20 @@
    test (Aaron).
 3. **`dlrcore.tests.test_supabase.WireErrorTests.test_closed_port_is_a_connection_error`** sees
    `timeout` instead of `connection` on this machine. Foundation test (Aaron).
+
+## From plan 02-02
+
+4. **The live `value_match` management command cannot reach the one-card page.**
+   `frontend/dlrcore/management/commands/value_match.py` serves pages with the production URLconf
+   (`frontend.urls`), where `/one-card/` is now a 404 and `/history/` redirects to the detail
+   page. `valuematch.run_value_match` (changed in plan 02-02, as the plan directs) now visits
+   `/one-card/`, so the command's panel checks would fail against a production URLconf. The
+   command is not in plan 02-02's file list. One line fixes it (enable
+   `override_settings(ROOT_URLCONF="frontend.testing")` beside its existing `modify_settings`),
+   but whether a management command may use the test URLconf is Aaron's call. Listed in the 02-03
+   hand-off. `run_value_match` still accepts `day_ahead_rows` and `day_ahead_read_window` (ignored)
+   so this command and the twin tests keep calling it unchanged.
+5. **`dlrcore/tests/test_valuematch.py` browser twin tests still assert Forecast pages.**
+   `ValueMatchTwinTests` (tagged browser, not run by this plan's verify) expects
+   `forecast (<city>)` result pages, which `run_value_match` no longer produces. Plan 02-03 owns
+   the browser shared tests.
