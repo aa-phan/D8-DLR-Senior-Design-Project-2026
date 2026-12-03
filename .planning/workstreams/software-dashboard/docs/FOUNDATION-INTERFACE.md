@@ -280,10 +280,18 @@ Nothing on this path raises for any database content: `get_latest_ratings` never
 | `get_latest_ratings()` | `latest_rating`, columns `LATEST_SELECT`, ordered by city | `LatestRatings` |
 | `get_day_ahead_upcoming()` | `day_ahead_upcoming`, columns `DAY_AHEAD_SELECT`, ordered by city then `valid_time` | `DayAhead` |
 | `get_city_newest(city_key)` | `city_rating` for one city, columns `CITY_NEWEST_SELECT`, `city=eq.<KEY>`, `order=valid_time.desc`, `limit=1` | `CityNewest` |
+| `get_city_history(city_key, hours)` | `city_rating` for one city, columns `CITY_HISTORY_SELECT`, `city=eq.<KEY>`, `order=valid_time.desc`, `limit=168`, no time filter | `CityHistory` |
+| `get_day_ahead_status()` | `day_ahead_status`, columns `DAY_AHEAD_STATUS_SELECT`, ordered by city | `DayAheadStatus` |
 
-`LATEST_SELECT` is exactly the ten columns of DATA-02. `DAY_AHEAD_SELECT` is `city`, `valid_time`, `forecast_amps`, `forecast_ci_lower_amps`, `forecast_ci_upper_amps` and `lead_minutes`. Both are single-line strings so a text search finds the whole list.
+`LATEST_SELECT` is exactly the ten columns of DATA-02. `DAY_AHEAD_SELECT` is `city`, `valid_time`, `forecast_amps`, `forecast_ci_lower_amps`, `forecast_ci_upper_amps`, `lead_minutes` and `band_source` (D-25: where the band came from, `test-split` or `live-rolling`). Both are single-line strings so a text search finds the whole list.
 
 `CITY_NEWEST_SELECT` is the 32 `city_rating` columns the detail view reads (DATA-03, DET-01, DET-02, DET-05, DET-06), on one line. `get_city_newest` is the detail view's one read: each of the four cities is its own endpoint (cache name `newest:<KEY>`, registered from `CITIES` at import) with its own cache, back-off and single-flight lock, so the 2-minute reuse and the 60-second back-off hold per city. A key that is not one of the four cities makes no request and returns `row` None with `never_had_data` True. A row for another city is never returned.
+
+`CITY_HISTORY_SELECT` is `city`, `valid_time`, `rating_amps`, `static_rating_amps`, `status`, `config_fingerprint`, `forecast_model_sha256`, `anomaly_model_sha256` and `origin` (D-24). `get_city_history` reads the newest `CITY_HISTORY_ROWS` (168) rows with no time filter, so a city that is late cannot miss rows that belong in the window. `hours` is accepted but every value reads the same 168 rows: the cache is per city (cache name `history:<KEY>`, registered from `CITIES` at import), not per window, and the 24-hour view is the last 24 of those rows. No caller value reaches the request or the cache key. A key that is not one of the four cities makes no request and returns `rows` empty with `never_had_data` True. A row for another city is never returned.
+
+`CityHistory` is a frozen dataclass with `rows` (a tuple of row dicts sorted by `valid_time`, oldest first, so the newest row is the right edge; a row whose time cannot be read sorts first) and the same five envelope fields as below.
+
+`DAY_AHEAD_STATUS_SELECT` is the seven `day_ahead_status` columns: `city`, `checked_at`, `next_target_time`, `upcoming_count`, `newest_issued_at`, `missing_targets` and `is_late`. `get_day_ahead_status` is one all-cities read (cache name `daystatus`) cached like the latest read. `DayAheadStatus` is a frozen dataclass with `rows_by_city` (city key to its one status row; a repeated city keeps its first row) and the same five envelope fields.
 
 `CityNewest` is a frozen dataclass with `row` (the city's newest row dict, or None when the city has no row or nothing was received) and the same five envelope fields as below (`elapsed_s`, `db_ok`, `last_success_utc`, `never_had_data`, `timed_out`).
 

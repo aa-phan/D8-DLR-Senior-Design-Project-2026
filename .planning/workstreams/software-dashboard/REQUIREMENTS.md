@@ -94,7 +94,7 @@ theirs to choose (open questions Q5 and Q6 in the requirements document).
 - [x] **DATA-02**: Overview reads selected `latest_rating` columns every 2 minutes.
 - [ ] **DATA-03**: Detail view reads the city's `city_rating` window every 10 minutes and when a
   newer hour arrives.
-- [ ] **DATA-04**: Detail view reads `day_ahead_upcoming` and `day_ahead_status`.
+- [ ] **DATA-04**: Detail view reads `day_ahead_upcoming` and `day_ahead_status`. While the view is open, the page's 2-minute refresh asks Django again; the answer comes from the shared cache, so no extra database requests are made.
 - [x] **DATA-05**: Never faster than 60 seconds; no `rpc/assert_fresh`.
 - [x] **DATA-06**: Never combines cities' rating or capacity values; counting cities per state is
   allowed.

@@ -19,7 +19,10 @@ def row(city="AUSTIN", **overrides):
     return base
 
 
-def day_ahead_row(city, valid_time, forecast_amps=2000, lead_minutes=60, low=None, high=None):
+def day_ahead_row(
+    city, valid_time, forecast_amps=2000, lead_minutes=60, low=None, high=None,
+    band_source="test-split",
+):
     """A fresh ``day_ahead_upcoming`` row carrying every DAY_AHEAD_SELECT column."""
     return {
         "city": city,
@@ -28,6 +31,7 @@ def day_ahead_row(city, valid_time, forecast_amps=2000, lead_minutes=60, low=Non
         "forecast_ci_lower_amps": forecast_amps - 100 if low is None else low,
         "forecast_ci_upper_amps": forecast_amps + 100 if high is None else high,
         "lead_minutes": lead_minutes,
+        "band_source": band_source,
     }
 
 

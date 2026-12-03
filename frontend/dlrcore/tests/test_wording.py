@@ -211,7 +211,11 @@ def detail_page_responses(client):
 # scan (never by loosening the word list): Technical details (DET-06, engineering words by spec)
 # and the rating_basis text of "About this rating" (DET-05, the pipeline's own words verbatim).
 _DETAIL_EXEMPT = (
-    re.compile(r"<details\b.*?</details>", re.DOTALL | re.IGNORECASE),
+    # Only Technical details is exempt; other disclosures (Show as table) are scanned.
+    re.compile(
+        r"<details\b[^>]*class=\"[^\"]*\btechnical\b[^\"]*\"[^>]*>.*?</details>",
+        re.DOTALL | re.IGNORECASE,
+    ),
     re.compile(r"<p\b[^>]*data-detail-slot=\"rating-basis\"[^>]*>.*?</p>", re.DOTALL | re.IGNORECASE),
 )
 

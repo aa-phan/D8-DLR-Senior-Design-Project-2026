@@ -34,9 +34,16 @@ logger = logging.getLogger(__name__)
 
 # Exactly the ten columns of DATA-02, on one line so a text search finds the whole list.
 LATEST_SELECT = "city,valid_time,rating_amps,static_rating_amps,status,fallback_gates,exhausted,age_minutes,is_stale,is_provisional"  # noqa: E501
-DAY_AHEAD_SELECT = "city,valid_time,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,lead_minutes"  # noqa: E501
+DAY_AHEAD_SELECT = "city,valid_time,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,lead_minutes,band_source"  # noqa: E501
+# The seven day_ahead_status columns, one row per city.
+DAY_AHEAD_STATUS_SELECT = "city,checked_at,next_target_time,upcoming_count,newest_issued_at,missing_targets,is_late"  # noqa: E501
 # The 32 city_rating columns the detail view reads (DATA-03, DET-01/02/05/06), on one line.
 CITY_NEWEST_SELECT = "city,valid_time,status,rating_amps,static_rating_amps,air_temp_c,wind_perp_ms,solar_radiation_wm2,forecast_status,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,rating_basis,station_id,observation_time,temp_source,wind_source,solar_source,wind_speed_ms,wind_direction_deg,alerts,detector_signal,rating_mw,static_rating_mw,line_voltage_kv,power_factor,forecast_method,forecast_horizon_min,config_version,run_id,pipeline_version,computed_at"  # noqa: E501
+# The nine city_rating columns the detail history reads (D-24), on one line.
+CITY_HISTORY_SELECT = "city,valid_time,rating_amps,static_rating_amps,status,config_fingerprint,forecast_model_sha256,anomaly_model_sha256,origin"  # noqa: E501
+# The history read always asks for the newest 168 rows (7 days of hourly rows); the 24-hour view is
+# the last 24 of them, so one cache per city serves both windows.
+CITY_HISTORY_ROWS = 168
 
 _monotonic = time.monotonic
 
@@ -48,8 +55,9 @@ def _utcnow():
 # One lock per endpoint, keyed by the fixed endpoint name. The detail read has one endpoint per
 # city ("newest:<KEY>"), registered here from the fixed city list so no name ever comes from
 # request input.
-_locks = {"latest": threading.Lock(), "dayahead": threading.Lock()}
+_locks = {"latest": threading.Lock(), "dayahead": threading.Lock(), "daystatus": threading.Lock()}
 _locks.update({f"newest:{key}": threading.Lock() for key, _name in CITIES})
+_locks.update({f"history:{key}": threading.Lock() for key, _name in CITIES})
 
 
 @dataclass(frozen=True)
@@ -72,6 +80,26 @@ class LatestRatings:
 @dataclass(frozen=True)
 class CityNewest:
     row: dict | None  # the city's newest city_rating row, or None
+    elapsed_s: float
+    db_ok: bool
+    last_success_utc: datetime | None
+    never_had_data: bool
+    timed_out: bool
+
+
+@dataclass(frozen=True)
+class CityHistory:
+    rows: tuple  # the city's rows sorted by valid_time, oldest first (at most 168)
+    elapsed_s: float
+    db_ok: bool
+    last_success_utc: datetime | None
+    never_had_data: bool
+    timed_out: bool
+
+
+@dataclass(frozen=True)
+class DayAheadStatus:
+    rows_by_city: dict  # city key -> its one day_ahead_status row
     elapsed_s: float
     db_ok: bool
     last_success_utc: datetime | None
@@ -111,8 +139,8 @@ def _is_fresh(snapshot):
 def _cached_read(name, table, params):
     """Return ``(snapshot or None, db_ok, timed_out)`` for one endpoint.
 
-    ``name`` is "latest", "dayahead" or "newest:<KEY>" for one of the four fixed city keys, and
-    is never built from request input.
+    ``name`` is "latest", "dayahead", "daystatus", or "newest:<KEY>" or "history:<KEY>" for one of
+    the four fixed city keys, and is never built from request input.
     ``timed_out`` is True only for the read that itself waited on a timed-out request.
     """
     last_good_key = f"dlr:{name}:last_good"
@@ -164,6 +192,15 @@ def _rows_by_city(snapshot):
         old_time = _parse_time(current.get("valid_time"))
         if new_time is not None and old_time is not None and new_time > old_time:
             chosen[city] = row
+    return chosen
+
+
+def _rows_by_city_first(snapshot):
+    """One row per city; a repeated city keeps its first row (status rows carry no valid_time)."""
+    chosen = {}
+    for row in snapshot.rows:
+        if isinstance(row, dict) and isinstance(row.get("city"), str):
+            chosen.setdefault(row["city"], row)
     return chosen
 
 
@@ -249,3 +286,47 @@ def get_city_newest(city_key):
             None,
         )
     return CityNewest(row=row, **_envelope(snapshot, db_ok, timed_out))
+
+
+def get_city_history(city_key, hours=CITY_HISTORY_ROWS):
+    """One city's newest 168 ``city_rating`` rows, oldest first, cached per city (D-24).
+
+    Never returns None, never raises. Reads ``city=eq.<KEY>&order=valid_time.desc&limit=168`` with
+    ``CITY_HISTORY_SELECT`` and no time filter, so a late city cannot miss rows. ``hours`` is
+    accepted for the caller's clarity but every value reads the same 168 rows: the cache is per
+    city, not per window, and no caller value reaches the request. A key that is not one of the
+    four cities makes no request and reports no data. A row for another city is never returned.
+    """
+    del hours  # clamped to CITY_HISTORY_ROWS: the 24-hour view is the last 24 of the same rows
+    name = f"history:{city_key}" if isinstance(city_key, str) else None
+    if name not in _locks:
+        return CityHistory(rows=(), **_envelope(None, False, False))
+    snapshot, db_ok, timed_out = _cached_read(
+        name,
+        "city_rating",
+        {
+            "select": CITY_HISTORY_SELECT,
+            "city": f"eq.{city_key}",
+            "order": "valid_time.desc",
+            "limit": str(CITY_HISTORY_ROWS),
+        },
+    )
+    rows = ()
+    if snapshot is not None:
+        earliest_possible = datetime.min.replace(tzinfo=timezone.utc)
+        mine = [r for r in snapshot.rows if isinstance(r, dict) and r.get("city") == city_key]
+        rows = tuple(
+            sorted(mine, key=lambda r: _parse_time(r.get("valid_time")) or earliest_possible)
+        )
+    return CityHistory(rows=rows, **_envelope(snapshot, db_ok, timed_out))
+
+
+def get_day_ahead_status():
+    """Each city's day-ahead status row from one request, cached like the latest read."""
+    snapshot, db_ok, timed_out = _cached_read(
+        "daystatus",
+        "day_ahead_status",
+        {"select": DAY_AHEAD_STATUS_SELECT, "order": "city"},
+    )
+    rows = _rows_by_city_first(snapshot) if snapshot is not None else {}
+    return DayAheadStatus(rows_by_city=rows, **_envelope(snapshot, db_ok, timed_out))

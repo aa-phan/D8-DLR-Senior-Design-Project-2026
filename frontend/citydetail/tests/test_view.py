@@ -343,8 +343,10 @@ class HistoryTracerTests(SimpleTestCase):
                     create=True,
                     return_value=_fake_newest(row=ROW_POPULATED),
                 ),
+                # The real reader exists now; None keeps the "absent" case this test pins.
+                mock.patch("dlrcore.datalayer.get_city_history", None, create=True),
             )
-            with patches[0], patches[1]:
+            with patches[0], patches[1], patches[2]:
                 response = self.client.get("/city/austin/")
         else:
             with _both_reads(history=history_result):

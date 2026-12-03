@@ -6,14 +6,14 @@ The data comes from the Supabase rating database, which Django reads with the re
 
 ## Pages
 
-Open `/` for the overview of all four cities. History and Forecast take a city in the query string, for example `/history/?category=Austin`. The four accepted names are `Austin`, `Corpus Christi`, `Midland` and `El Paso`.
+Open `/` for the overview of all four cities. Each city has its own page at `/city/<slug>/`. The old `/history/` and `/forecast/` addresses redirect there.
 
 | Page | URL | Shows |
 |---|---|---|
 | Overview | `/` | Four city cards side by side in a fixed order (Austin, Corpus Christi, Midland, El Paso), and a summary line that counts the cities in each state and names the late and below-normal ones. Each card shows state, headline, amps per wire and how old the rating is. Refreshes in place. Each card opens its city. |
-| City | `/city/<slug>/` | The link each card opens: the city detail page (the `citydetail` app). It opens with the same card as the overview, then why the rating is what it is (the three weather drivers or the reason the normal rating applies), the next-hour forecast, "About this rating" and a collapsed Technical details section. The sections refresh in place every 10 minutes and when a newer hour arrives. The slugs are `austin`, `corpus-christi`, `midland` and `el-paso`. An unknown slug shows the page with no city. |
-| History | `/history/` | The one-city card for the city in the query string, with a note that rating history is not available on this page yet. |
-| Forecast | `/forecast/` | The day-ahead outlook for the chosen city: up to four upcoming rows in Central Time, labelled as a planning estimate. It does not refresh in place; reload the page. |
+| City | `/city/<slug>/` | The link each card opens: the city detail page (the `citydetail` app). It opens with the same card as the overview, then why the rating is what it is (the three weather drivers or the reason the normal rating applies), the next-hour forecast, "About this rating" and a collapsed Technical details section. The sections refresh in place every 2 minutes and when a newer hour arrives. The slugs are `austin`, `corpus-christi`, `midland` and `el-paso`. An unknown slug shows the page with no city. |
+| History | `/history/` | Redirects (301) to the city's detail page; Austin when the name is missing or not exact. |
+| Forecast | `/forecast/` | Redirects (301) to the city's detail page, the same way as `/history/`. |
 | JSON | `/api/ratings/` | The data behind the cards for all four cities, as JSON. The browser script reads it. |
 
 ## What is in this folder
@@ -95,7 +95,7 @@ An empty value counts as missing.
 .venv/bin/python manage.py runserver
 ```
 
-With `DJANGO_DEBUG=1` in `.env` this starts at `http://127.0.0.1:8000/`. Open `http://127.0.0.1:8000/` for the overview, or `http://127.0.0.1:8000/history/?category=Austin` for one city. The JSON is at `http://127.0.0.1:8000/api/ratings/`. For a single run without editing `.env`, put the variable in front of the command: `DJANGO_DEBUG=1 .venv/bin/python manage.py runserver` (macOS and Linux).
+With `DJANGO_DEBUG=1` in `.env` this starts at `http://127.0.0.1:8000/`. Open `http://127.0.0.1:8000/` for the overview, or `http://127.0.0.1:8000/city/austin/` for one city. The JSON is at `http://127.0.0.1:8000/api/ratings/`. For a single run without editing `.env`, put the variable in front of the command: `DJANGO_DEBUG=1 .venv/bin/python manage.py runserver` (macOS and Linux).
 
 `runserver` restarts itself when a file changes, and a restart empties the data cache, so the next page reads the database again. `--noreload` avoids that.
 
@@ -139,5 +139,3 @@ Django reads the database through one cache held in the server's memory. Every b
 
 - **Waking from sleep, and the cost of the safe choice.** The script measures time with the browser's own monotonic timer, never the desktop clock, and that timer may not count the time a computer spends asleep. So when the page becomes visible again (a tab switch, a computer waking, or a page restored from the back button) the script asks Django for fresh values at once. If that request fails, every card shows "Data late" until a refresh succeeds. The owner chose this on purpose: no old rating may look current. The cost is that during a real outage, when the page cannot reach Django, switching to another tab and back marks every card "Data late", even a card whose rating is under 90 minutes old. While Django answers normally, switching tabs marks nothing late. One case is accepted as it stands (review WR-01, owner decision 2026-11-28): a computer that sleeps with the tab still visible may give the page no wake signal, so if the next refresh after waking fails, the cards keep their timer ages until the network returns. With the network up, the next refresh, at most 2 minutes after waking, corrects every age.
 - **A request still waiting at the deadline is left to finish in the background.** The page stops waiting after 3.5 seconds and shows its Loading or banner state. The request itself runs in a background thread that ends when the database closes the connection or its own wait runs out. The 60-second back-off means at most one such request per endpoint starts each minute.
-- **Forecast does not refresh in place.** Reload the page to see newer rows.
-- **History is a placeholder.** It shows the current card and a note. The history chart belongs to the dashboard-detail workstream.

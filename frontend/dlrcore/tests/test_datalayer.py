@@ -26,7 +26,8 @@ LATEST_COLUMNS = (
     "exhausted,age_minutes,is_stale,is_provisional"
 )
 DAY_AHEAD_COLUMNS = (
-    "city,valid_time,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,lead_minutes"
+    "city,valid_time,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,lead_minutes,"
+    "band_source"
 )
 
 

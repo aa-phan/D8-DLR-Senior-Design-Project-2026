@@ -30,7 +30,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler  # noqa: E402
 from django.core.cache import cache  # noqa: E402
 from django.core.management.base import BaseCommand, CommandError  # noqa: E402
 from django.test.testcases import LiveServerThread  # noqa: E402
-from django.test.utils import modify_settings  # noqa: E402
+from django.test.utils import modify_settings, override_settings  # noqa: E402
 
 from dlrcore import datalayer, supabase  # noqa: E402
 from dlrcore.tests.liveserver import launch_chromium, stop_server, wait_for_server  # noqa: E402
@@ -144,6 +144,10 @@ class Command(BaseCommand):
         frozen.start()
         hosts = modify_settings(ALLOWED_HOSTS={"append": HOST})
         hosts.enable()
+        # The panel checks drive one card through /one-card/, which only the test URLconf mounts.
+        # The server here is local and short-lived; production never loads this URLconf.
+        urlconf = override_settings(ROOT_URLCONF="frontend.testing")
+        urlconf.enable()
         server = None
         playwright = None
         browser = None
@@ -172,6 +176,7 @@ class Command(BaseCommand):
             if playwright is not None:
                 playwright.stop()
             stop_server(server)
+            urlconf.disable()
             hosts.disable()
             frozen.stop()
 
