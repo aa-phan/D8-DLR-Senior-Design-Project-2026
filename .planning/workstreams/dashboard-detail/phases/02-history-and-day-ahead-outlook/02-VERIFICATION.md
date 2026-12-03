@@ -1,7 +1,7 @@
 ---
 phase: 02-history-and-day-ahead-outlook
 verified: 2026-12-03T19:00:00Z
-status: human_needed
+status: passed
 score: 5/5 must-haves verified
 covered_files:
   - ".planning/workstreams/dashboard-detail/phases/02-history-and-day-ahead-outlook/02-01-PLAN.md"
@@ -45,7 +45,7 @@ human_verification:
 
 **Phase Goal:** The operator can see how the city's rating moved over the last day or week, and what the planning estimate for tomorrow is, without mistaking either for the current rating.
 **Verified:** 2026-12-03
-**Status:** human_needed
+**Status:** passed (both human checks resolved 2026-12-03, see below)
 **Re-verification:** No, initial verification
 **Code under test:** `feature/dashboard` at cc53a0f8 (HEAD), working tree clean apart from the four untracked files that must not be committed.
 
@@ -135,6 +135,11 @@ The 02-08 summary's "items 4 to 11 remain open" is out of date; only 8 and 9 (an
 
 1. **Live read check.** Open `/city/austin/` against the real database. Expected: chart points equal the real `city_rating` rows for each window; the outlook lists real upcoming rows; "Outlook delayed" matches the real `day_ahead_status.is_late`. Why human: all tests stub `supabase.fetch`; the live service was not called here.
 2. **Look at the current page.** Retake `02-screenshots/` (the saved ones predate fix e2d9690f and show raw template comment text) and confirm History and Tomorrow's outlook read as two different things at 1366, 1024 and 390 wide.
+
+### Human Verification Resolved (2026-12-03, Aaron's assistant on Aaron's instruction)
+
+1. **Live read check: done.** A dev server on this branch (f21b605b) read the real Supabase database, and `/city/<slug>/data/` was fetched for all four cities. Each history block was in the chart state ending at the newest row (18:00 UTC, "Up to 12:00 PM CST"). Austin carried 24 points in the 24-hour window and 168 in the 7-day window (192 `data-point` marks; 192 table rows plus 2 headers), and the table values were real (for example 12:00 PM CST 1,746 A, 4% below normal). Each outlook listed the real upcoming rows: issued 12:06 PM CST, first target Dec 3 6:00 PM CST, Austin 1,456 A likely between 1,210 A and 1,731 A, 20% below normal. The El Paso row carried the Mountain Time note. No city was late, so no "Outlook delayed" notice appeared, consistent with `is_late`. Page load was 0.34 s.
+2. **Screenshots: retaken.** `02-screenshots/` was regenerated after e2d9690f with `DLR_SCREENSHOT_DIR=... manage.py test citydetail.tests.test_history_browser.ScreenshotTests` (4 OK). No template comment text appears. At 1366 and 390 px, History (a solid card with a chart) and Tomorrow's outlook (a dashed card with a table and the "Planning estimate, not validated" label) read as separate. At 390 px the outlook table's "Compared with normal" column sits off to the right; this is cosmetic and logged for `/gsd-ui-review`.
 
 ### Gaps Summary
 

@@ -24,7 +24,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 ## Phases
 
 - [x] **Phase 1: Detail view and current conditions** - The city's state, the weather behind its rating, the next-hour forecast, "About this rating" and Technical details (completed 2026-12-02)
-- [ ] **Phase 2: History and day-ahead outlook** - The 24-hour and 7-day rating chart and the day-ahead outlook with its labels and delay notice
+- [x] **Phase 2: History and day-ahead outlook** - The 24-hour and 7-day rating chart and the day-ahead outlook with its labels and delay notice (completed 2026-12-03)
 
 ## Phase Details
 
@@ -63,7 +63,7 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
   4. History and the day-ahead outlook are visually separate, so neither is read as the other.
   5. The existing `/history/` and `/forecast/` pages are replaced by the detail view or redirect to it.
 
-**Plans**: 8/8 plans executed
+**Plans**: 8/8 plans complete
 **Wave 1**
 - [x] 02-01-PLAN.md — owner decisions (UI-SPEC OI-1, OI-2, E6) + history tracer through the page + pure chart model with every UI-09 rule (DET-03, UI-09)
 - [x] 02-02-PLAN.md — `/history/` and `/forecast/` 301 to `/city/<slug>/`; one-card page kept test-only behind `frontend/testing.py`; Forecast page retired; non-browser shared tests updated (DET-03, DET-04)
@@ -89,4 +89,4 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Detail view and current conditions | 3/3 | Complete    | 2026-12-02 |
-| 2. History and day-ahead outlook | 8/8 | In Progress | - |
+| 2. History and day-ahead outlook | 8/8 | Complete    | 2026-12-03 |
