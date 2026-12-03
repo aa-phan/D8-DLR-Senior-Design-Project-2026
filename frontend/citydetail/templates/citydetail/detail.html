@@ -3,8 +3,8 @@
 {% block title %}{% if city %}{{ city.name }} details{% else %}City details{% endif %} - Line ratings{% endblock %}
 {% block heading %}Rating details{% endblock %}
 {% block content %}
-{# base.html has no head block, so the detail-only stylesheet is linked at the top of content,
-   which browsers accept (RESEARCH Pitfall 8; UI-SPEC Stylesheet ownership). #}
+{% comment %}base.html has no head block, so the detail-only stylesheet is linked at the top of content,
+   which browsers accept (RESEARCH Pitfall 8; UI-SPEC Stylesheet ownership).{% endcomment %}
 <link rel="stylesheet" href="{% static 'citydetail/detail.css' %}">
 {% if city %}<script src="{% static 'citydetail/detail.js' %}" defer></script><script src="{% static 'citydetail/chart.js' %}" defer></script>{% endif %}
 <div class="detail-column"{% if city %} data-detail-root data-detail-url="{{ detail_data_url }}" data-detail-valid-time="{{ detail_valid_time }}"{% endif %}>

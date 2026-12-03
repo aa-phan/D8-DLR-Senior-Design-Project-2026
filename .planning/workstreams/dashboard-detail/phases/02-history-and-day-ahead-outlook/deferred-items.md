@@ -7,6 +7,9 @@
    in the single-brace form. Django treats that form as a comment only on one line, so the comment
    text appears in the rendered page body. Fix by switching each to a comment block tag. Not
    touched by plan 02-01 (the new `_history.html` uses a comment block tag).
+   **Resolved 2026-12-03 (Aaron):** all six templates (the five above plus `detail.html`) now use
+   a comment block tag; `citydetail/tests/test_template_comments.py` fails on any multi-line
+   single-brace comment and on any comment text in the page or endpoint fragments, in every state.
 2. **`dlrcore.tests.test_no_secret_in_output.NoSecretInStaticFilesTests`** fails on Windows: the
    static file listing uses backslash keys, so the lookup for `css/style.css` misses. Foundation
    test (Aaron).

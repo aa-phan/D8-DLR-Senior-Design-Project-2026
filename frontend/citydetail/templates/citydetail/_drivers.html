@@ -1,7 +1,7 @@
-{# DET-01 Why the rating is what it is. Reason first in Normal-rating-in-use, then the drivers
+{% comment %}DET-01 Why the rating is what it is. Reason first in Normal-rating-in-use, then the drivers
    under "Weather at that time". A missing driver shows "No weather reading" (never 0); all three
    missing shows one "No weather reading" line. Uses data-detail-* hooks only (the card owns the
-   live-payload hook; the detail sections never carry it, RESEARCH Pitfall 9). #}
+   live-payload hook; the detail sections never carry it, RESEARCH Pitfall 9).{% endcomment %}
 <section class="detail-section" data-detail-section="drivers" aria-labelledby="drivers-heading">
 <h2 id="drivers-heading">Why the rating is what it is</h2>
 <p class="details-time" data-detail-slot="drivers-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>

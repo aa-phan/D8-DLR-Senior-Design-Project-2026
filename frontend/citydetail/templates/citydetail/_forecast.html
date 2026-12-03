@@ -1,5 +1,5 @@
-{# DET-02 Next hour. The line and the percentage line are composed server-side by forecast_status;
-   cold_start/failed/NULL/empty/partial carry no number. The fixed safety note always follows. #}
+{% comment %}DET-02 Next hour. The line and the percentage line are composed server-side by forecast_status;
+   cold_start/failed/NULL/empty/partial carry no number. The fixed safety note always follows.{% endcomment %}
 <section class="detail-section" data-detail-section="forecast" aria-labelledby="forecast-heading">
 <h2 id="forecast-heading">Next hour</h2>
 <p class="details-time" data-detail-slot="forecast-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
