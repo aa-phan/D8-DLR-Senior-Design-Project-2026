@@ -16,7 +16,8 @@ import sys
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
 
-load_dotenv()
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+load_dotenv(REPO_ROOT / ".env")
 
 # True under `manage.py test`. Tests never see a real key or a real database address.
 TESTING = "test" in sys.argv
