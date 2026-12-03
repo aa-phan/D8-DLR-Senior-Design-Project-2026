@@ -1029,19 +1029,21 @@ class ViewsModuleTests(SimpleTestCase):
             self.assertEqual(self.client.get("/forecast/?category=Austin").status_code, 200)
 
 
+# The Phase 1 token names, at the values of the owner-approved macOS revision (04-UI-SPEC.md,
+# 2026-12-01). Every name is kept so dashboard-detail's own stylesheet keeps resolving them.
 _TOKENS = {
     "--space-xs": "4px", "--space-sm": "8px", "--space-md": "16px", "--space-lg": "24px",
     "--space-xl": "32px", "--space-2xl": "48px", "--space-3xl": "64px",
-    "--text-body": "16px", "--text-heading": "20px", "--text-display": "28px",
+    "--text-body": "16px", "--text-heading": "17px", "--text-display": "20px",
     "--text-headline": "44px",
-    "--color-page": "#F3F4F6", "--color-surface": "#FFFFFF", "--color-accent": "#111827",
-    "--color-text": "#1F2933", "--color-text-muted": "#4B5563", "--color-border": "#7C8696",
-    "--color-hairline": "#D5D9E0",
-    "--info-text": "#0B3D75", "--info-bg": "#E6F0FA", "--info-edge": "#1561AD",
-    "--neutral-text": "#374151", "--neutral-bg": "#E9ECEF", "--neutral-edge": "#6B7280",
-    "--caution-text": "#5C3D00", "--caution-bg": "#FFF3D1", "--caution-edge": "#9A6700",
-    "--error-text": "#7A1212", "--error-bg": "#FDE8E8", "--error-edge": "#B42318",
-    "--radius": "4px",
+    "--color-page": "#F2F2F5", "--color-surface": "#FFFFFF", "--color-accent": "#1D1D1F",
+    "--color-text": "#1D1D1F", "--color-text-muted": "#636366", "--color-border": "#86868B",
+    "--color-hairline": "#E5E5EA",
+    "--info-text": "#0A3F82", "--info-bg": "#E2EDFC", "--info-edge": "#0A62CC",
+    "--neutral-text": "#3A3A3C", "--neutral-bg": "#EAEAEE", "--neutral-edge": "#636366",
+    "--caution-text": "#643E00", "--caution-bg": "#FFEFCF", "--caution-edge": "#9E5A00",
+    "--error-text": "#8A1111", "--error-bg": "#FDEBEA", "--error-edge": "#C4161C",
+    "--radius": "6px",
 }
 
 

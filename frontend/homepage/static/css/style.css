@@ -1,52 +1,94 @@
 /*
- * Shared stylesheet for the Line ratings pages (Phase 1 UI-SPEC).
+ * Shared stylesheet for the Line ratings pages (Phase 1 UI-SPEC, revised by 04-UI-SPEC.md).
  * This file owns the :root token block. dashboard-detail links it and adds its own file for
  * detail-only rules; it does not edit the tokens. Nothing here animates.
+ *
+ * Visual direction (owner-approved 2026-12-01): the macOS light appearance. A grouped grey
+ * window background, white cards lifted by soft layered shadows with a faint 1px edge, a
+ * translucent static toolbar with a centred segmented control, system type with weight
+ * contrast, tinted capsule status pills, and macOS popup and push buttons.
+ *
+ * Kept as requirements: text at least 4.5:1, component boundaries at least 3:1, primary text at
+ * least 16px, nothing animates or transitions, no layout shift, status roles and icons unchanged.
  */
 
 :root {
-    /* Spacing: multiples of 4 */
+    /* Spacing: the 4px scale, plus three in-between steps for the macOS rhythm */
+    --space-2xs: 2px;
     --space-xs: 4px;
     --space-sm: 8px;
+    --space-smd: 12px;
     --space-md: 16px;
+    --space-mdl: 20px;
     --space-lg: 24px;
     --space-xl: 32px;
     --space-2xl: 48px;
     --space-3xl: 64px;
 
-    /* Type: four sizes, two weights */
+    /* Type: primary text is 16px or larger; 13 and 14 are for secondary text only */
+    --text-footnote: 13px;
+    --text-subhead: 14px;
     --text-body: 16px;
-    --text-heading: 20px;
-    --text-display: 28px;
+    --text-heading: 17px;
+    --text-name: 19px;
+    --text-display: 20px;
+    --text-title: 22px;
     --text-headline: 44px;
     --weight-regular: 400;
+    --weight-medium: 500;
     --weight-semibold: 600;
-    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --weight-bold: 700;
+    --font-body: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-    /* Surface and text */
-    --color-page: #F3F4F6;
+    /* Surfaces and labels (macOS light: window background, label, secondary label) */
+    --color-page: #F2F2F5;
     --color-surface: #FFFFFF;
-    --color-accent: #111827;
-    --color-text: #1F2933;
-    --color-text-muted: #4B5563;
-    --color-border: #7C8696;
-    --color-hairline: #D5D9E0;
+    --color-accent: #1D1D1F;
+    --color-text: #1D1D1F;
+    --color-text-muted: #636366;
+    --color-border: #86868B;
+    --color-hairline: #E5E5EA;
+    --color-divider: #C7C7CC;
+    --color-track: #E8E8EB;
+    --color-track-hover: #DEDEE1;
+    --color-row-stripe: #F7F7F9;
+    --color-toolbar: rgba(255, 255, 255, 0.74);
 
-    /* Status roles: text on tint, tint background, edge and icon colour */
-    --info-text: #0B3D75;
-    --info-bg: #E6F0FA;
-    --info-edge: #1561AD;
-    --neutral-text: #374151;
-    --neutral-bg: #E9ECEF;
-    --neutral-edge: #6B7280;
-    --caution-text: #5C3D00;
-    --caution-bg: #FFF3D1;
-    --caution-edge: #9A6700;
-    --error-text: #7A1212;
-    --error-bg: #FDE8E8;
-    --error-edge: #B42318;
+    /* Status roles: text on tint, tint fill, icon colour */
+    --info-text: #0A3F82;
+    --info-bg: #E2EDFC;
+    --info-edge: #0A62CC;
+    --neutral-text: #3A3A3C;
+    --neutral-bg: #EAEAEE;
+    --neutral-edge: #636366;
+    --caution-text: #643E00;
+    --caution-bg: #FFEFCF;
+    --caution-edge: #9E5A00;
+    --error-text: #8A1111;
+    --error-bg: #FDEBEA;
+    --error-edge: #C4161C;
+    --error-line: #EDB0B0;
 
-    --radius: 4px;
+    /* System blue: focus ring, default push button, current-page underline, popup chevron */
+    --color-system-blue: #0066CC;
+    --color-system-blue-strong: #0058B0;
+    --color-system-blue-light: #1773DE;
+
+    /* Continuous-looking corners */
+    --radius: 6px;
+    --radius-control: 7px;
+    --radius-track: 9px;
+    --radius-card: 14px;
+    --radius-capsule: 999px;
+
+    /* Layered elevation. Static: nothing animates between the resting and hover shadows. */
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.045);
+    --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.08), 0 8px 20px rgba(0, 0, 0, 0.08), 0 18px 44px rgba(0, 0, 0, 0.07);
+    --shadow-control: 0 1px 1.5px rgba(0, 0, 0, 0.1);
+    --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+    --shadow-button: 0 1px 1.5px rgba(0, 0, 0, 0.16), inset 0 0.5px 0 rgba(255, 255, 255, 0.28);
+    --shadow-toolbar: 0 1px 3px rgba(0, 0, 0, 0.03);
+    --shadow-banner: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 /* The hidden attribute always wins over a component's display rule. */
@@ -63,13 +105,16 @@ body {
     font-family: var(--font-body);
     font-size: var(--text-body);
     font-weight: var(--weight-regular);
+    letter-spacing: -0.01em;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
 
 h1 {
     margin: 0;
     font-size: var(--text-display);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.02em;
     line-height: 1.2;
 }
 
@@ -77,29 +122,65 @@ h2 {
     margin: 0;
     font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
-    line-height: 1.2;
+    line-height: 1.25;
 }
 
 .page {
     max-width: 1440px;
     margin-inline: auto;
-    padding: var(--space-lg) var(--space-xl) var(--space-3xl);
+    padding: var(--space-md) var(--space-xl) var(--space-3xl);
 }
 
-/* Header and navigation */
+/* Toolbar: translucent and blurred like a unified macOS toolbar, but static. It is not sticky,
+   so nothing scrolls under it and nothing about it changes after load. The title sits on the
+   content edge; the segmented control is centred in the window, so it never moves between
+   pages whose titles differ in length. */
 
 .site-header {
-    padding-block: var(--space-md);
-    padding-inline: max(var(--space-xl), calc((100% - 1440px) / 2 + var(--space-xl)));
-    background: var(--color-surface);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-md);
+    row-gap: var(--space-sm);
+    min-height: 52px;
+    box-sizing: border-box;
+    padding-block: var(--space-sm);
+    padding-inline: max(var(--space-xl), calc((100% - (1440px + 2 * var(--space-xl))) / 2 + var(--space-xl)));
+    background: var(--color-toolbar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
     border-bottom: 1px solid var(--color-hairline);
+    box-shadow: var(--shadow-toolbar);
 }
 
+.site-header h1 {
+    grid-column: 1;
+    min-width: 0;
+}
+
+.site-header .site-nav {
+    grid-column: 2;
+}
+
+@media (max-width: 767px) {
+    .site-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+}
+
+/* Segmented control: a recessed grey track. The current page is the raised white segment,
+   bold, with a 2px system-blue underline, so it never relies on weight or colour alone. */
+
 .site-nav {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-top: var(--space-sm);
+    gap: var(--space-2xs);
+    padding: var(--space-2xs);
+    margin-top: 0;
+    border-radius: var(--radius-track);
+    background: var(--color-track);
 }
 
 a {
@@ -107,79 +188,125 @@ a {
 }
 
 .site-nav a {
-    font-weight: var(--weight-semibold);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 96px;
+    height: 28px;
+    padding-inline: var(--space-md);
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    font-size: var(--text-body);
+    font-weight: var(--weight-medium);
     text-decoration: none;
 }
 
-.site-nav a:hover,
-.site-nav a:focus-visible,
-.site-nav a[aria-current="page"] {
-    text-decoration: underline;
+/* Thin dividers between two unselected segments, as on a native control. */
+.site-nav a:not([aria-current="page"]) + a:not([aria-current="page"])::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    top: 7px;
+    bottom: 7px;
+    width: 1px;
+    background: var(--color-divider);
+}
+
+.site-nav a:hover:not([aria-current="page"]) {
+    background: var(--color-track-hover);
 }
 
 .site-nav a[aria-current="page"] {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-segment);
+    font-weight: var(--weight-bold);
+    text-decoration: underline;
+    text-decoration-color: var(--color-system-blue);
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
+}
+
+@media (max-width: 767px) {
+    .site-nav a {
+        min-width: 0;
+        padding-inline: var(--space-sm);
+    }
 }
 
 a:focus-visible,
 select:focus-visible,
 button:focus-visible {
-    outline: 3px solid var(--color-accent);
+    outline: 3px solid var(--color-system-blue);
     outline-offset: 2px;
 }
 
-/* City form */
+/* City form: label, popup button and default push button on one line, as in a macOS sheet. */
 
 .city-form {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-md);
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
     margin-bottom: var(--space-lg);
 }
 
 .city-field {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-xs);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-smd);
 }
 
 .city-form label {
     font-weight: var(--weight-semibold);
 }
 
+/* Popup button: white, a 1px boundary at 3:1, a soft drop, and the blue up/down chevron well.
+   The chevron is an inline SVG (no download); its fill is the system blue, #0066CC. */
 .city-form select {
+    -webkit-appearance: none;
+    appearance: none;
     box-sizing: border-box;
-    height: 40px;
-    padding: var(--space-sm);
+    height: 32px;
+    min-width: 208px;
+    padding: 0 38px 0 var(--space-smd);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230066CC'/%3E%3Cpath d='M6.5 8 10 4.75 13.5 8M6.5 12 10 15.25 13.5 12' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 5px center;
+    background-size: 20px 20px;
+    box-shadow: var(--shadow-control);
     color: var(--color-text);
     font: inherit;
+    cursor: default;
 }
 
 .city-form select:hover {
-    border-color: var(--color-text);
+    border-color: var(--color-text-muted);
 }
 
+/* Default push button: system blue with a faint top light, white label. */
 .button-primary {
     box-sizing: border-box;
-    height: 40px;
-    padding: var(--space-sm) var(--space-md);
+    height: 32px;
+    padding: 0 var(--space-md);
     border: 0;
-    border-radius: var(--radius);
-    background: var(--color-accent);
+    border-radius: var(--radius-control);
+    background: var(--color-system-blue) linear-gradient(180deg, var(--color-system-blue-light), var(--color-system-blue));
+    box-shadow: var(--shadow-button);
     color: var(--color-surface);
     font: inherit;
     font-weight: var(--weight-semibold);
-    cursor: pointer;
+    cursor: default;
 }
 
 .button-primary:hover,
 .button-primary:active {
-    background: var(--color-text);
+    background: var(--color-system-blue-strong);
 }
 
 /* Banner: the slot is always present so a banner moves nothing below it */
@@ -194,13 +321,15 @@ button:focus-visible {
 .banner {
     display: flex;
     align-items: center;
-    gap: var(--space-sm);
+    gap: var(--space-smd);
     box-sizing: border-box;
     width: 100%;
+    min-height: 48px;
     padding: var(--space-sm) var(--space-md);
-    border: 1px solid var(--error-edge);
-    border-radius: var(--radius);
+    border: 1px solid var(--error-line);
+    border-radius: var(--radius-card);
     background: var(--error-bg);
+    box-shadow: var(--shadow-banner);
     color: var(--error-text);
 }
 
@@ -208,20 +337,36 @@ button:focus-visible {
     margin: 0;
 }
 
+.banner [data-slot="banner-time"] {
+    font-weight: var(--weight-semibold);
+}
+
 .banner-icon {
     flex: none;
+    width: 22px;
+    height: 22px;
     color: var(--error-edge);
 }
 
-/* City panel */
+/* Shared card surface: white, generous continuous corners, a faint 1px edge at 3:1 against
+   the page, and the layered shadow. The edge is the component boundary; the shadow is depth. */
+
+.city-panel,
+.city-link,
+.empty-state,
+.table-wrap {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+}
+
+/* City panel (History) */
 
 .city-panel {
     box-sizing: border-box;
     max-width: 640px;
     padding: var(--space-lg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
 }
 
 .city-panel > * {
@@ -232,6 +377,10 @@ button:focus-visible {
     margin-top: var(--space-md);
 }
 
+.city-panel > .city-name + .state-badge {
+    margin-top: var(--space-smd);
+}
+
 .city-panel > .amps-line + .age-line {
     margin-top: var(--space-xs);
 }
@@ -240,23 +389,35 @@ button:focus-visible {
     font-size: var(--text-heading);
 }
 
+.city-panel .city-name {
+    font-size: var(--text-title);
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.02em;
+}
+
+/* Status capsule: tinted fill in the role's colour, the role icon, and the label word. */
+
 .state-badge {
     display: inline-flex;
     align-items: center;
+    align-self: flex-start;
     gap: var(--space-sm);
     box-sizing: border-box;
     max-width: 100%;
-    min-height: 32px;
-    padding: var(--space-xs) var(--space-sm);
-    border: 1px solid;
-    border-radius: var(--radius);
-    font-size: var(--text-heading);
+    min-height: 30px;
+    padding: var(--space-xs) var(--space-smd) var(--space-xs) var(--space-sm);
+    border: 0;
+    border-radius: var(--radius-capsule);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
     line-height: 1.2;
 }
 
 .state-badge svg {
     flex: none;
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.25;
 }
 
 .state-badge [data-slot="label"] {
@@ -264,7 +425,6 @@ button:focus-visible {
 }
 
 .state-badge[data-role="info"] {
-    border-color: var(--info-edge);
     background: var(--info-bg);
     color: var(--info-text);
 }
@@ -274,7 +434,6 @@ button:focus-visible {
 }
 
 .state-badge[data-role="neutral"] {
-    border-color: var(--neutral-edge);
     background: var(--neutral-bg);
     color: var(--neutral-text);
 }
@@ -284,7 +443,6 @@ button:focus-visible {
 }
 
 .state-badge[data-role="caution"] {
-    border-color: var(--caution-edge);
     background: var(--caution-bg);
     color: var(--caution-text);
 }
@@ -303,15 +461,22 @@ button:focus-visible {
 
 .headline {
     margin: 0;
-    min-height: calc(var(--text-headline) * 1.2);
+    min-height: calc(var(--text-headline) * 1.1);
     font-size: var(--text-headline);
-    font-weight: var(--weight-semibold);
-    line-height: 1.2;
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    text-wrap: balance;
 }
 
 .amps-line,
 .age-line {
     min-height: 24px;
+}
+
+.age-line,
+.until-line {
+    color: var(--color-text-muted);
 }
 
 .headline,
@@ -333,33 +498,36 @@ button:focus-visible {
 .headline-row .placeholder-bar {
     align-self: center;
     width: 60%;
-    height: calc(var(--text-headline) * 1.2);
+    height: calc(var(--text-headline) * 1.1);
 }
 
 .amps-line .placeholder-bar,
 .age-line .placeholder-bar {
-    height: 24px;
+    height: 20px;
     width: 45%;
 }
 
 .reasons {
     min-height: 48px;
+    font-size: var(--text-subhead);
 }
 
 .reasons-label {
     margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-footnote);
     font-weight: var(--weight-semibold);
 }
 
 .reasons ul {
-    margin: 0;
-    padding-left: var(--space-lg);
+    margin: var(--space-2xs) 0 0;
+    padding-left: var(--space-mdl);
 }
 
 /* Overview: summary lines and the four city cards (Phase 2, D-01 to D-18) */
 
 .overview-summary {
-    margin-bottom: var(--space-sm);
+    margin-bottom: var(--space-mdl);
 }
 
 .overview-summary p {
@@ -368,11 +536,19 @@ button:focus-visible {
 }
 
 .summary-count {
-    font-weight: var(--weight-semibold);
+    min-height: 28px;
+    font-size: var(--text-title);
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.02em;
+    line-height: 28px;
+    font-variant-numeric: tabular-nums;
 }
 
 .summary-named {
+    margin-top: var(--space-2xs);
+    color: var(--color-text-muted);
     font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
 }
 
 /* Row-major, so the fixed order holds at every width. Four columns from 1100 px. */
@@ -380,7 +556,7 @@ button:focus-visible {
 .city-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-lg);
+    gap: var(--space-mdl);
     align-items: stretch;
 }
 
@@ -401,8 +577,8 @@ button:focus-visible {
     min-width: 0;
 }
 
-/* The link is the visual card: a click anywhere on it opens the city (D-02). The top band
-   takes the role's edge colour (D-09); the background is the surface for every role. */
+/* The link is the visual card: a click anywhere on it opens the city (D-02). The background is
+   the surface for every role (D-09). Hover deepens the shadow instantly, so nothing moves. */
 
 .city-link {
     display: flex;
@@ -410,34 +586,13 @@ button:focus-visible {
     flex: 1;
     box-sizing: border-box;
     min-width: 0;
-    padding-block: var(--space-md);
-    padding-inline: var(--space-lg);
-    border: 1px solid var(--color-border);
-    border-top: 4px solid var(--neutral-edge);
-    border-radius: var(--radius);
-    background: var(--color-surface);
+    padding: var(--space-lg);
     color: var(--color-text);
     text-decoration: none;
 }
 
-.city-card[data-role="info"] .city-link {
-    border-top-color: var(--info-edge);
-}
-
-.city-card[data-role="neutral"] .city-link {
-    border-top-color: var(--neutral-edge);
-}
-
-.city-card[data-role="caution"] .city-link {
-    border-top-color: var(--caution-edge);
-}
-
-/* Hover changes the side and bottom borders only, so the band keeps its colour (D-11). */
-
 .city-link:hover {
-    border-left-color: var(--color-text);
-    border-right-color: var(--color-text);
-    border-bottom-color: var(--color-text);
+    box-shadow: var(--shadow-card-hover);
     cursor: pointer;
 }
 
@@ -451,21 +606,28 @@ button:focus-visible {
 
 .city-link > .amps-line + .age-line,
 .city-link > .age-line + .until-line {
-    margin-top: var(--space-xs);
+    margin-top: 0;
 }
 
-/* The name and its badge read as one group, and the reasons follow the freshness lines closely:
-   this keeps the tallest card (Data unavailable) inside a 768 px viewport (OVR-01, UI-01). */
-
-.city-link > .card-name-row + .state-badge,
-.city-link > .until-line + .reasons {
+.city-link > .card-name-row + .state-badge {
     margin-top: var(--space-sm);
+}
+
+.city-link > .until-line + .reasons {
+    margin-top: var(--space-smd);
+}
+
+.city-link > .reasons {
+    margin-bottom: var(--space-md);
 }
 
 .city-link > .estimate-label {
     margin-top: auto;
-    padding-top: var(--space-sm);
+    padding-top: var(--space-smd);
+    border-top: 1px solid var(--color-hairline);
     color: var(--color-text-muted);
+    font-size: var(--text-footnote);
+    text-wrap: balance;
 }
 
 .card-name-row {
@@ -473,22 +635,29 @@ button:focus-visible {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-sm);
-    min-height: 32px;
+    min-height: 28px;
+}
+
+.city-link .city-name {
+    font-size: var(--text-name);
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.02em;
 }
 
 .provisional-badge {
     flex: none;
-    padding: 0 var(--space-xs);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    color: var(--color-text);
+    padding: var(--space-2xs) var(--space-sm);
+    border: 0;
+    border-radius: var(--radius-capsule);
+    background: var(--neutral-bg);
+    color: var(--neutral-text);
     font-size: var(--text-body);
     font-weight: var(--weight-semibold);
-    line-height: 1.5;
+    line-height: 1.25;
 }
 
 .city-link .headline {
-    min-height: calc(var(--text-headline) * 1.2 * 2);
+    min-height: calc(var(--text-headline) * 1.1 * 2);
 }
 
 .headline-figure {
@@ -498,7 +667,11 @@ button:focus-visible {
 
 .headline-words {
     display: block;
+    margin-top: var(--space-2xs);
+    color: var(--color-text-muted);
     font-size: var(--text-heading);
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.01em;
     line-height: 1.2;
 }
 
@@ -510,11 +683,16 @@ button:focus-visible {
 /* Empty state, notes and helpers */
 
 .empty-state {
+    box-sizing: border-box;
     max-width: 640px;
+    padding: var(--space-lg);
 }
 
 .empty-state h2 {
     margin-bottom: var(--space-sm);
+    font-size: var(--text-title);
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.02em;
 }
 
 .empty-state p,
@@ -522,9 +700,14 @@ button:focus-visible {
     margin: 0;
 }
 
+.empty-state p {
+    color: var(--color-text-muted);
+}
+
 .note {
     max-width: 640px;
     margin-top: var(--space-md);
+    margin-bottom: var(--space-sm);
     color: var(--color-text-muted);
 }
 
@@ -544,10 +727,18 @@ button:focus-visible {
     border: 0;
 }
 
-/* Data table (used by the Forecast page) */
+/* Data table (Forecast): an NSTableView look, with a quiet header, one hairline under it and
+   alternating row stripes, inside a lifted card. */
 
 .table-wrap {
-    max-width: 100%;
+    box-sizing: border-box;
+    max-width: 960px;
+}
+
+@media (min-width: 768px) {
+    .table-wrap {
+        overflow: hidden;
+    }
 }
 
 @media (max-width: 767px) {
@@ -563,14 +754,18 @@ button:focus-visible {
 }
 
 .data-table caption {
-    padding-bottom: var(--space-sm);
+    padding: var(--space-smd) var(--space-md) var(--space-sm);
     color: var(--color-text-muted);
+    font-size: var(--text-subhead);
     text-align: left;
 }
 
 .data-table th {
     padding: var(--space-sm) var(--space-md);
-    background: var(--neutral-bg);
+    border-bottom: 1px solid var(--color-hairline);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: var(--text-footnote);
     font-weight: var(--weight-semibold);
     text-align: left;
 }
@@ -578,12 +773,28 @@ button:focus-visible {
 .data-table td {
     height: 40px;
     padding: var(--space-sm) var(--space-md);
-    border-bottom: 1px solid var(--color-hairline);
+    border-bottom: 0;
+}
+
+.data-table tbody tr:nth-child(even) td {
+    background: var(--color-row-stripe);
 }
 
 .data-table .numeric {
     text-align: right;
     font-variant-numeric: tabular-nums;
+}
+
+/* Large monitors get the roomier padding; viewport-based, so a state change moves nothing. */
+
+@media (min-width: 1600px) and (min-height: 900px) {
+    .page {
+        padding-top: var(--space-lg);
+    }
+
+    .city-link {
+        padding: var(--space-xl);
+    }
 }
 
 /* Nothing on these pages animates; this guard keeps it that way for users who ask. */

@@ -11,7 +11,7 @@ Open `/` for the overview of all four cities. History and Forecast take a city i
 | Page | URL | Shows |
 |---|---|---|
 | Overview | `/` | Four city cards side by side in a fixed order (Austin, Corpus Christi, Midland, El Paso), and a summary line that counts the cities in each state and names the late and below-normal ones. Each card shows state, headline, amps per wire and how old the rating is. Refreshes in place. Each card opens its city. |
-| City | `/city/<slug>/` | The link each card opens. For now it is a temporary redirect to History for that city, until the detail view ships. The slugs are `austin`, `corpus-christi`, `midland` and `el-paso`. An unknown slug goes to the overview. |
+| City | `/city/<slug>/` | The link each card opens: the city detail page (the `citydetail` app). It opens with the same card as the overview, then why the rating is what it is (the three weather drivers or the reason the normal rating applies), the next-hour forecast, "About this rating" and a collapsed Technical details section. The sections refresh in place every 10 minutes and when a newer hour arrives. The slugs are `austin`, `corpus-christi`, `midland` and `el-paso`. An unknown slug shows the page with no city. |
 | History | `/history/` | The one-city card for the city in the query string, with a note that rating history is not available on this page yet. |
 | Forecast | `/forecast/` | The day-ahead outlook for the chosen city: up to four upcoming rows in Central Time, labelled as a planning estimate. It does not refresh in place; reload the page. |
 | JSON | `/api/ratings/` | The data behind the cards for all four cities, as JSON. The browser script reads it. |

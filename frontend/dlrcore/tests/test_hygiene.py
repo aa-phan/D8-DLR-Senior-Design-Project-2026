@@ -19,7 +19,7 @@ from django.test import SimpleTestCase
 FRONTEND_DIR = Path(settings.BASE_DIR).resolve()
 REPO_ROOT = FRONTEND_DIR.parent
 
-SCANNED = ("dlrcore", "homepage", "frontend")
+SCANNED = ("dlrcore", "homepage", "frontend", "citydetail")
 SKIPPED_DIRS = {"tests", "migrations", "__pycache__", ".venv", "node_modules"}
 SKIPPED_FILES = {"tests.py"}
 
@@ -103,7 +103,7 @@ class NoPrintTests(SimpleTestCase):
                     offenders.append(f"{path.relative_to(FRONTEND_DIR)}:{node.lineno}")
         self.assertEqual(offenders, [])
 
-    def test_the_scan_covers_the_three_packages(self):
+    def test_the_scan_covers_every_scanned_package(self):
         packages = {path.relative_to(FRONTEND_DIR).parts[0] for path in application_files()}
         self.assertEqual(packages, set(SCANNED))
 

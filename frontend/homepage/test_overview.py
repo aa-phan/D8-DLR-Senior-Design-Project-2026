@@ -133,27 +133,24 @@ class RedirectTests(PageTestCase):
                     self.assertNotIn(value, response.content.decode())
                     self.assertNotIn("1=1", response.content.decode())
 
-    def test_each_slug_redirects_to_history_for_its_city(self):
-        expected = {
-            "austin": "/history/?category=Austin",
-            "corpus-christi": "/history/?category=Corpus+Christi",
-            "midland": "/history/?category=Midland",
-            "el-paso": "/history/?category=El+Paso",
-        }
-        for slug, location in expected.items():
+    def test_each_slug_serves_the_detail_page_for_its_city(self):
+        # The detail view (dashboard-detail) took /city/<slug>/ over from the old History redirect.
+        for slug, key in zip(("austin", "corpus-christi", "midland", "el-paso"), CITY_KEYS):
             with self.subTest(slug=slug):
-                response, fetch = self._get(f"/city/{slug}/")
-                self.assertEqual(response.status_code, 302)
-                self.assertEqual(response["Location"], location)
-                self.assertEqual(fetch.call_count, 0)
+                response, _ = self._get(f"/city/{slug}/")
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "citydetail/detail.html")
+                root = parse(response.content.decode())
+                self.assertEqual(root.one("section", class_="city-panel").get("data-city"), key)
 
-    def test_an_unknown_slug_redirects_to_the_overview(self):
+    def test_an_unknown_slug_shows_the_empty_page_without_a_database_read(self):
         for slug in ("atlantis", "AUSTIN", "el_paso", "Austin"):
             with self.subTest(slug=slug):
                 response, fetch = self._get(f"/city/{slug}/")
-                self.assertEqual(response.status_code, 302)
-                self.assertEqual(response["Location"], "/")
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "citydetail/detail.html")
                 self.assertEqual(fetch.call_count, 0)
+                self.assertNotIn("city-panel", response.content.decode())
 
     def test_nothing_is_cached(self):
         overview, _ = self._get("/")
@@ -163,14 +160,13 @@ class RedirectTests(PageTestCase):
         for response in (overview, by_name, by_slug, unknown):
             self.assertIn("no-store", response["Cache-Control"])
 
-    def test_following_a_city_link_ends_on_history_with_that_panel(self):
+    def test_following_a_city_link_ends_on_the_detail_page_with_that_panel(self):
         cache.clear()
         with mock.patch("dlrcore.supabase.fetch", return_value=all_cities()):
             response = self.client.get("/city/midland/", follow=True)
-        self.assertEqual(response.redirect_chain, [("/history/?category=Midland", 302)])
+        self.assertEqual(response.redirect_chain, [])
         root = parse(response.content.decode())
         self.assertEqual(root.one("section", class_="city-panel").get("data-city"), "MIDLAND")
-
 
 class CardStateTests(PageTestCase):
     """A card is a link in every state, and it shows the server's words (STA-04, HEAD-01, UI-06)."""
@@ -565,28 +561,28 @@ class OverviewStylesheetTests(SimpleTestCase):
         self.assertIn("@media (max-width: 767px)", self.source)
         self.assertEqual(self.rule_for(".city-grid").get("display"), "grid")
 
-    def test_each_band_rule_uses_only_its_roles_edge_token(self):
-        for role, token in (
-            ("info", "--info-edge"),
-            ("neutral", "--neutral-edge"),
-            ("caution", "--caution-edge"),
-        ):
-            with self.subTest(role=role):
-                rule = self.rule_for(f'.city-card[data-role="{role}"] .city-link')
-                self.assertEqual(rule, {"border-top-color": f"var({token})"})
+    def test_no_rule_gives_the_card_a_role_colour(self):
+        """D-09: the card surface is the same in every role; the role shows in the state capsule.
+        (The 4px role band is retired by the owner-approved macOS design, 2026-12-01.)"""
+        for text, body in self.rules:
+            if "city-card" in text or "city-link" in text:
+                with self.subTest(selector=text):
+                    self.assertNotIn("data-role", text)
+                    for role in ("--info-", "--neutral-", "--caution-", "--error-"):
+                        self.assertNotIn(role, body)
 
-    def test_hover_changes_the_sides_and_bottom_only(self):
+    def test_hover_deepens_the_shadow_only(self):
+        """D-11, UI-04: hover changes the shadow and the cursor, instantly; no border or size."""
         hover = self.rule_for(".city-link:hover")
-        for side in ("border-left-color", "border-right-color", "border-bottom-color"):
-            self.assertEqual(hover.get(side), "var(--color-text)", side)
-        self.assertNotIn("border-top-color", hover)
-        self.assertNotIn("border-color", hover)
-        self.assertEqual(hover.get("cursor"), "pointer")
+        self.assertEqual(hover, {"box-shadow": "var(--shadow-card-hover)", "cursor": "pointer"})
 
-    def test_the_card_has_a_four_pixel_band_and_a_surface_background(self):
+    def test_the_card_has_a_one_pixel_edge_and_a_surface_background(self):
+        """Owner decision 2: a 1px --color-border edge on every side plus the card shadow."""
         link = self.rule_for(".city-link")
-        self.assertTrue(link["border-top"].startswith("4px solid"))
+        self.assertEqual(link["border"], "1px solid var(--color-border)")
+        self.assertNotIn("border-top", link)
         self.assertEqual(link["background"], "var(--color-surface)")
+        self.assertEqual(link["box-shadow"], "var(--shadow-card)")
 
     def test_no_card_rule_uses_a_tint(self):
         for text, body in self.rules:
@@ -597,9 +593,13 @@ class OverviewStylesheetTests(SimpleTestCase):
     def test_no_colour_size_or_shadow_outside_the_tokens(self):
         outside_root = re.sub(r":root\s*\{[^}]*\}", "", self.source)
         self.assertEqual(re.findall(r"#[0-9A-Fa-f]{3,8}\b", outside_root), [])
+        self.assertEqual(re.findall(r"\b(?:rgba?|hsla?)\(", outside_root), [])
         for value in re.findall(r"font-size:\s*([^;]+);", self.source):
             self.assertTrue(value.startswith("var(--text-"), value)
-        self.assertNotIn("box-shadow", self.source)
+        shadows = re.findall(r"box-shadow:\s*([^;]+);", outside_root)
+        self.assertTrue(shadows, "the cards, controls and toolbar use the shadow tokens")
+        for value in shadows:
+            self.assertRegex(value.strip(), r"^var\(--shadow-[a-z-]+\)$")
 
     def test_spacing_of_the_new_rules_uses_only_space_tokens_zero_or_auto(self):
         checked = 0
@@ -616,10 +616,10 @@ class OverviewStylesheetTests(SimpleTestCase):
     def test_reserved_rows(self):
         self.assertEqual(self.rule_for(".overview-summary p").get("min-height"), "24px")
         self.assertEqual(self.rule_for(".until-line").get("min-height"), "24px")
-        self.assertEqual(self.rule_for(".card-name-row").get("min-height"), "32px")
+        self.assertEqual(self.rule_for(".card-name-row").get("min-height"), "28px")
         self.assertEqual(
             self.rule_for(".city-link .headline").get("min-height"),
-            "calc(var(--text-headline) * 1.2 * 2)",
+            "calc(var(--text-headline) * 1.1 * 2)",
         )
 
 

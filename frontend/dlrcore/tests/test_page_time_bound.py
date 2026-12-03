@@ -190,11 +190,13 @@ class UI18PageDeadlineTests(_TimedPageCase):
     def test_ui_18_redirects_answer_without_a_database_read(self):
         server = use_slow_database(self, "trickle_body")
 
-        for url in ("/?category=Austin", "/city/austin/", "/city/atlantis/"):
+        # The one redirect left is the old overview query URL. /city/<slug>/ is the detail page
+        # now; an unknown slug is its empty page and, like the redirect, reads nothing.
+        for url, status in (("/?category=Austin", 302), ("/city/atlantis/", 200)):
             with self.subTest(url=url):
                 response, elapsed = self.get_timed(url)
 
-                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.status_code, status)
                 self.assertLess(elapsed, 1.0)
         self.assertEqual(server.requests_seen, 0)
 

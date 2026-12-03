@@ -717,24 +717,39 @@ CARD_CUES = """() => [...document.querySelectorAll('section.city-card')].map(car
   const icons = [...card.querySelectorAll('svg[data-icon]')]
     .filter(svg => getComputedStyle(svg).display !== 'none').map(svg => svg.dataset.icon);
   const bar = getComputedStyle(link), tag = getComputedStyle(badge);
+  const icon = [...badge.querySelectorAll('svg[data-icon]')]
+    .find(svg => getComputedStyle(svg).display !== 'none');
   return {
     key: card.dataset.city,
     label: card.querySelector('[data-slot=label]').textContent.trim(),
     icons: icons,
     role: card.dataset.role,
-    band: bar.borderTopColor,
+    edge: [bar.borderTopColor, bar.borderTopWidth, bar.borderLeftColor, bar.borderLeftWidth],
     background: bar.backgroundColor,
-    badgeBorder: tag.borderTopColor,
+    badgeBorder: tag.borderTopWidth,
     badgeBackground: tag.backgroundColor,
     badgeText: tag.color,
+    iconColour: icon ? getComputedStyle(icon).color : null,
   };
 })"""
-INFO_EDGE = "rgb(21, 97, 173)"
-CAUTION_EDGE = "rgb(154, 103, 0)"
-CAUTION_BG = "rgb(255, 243, 209)"
-CAUTION_TEXT = "rgb(92, 61, 0)"
-NEUTRAL_EDGE = "rgb(107, 114, 128)"
-ERROR_COLOURS = {"rgb(180, 35, 24)", "rgb(253, 232, 232)", "rgb(122, 18, 18)"}
+# The role colours of the owner-approved macOS revision (04-UI-SPEC.md token table).
+INFO_EDGE = "rgb(10, 98, 204)"
+INFO_BG = "rgb(226, 237, 252)"
+INFO_TEXT = "rgb(10, 63, 130)"
+CAUTION_EDGE = "rgb(158, 90, 0)"
+CAUTION_BG = "rgb(255, 239, 207)"
+CAUTION_TEXT = "rgb(100, 62, 0)"
+NEUTRAL_EDGE = "rgb(99, 99, 102)"
+NEUTRAL_BG = "rgb(234, 234, 238)"
+NEUTRAL_TEXT = "rgb(58, 58, 60)"
+ERROR_COLOURS = {
+    "rgb(196, 22, 28)",
+    "rgb(253, 235, 234)",
+    "rgb(138, 17, 17)",
+    "rgb(237, 176, 176)",
+}
+# Owner decision 2: the 1px card edge, the same in every role (#86868B).
+CARD_EDGE = ["rgb(134, 134, 139)", "1px", "rgb(134, 134, 139)", "1px"]
 WHITE = "rgb(255, 255, 255)"
 
 
@@ -768,7 +783,8 @@ class StateCuesTests(OverviewLiveTestCase):
         # EDGE STA-01 (adjacency): same colour role, different icon and different words.
         below, late = cues["CORPUS_CHRISTI"], cues["EL_PASO"]
         self.assertEqual(below["role"], late["role"])
-        self.assertEqual(below["band"], late["band"])
+        self.assertEqual(below["badgeBackground"], late["badgeBackground"])
+        self.assertEqual(below["iconColour"], late["iconColour"])
         self.assertNotEqual(below["icons"], late["icons"])
         self.assertNotEqual(below["label"], late["label"])
 
@@ -797,41 +813,42 @@ class StateCuesTests(OverviewLiveTestCase):
             self.assertNotEqual(failed[key]["label"], late["label"])
             self.assertEqual(failed[key]["icons"], late["icons"])
 
-    def test_band_and_background_colours_follow_the_role(self):
-        """STA-04, D-09: the band takes the role's edge colour, the Normal rating in use card never
-        borrows a caution or error colour, every background is white, and an offline flip to Data
-        late turns the flipped card's band caution with no reload."""
+    def test_badge_and_background_colours_follow_the_role(self):
+        """STA-04, D-09: the state capsule takes the role's tint, text and icon colour; the Normal
+        rating in use card never borrows a caution or error colour; every card is white with the
+        same 1px edge (no role band, by the approved design); and an offline flip to Data late
+        turns the flipped card's capsule caution with no reload."""
         self.stub_fetch(rows_all_states())
         page = self.load_overview(width=1366, height=768)
         cues = self.cues(page)
-        self.assertEqual(cues["AUSTIN"]["band"], INFO_EDGE)
-        below = cues["CORPUS_CHRISTI"]
-        self.assertEqual(below["band"], CAUTION_EDGE)
-        self.assertEqual(
-            (below["badgeBorder"], below["badgeBackground"], below["badgeText"]),
-            (CAUTION_EDGE, CAUTION_BG, CAUTION_TEXT),
-        )
+
+        def capsule(cue):
+            return (cue["badgeBackground"], cue["badgeText"], cue["iconColour"])
+
+        self.assertEqual(capsule(cues["AUSTIN"]), (INFO_BG, INFO_TEXT, INFO_EDGE))
+        self.assertEqual(capsule(cues["CORPUS_CHRISTI"]), (CAUTION_BG, CAUTION_TEXT, CAUTION_EDGE))
         midland = cues["MIDLAND"]
-        self.assertEqual(midland["band"], NEUTRAL_EDGE)
-        self.assertEqual(midland["badgeBorder"], NEUTRAL_EDGE)
-        for colour in (midland["band"], midland["badgeBorder"], midland["badgeBackground"], midland["badgeText"]):
+        self.assertEqual(capsule(midland), (NEUTRAL_BG, NEUTRAL_TEXT, NEUTRAL_EDGE))
+        for colour in (*midland["edge"], *capsule(midland)):
             self.assertNotIn(colour, ERROR_COLOURS | {CAUTION_EDGE, CAUTION_BG, CAUTION_TEXT})
-        self.assertEqual(cues["EL_PASO"]["band"], CAUTION_EDGE)
+        self.assertEqual(capsule(cues["EL_PASO"]), (CAUTION_BG, CAUTION_TEXT, CAUTION_EDGE))
         for key in CITY_KEYS:
             self.assertEqual(cues[key]["background"], WHITE, key)  # D-09
+            self.assertEqual(cues[key]["edge"], CARD_EDGE, key)
+            self.assertEqual(cues[key]["badgeBorder"], "0px", key)
 
-        # The late flip recolours the band in place: Austin goes from info to caution.
+        # The late flip recolours the capsule in place: Austin goes from info to caution.
         self.fetch.return_value = late_soon_rows()
         cache.clear()
         flip_page = self.load_overview(width=1366, height=768)
-        self.assertEqual(self.cues(flip_page)["AUSTIN"]["band"], INFO_EDGE)
+        self.assertEqual(capsule(self.cues(flip_page)["AUSTIN"]), (INFO_BG, INFO_TEXT, INFO_EDGE))
         flip_page.context.set_offline(True)
         self.jump(flip_page, "04:45")
         self.jump(flip_page, "00:30")
         flipped = self.cues(flip_page)["AUSTIN"]
         self.assertEqual(flipped["label"], "Data late")
-        self.assertEqual(flipped["band"], CAUTION_EDGE)
-        self.assertEqual(flipped["badgeBorder"], CAUTION_EDGE)
+        self.assertEqual(capsule(flipped), (CAUTION_BG, CAUTION_TEXT, CAUTION_EDGE))
+        self.assertEqual(flipped["edge"], CARD_EDGE)
         self.assertEqual(flipped["background"], WHITE)
 
 
@@ -841,7 +858,18 @@ TEXT_SIZES = """() => [...document.body.querySelectorAll('*')]
                 && el.getClientRects().length > 0
                 && getComputedStyle(el).visibility !== 'hidden'
                 && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
-  .map(el => ({size: parseFloat(getComputedStyle(el).fontSize), cls: el.className, text: el.textContent.trim()}))"""
+  .map(el => ({size: parseFloat(getComputedStyle(el).fontSize), cls: el.className,
+               slot: el.dataset.slot || '', text: el.textContent.trim()}))"""
+# Owner decision 1: the only overview text below 16px, by class or data-slot, at its exact size.
+SECONDARY_SIZES = {"estimate-label": 13, "reasons-label": 13, "reason": 14}
+
+
+def secondary_kind(item):
+    """The SECONDARY_SIZES key an element of TEXT_SIZES belongs to, or None for primary text."""
+    for kind in SECONDARY_SIZES:
+        if kind in item["cls"].split() or item["slot"] == kind:
+            return kind
+    return None
 # The top edge of each row of a card, in the UI-02 order.
 ROW_TOPS = """() => [...document.querySelectorAll('section.city-card')].map(card => {
   const top = (s) => card.querySelector(s).getBoundingClientRect().top;
@@ -864,16 +892,26 @@ ROW_HEIGHTS = """(key) => {
 class HierarchyTests(OverviewLiveTestCase):
     """UI-02 and EDGE LBL-01: the headline leads by computed size and every card reads in order."""
 
-    def test_the_headline_figure_is_the_largest_text_and_nothing_is_below_16px(self):
+    def test_the_headline_figure_is_the_largest_text_and_primary_text_is_16px_or_more(self):
         """UI-02 (encoding: computed pixels): at 1920 by 1080 the largest text is 44 px and it is
-        the headline figures; no visible text is below 16 px."""
+        the headline figures. Owner decision 1: every visible text is 16 px or more except the
+        estimate label (13), the "Reason" caption (13) and the reasons (14)."""
         self.stub_fetch(rows_all_states())
         page = self.load_overview(width=1920, height=1080)
         found = page.evaluate(TEXT_SIZES)
         self.assertGreater(len(found), 20)
         sizes = [item["size"] for item in found]
         self.assertEqual(max(sizes), 44)
-        self.assertGreaterEqual(min(sizes), 16)
+        seen = set()
+        for item in found:
+            kind = secondary_kind(item)
+            with self.subTest(text=item["text"][:40], cls=item["cls"]):
+                if kind is None:
+                    self.assertGreaterEqual(item["size"], 16)
+                else:
+                    seen.add(kind)
+                    self.assertEqual(item["size"], SECONDARY_SIZES[kind])
+        self.assertEqual(seen, set(SECONDARY_SIZES))  # Midland shows a reason, so all three show
         biggest = [item for item in found if item["size"] == 44]
         self.assertEqual(len(biggest), 4)  # one headline figure per card
         for item in biggest:
@@ -943,7 +981,7 @@ class CardNavigationTests(OverviewLiveTestCase):
 
     def test_tab_order_and_enter(self):
         """OVR-03: Tab from the page start reaches Overview, History, Forecast, then the four cards
-        in order; each focused card link has a 3 px solid rgb(17, 24, 39) outline at a 2 px offset;
+        in order; each focused card link has a 3 px solid rgb(0, 102, 204) outline at a 2 px offset;
         Enter on the Austin link requests /city/austin/."""
         self.stub_fetch(rows_all_states())
         page = self.load_overview()
@@ -956,7 +994,7 @@ class CardNavigationTests(OverviewLiveTestCase):
                     """() => { const s = getComputedStyle(document.activeElement);
                               return [s.outlineWidth, s.outlineStyle, s.outlineColor, s.outlineOffset]; }"""
                 )
-                self.assertEqual(outline, ["3px", "solid", "rgb(17, 24, 39)", "2px"], reached[-1])
+                self.assertEqual(outline, ["3px", "solid", "rgb(0, 102, 204)", "2px"], reached[-1])
         self.assertEqual(reached, self.NAV + self.CARDS)
 
         page = self.load_overview()

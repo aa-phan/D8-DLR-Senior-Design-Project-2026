@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 03
+current_phase: 3
 current_phase_name: Integration and usability review
-status: executing
-stopped_at: Completed 03-08-PLAN.md
-last_updated: "2026-11-30T06:25:54.574Z"
-last_activity: 2026-11-29
-last_activity_desc: Phase 03 execution started
-state_head: f2e893b851a05eaf3c9f2dde9864c825a13702fc
+status: verifying
+stopped_at: Phase 04 complete, ready to verify Phase 3
+last_updated: "2026-12-01T03:39:20.754Z"
+last_activity: 2026-11-30
+last_activity_desc: Phase 04 complete, transitioned to Phase 3
+state_head: 4c65cb40f38b9ebd00a383928ed02775b8529598
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 2
-  total_plans: 27
-  completed_plans: 27
+  total_plans: 31
+  completed_plans: 31
   percent: 67
 milestone_name: Operator Dashboard
 milestone: null
@@ -28,18 +28,22 @@ See: .planning/PROJECT.md and this workstream's
 **Core value:** A grid operator who does not know the system can tell, in five seconds, which
 city lines are rated above or below normal, which are on their normal rating, and which have late
 data, and a late or untrusted dynamic rating never looks current.
-**Current focus:** Phase 03 — Integration and usability review
+**Current focus:** Phase 04 — UI polish
 
 ## Current Position
 
-Phase: 03 (Integration and usability review) — EXECUTING
-Plan: 8 of 8
-Status: Ready to execute
-Last activity: 2026-11-29 — Phase 03 execution started
+Phase: 3 — Integration and usability review
+Plan: 8
+Status: Phase complete — ready for verification
+Last activity: 2026-11-30 — Phase 04 complete, transitioned to Phase 3
 
 Progress: [███████░░░] 67%
 
 ## Accumulated Context
+
+### Roadmap Evolution
+
+- 2026-11-30: Phase 4 added: UI polish (owner request; presentation-ready look while every UI requirement stays met)
 
 ### Decisions
 
@@ -109,6 +113,10 @@ Progress: [███████░░░] 67%
 - [Phase 03]: D-13 human sessions waived by owner 2026-11-29; UI-03, UI-17, UI-19 deferred, not met
 - [Phase 03]: Lag bar set to 300 s end to end (option-300), confirmed by the owner 2026-11-29 in commit 2c44a9e
 - [Phase 03]: 03-08: owner went without the T&E skeleton (2026-11-30); OWNER-NO-SKELETON record accepted by check_results, exit 4 at best, generic Paste map instead
+- [Phase 04]: 04-01: selected nav segment keeps its 1px --color-border edge (3.10 to 1 on --neutral-bg); system blue confined to focus ring and current-nav underline
+- [Phase 04]: A3: 12px card corner kept; no height fallback needed (largest bottom 737.59 of 752)
+- [Phase 04]: 04-03: overflow hidden kept on .table-wrap from 768px; the widest content (999,999,999 A in all amp columns, 12:00 PM CST label) never overflowed at 768, 1024, 1280, 1366 or 1920, so the overflow-x auto fallback was not needed
+- [Phase 04]: 04-03: each .city-panel role rule declares only border-top-color with its own edge token, so the History band follows data-role from live.js with no script edit and no error token reaches a panel
 
 ### Blockers/Concerns
 
@@ -124,8 +132,8 @@ Progress: [███████░░░] 67%
 
 ## Session
 
-**Last session:** 2026-11-30T06:25:50.277Z
-**Stopped at:** Completed 03-08-PLAN.md
+**Last session:** 2026-11-30T22:04:27.608Z
+**Stopped at:** Phase 04 complete, ready to verify Phase 3
 **Resume file:** None
 
 ## Performance Metrics
@@ -158,3 +166,7 @@ Progress: [███████░░░] 67%
 | Phase 03 P06 | 16 min | 3 tasks | 5 files |
 | Phase 03 P07 | 120min | 3 tasks | 8 files |
 | Phase 03 P08 | 35min | 2 tasks | 5 files |
+| Phase 04 P01 | 11 min | 2 tasks | 5 files |
+| Phase 04 P02 | 14min | 2 tasks | 3 files |
+| Phase 04 P03 | 11min | 2 tasks | 3 files |
+| Phase 04-ui-polish P04 | 25min | 3 tasks | 40 files |

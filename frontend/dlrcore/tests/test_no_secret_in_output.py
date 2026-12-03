@@ -66,7 +66,8 @@ class NoSecretInResponsesTests(TestCase):
         self.assertGreater(seen, 30)
 
     def test_the_redirects_carry_neither_the_key_nor_the_host(self):
-        for url in ("/?category=Austin", "/city/austin/", "/city/atlantis/"):
+        # /city/<slug>/ is the detail page now (not a redirect); every_page_response covers it.
+        for url in ("/?category=Austin",):
             cache.clear()
             with mock.patch("dlrcore.supabase.fetch", return_value=rows_all_four()):
                 response = self.client.get(url)

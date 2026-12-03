@@ -279,8 +279,13 @@ Nothing on this path raises for any database content: `get_latest_ratings` never
 |---|---|---|
 | `get_latest_ratings()` | `latest_rating`, columns `LATEST_SELECT`, ordered by city | `LatestRatings` |
 | `get_day_ahead_upcoming()` | `day_ahead_upcoming`, columns `DAY_AHEAD_SELECT`, ordered by city then `valid_time` | `DayAhead` |
+| `get_city_newest(city_key)` | `city_rating` for one city, columns `CITY_NEWEST_SELECT`, `city=eq.<KEY>`, `order=valid_time.desc`, `limit=1` | `CityNewest` |
 
 `LATEST_SELECT` is exactly the ten columns of DATA-02. `DAY_AHEAD_SELECT` is `city`, `valid_time`, `forecast_amps`, `forecast_ci_lower_amps`, `forecast_ci_upper_amps` and `lead_minutes`. Both are single-line strings so a text search finds the whole list.
+
+`CITY_NEWEST_SELECT` is the 32 `city_rating` columns the detail view reads (DATA-03, DET-01, DET-02, DET-05, DET-06), on one line. `get_city_newest` is the detail view's one read: each of the four cities is its own endpoint (cache name `newest:<KEY>`, registered from `CITIES` at import) with its own cache, back-off and single-flight lock, so the 2-minute reuse and the 60-second back-off hold per city. A key that is not one of the four cities makes no request and returns `row` None with `never_had_data` True. A row for another city is never returned.
+
+`CityNewest` is a frozen dataclass with `row` (the city's newest row dict, or None when the city has no row or nothing was received) and the same five envelope fields as below (`elapsed_s`, `db_ok`, `last_success_utc`, `never_had_data`, `timed_out`).
 
 `LatestRatings` and `DayAhead` are frozen dataclasses with the same six fields:
 

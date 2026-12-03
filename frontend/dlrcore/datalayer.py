@@ -28,12 +28,15 @@ from django.conf import settings
 from django.core.cache import cache
 
 from . import supabase
+from .states import CITIES
 
 logger = logging.getLogger(__name__)
 
 # Exactly the ten columns of DATA-02, on one line so a text search finds the whole list.
 LATEST_SELECT = "city,valid_time,rating_amps,static_rating_amps,status,fallback_gates,exhausted,age_minutes,is_stale,is_provisional"  # noqa: E501
 DAY_AHEAD_SELECT = "city,valid_time,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,lead_minutes"  # noqa: E501
+# The 32 city_rating columns the detail view reads (DATA-03, DET-01/02/05/06), on one line.
+CITY_NEWEST_SELECT = "city,valid_time,status,rating_amps,static_rating_amps,air_temp_c,wind_perp_ms,solar_radiation_wm2,forecast_status,forecast_amps,forecast_ci_lower_amps,forecast_ci_upper_amps,rating_basis,station_id,observation_time,temp_source,wind_source,solar_source,wind_speed_ms,wind_direction_deg,alerts,detector_signal,rating_mw,static_rating_mw,line_voltage_kv,power_factor,forecast_method,forecast_horizon_min,config_version,run_id,pipeline_version,computed_at"  # noqa: E501
 
 _monotonic = time.monotonic
 
@@ -42,8 +45,11 @@ def _utcnow():
     return datetime.now(timezone.utc)
 
 
-# One lock per endpoint, keyed by the fixed endpoint name.
+# One lock per endpoint, keyed by the fixed endpoint name. The detail read has one endpoint per
+# city ("newest:<KEY>"), registered here from the fixed city list so no name ever comes from
+# request input.
 _locks = {"latest": threading.Lock(), "dayahead": threading.Lock()}
+_locks.update({f"newest:{key}": threading.Lock() for key, _name in CITIES})
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,16 @@ class Snapshot:
 @dataclass(frozen=True)
 class LatestRatings:
     rows_by_city: dict
+    elapsed_s: float
+    db_ok: bool
+    last_success_utc: datetime | None
+    never_had_data: bool
+    timed_out: bool
+
+
+@dataclass(frozen=True)
+class CityNewest:
+    row: dict | None  # the city's newest city_rating row, or None
     elapsed_s: float
     db_ok: bool
     last_success_utc: datetime | None
@@ -95,7 +111,8 @@ def _is_fresh(snapshot):
 def _cached_read(name, table, params):
     """Return ``(snapshot or None, db_ok, timed_out)`` for one endpoint.
 
-    ``name`` is "latest" or "dayahead" and is never built from request input.
+    ``name`` is "latest", "dayahead" or "newest:<KEY>" for one of the four fixed city keys, and
+    is never built from request input.
     ``timed_out`` is True only for the read that itself waited on a timed-out request.
     """
     last_good_key = f"dlr:{name}:last_good"
@@ -203,3 +220,32 @@ def get_day_ahead_upcoming():
     )
     rows = _day_ahead_by_city(snapshot) if snapshot is not None else {}
     return DayAhead(rows_by_city=rows, **_envelope(snapshot, db_ok, timed_out))
+
+
+def get_city_newest(city_key):
+    """One city's newest ``city_rating`` row, cached per city. Never returns None, never raises.
+
+    Reads ``city=eq.<KEY>&order=valid_time.desc&limit=1`` with ``CITY_NEWEST_SELECT``. Each city
+    is its own endpoint with its own cache, back-off and single-flight lock. A key that is not
+    one of the four cities makes no request and reports no data.
+    """
+    name = f"newest:{city_key}" if isinstance(city_key, str) else None
+    if name not in _locks:
+        return CityNewest(row=None, **_envelope(None, False, False))
+    snapshot, db_ok, timed_out = _cached_read(
+        name,
+        "city_rating",
+        {
+            "select": CITY_NEWEST_SELECT,
+            "city": f"eq.{city_key}",
+            "order": "valid_time.desc",
+            "limit": "1",
+        },
+    )
+    row = None
+    if snapshot is not None:
+        row = next(
+            (r for r in snapshot.rows if isinstance(r, dict) and r.get("city") == city_key),
+            None,
+        )
+    return CityNewest(row=row, **_envelope(snapshot, db_ok, timed_out))
