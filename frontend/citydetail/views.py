@@ -516,11 +516,11 @@ def _compose_sections(entry, newest, *, loading, upcoming=None, status=None, key
 
 
 def _read_newest(key):
-    """The one detail read, or None while ``datalayer.get_city_newest`` has not shipped (D-01).
+    """The one detail read: ``datalayer.get_city_newest(key)`` (D-01).
 
-    User-approved guard (plan 01-03 Task 1 outcome "absent"): Aaron's function is not on any
-    branch yet, so a missing attribute must not 500 the page or the endpoint. None makes
-    ``_compose_sections`` treat the read as never succeeded, so the sections show the existing
+    The function exists on the data layer. The ``getattr`` guard is a safety net that keeps a
+    missing function from breaking the page or the endpoint, and it stays as one (Phase 1 pattern).
+    None makes ``_compose_sections`` treat the read as never succeeded, so the sections show the
     D-03 "Details unavailable..." fallback. Only a missing function is guarded; an error raised
     by a real function still surfaces.
     """
@@ -531,11 +531,13 @@ def _read_newest(key):
 
 
 def _read_history(key):
-    """The history read, or None while ``datalayer.get_city_history`` has not shipped (D-01, D-24).
+    """The history read: ``datalayer.get_city_history(key, 168)`` (D-01, D-24).
 
-    The same guard as ``_read_newest``: Aaron's function, never a second cache. The view always
-    asks for ``history.READ_HOURS`` (168) hours so one read serves both windows. None means the
-    read never succeeded, so the section shows the "Details unavailable..." fallback.
+    The same safety net as ``_read_newest``: the ``getattr`` guard only keeps a missing function
+    from breaking the page. Aaron's function, never a second cache. The view always asks for
+    ``history.READ_HOURS`` (168) hours so one read serves both windows (the real read ignores the
+    value and reads 168 rows). None means the read never succeeded, so the section shows the
+    "Details unavailable..." fallback.
     """
     reader = getattr(datalayer, "get_city_history", None)
     if reader is None:
@@ -544,10 +546,11 @@ def _read_history(key):
 
 
 def _read_upcoming():
-    """The day-ahead outlook read, or None while ``datalayer.get_day_ahead_upcoming`` is absent.
+    """The day-ahead outlook read: ``datalayer.get_day_ahead_upcoming()`` (DATA-04, D-24).
 
-    The same guard as ``_read_newest``: the shared data layer's function, never a second cache
-    (DATA-04, D-24). None means the read never succeeded.
+    The same safety net as ``_read_newest``: the ``getattr`` guard only keeps a missing function
+    from breaking the page. The shared data layer's function, never a second cache. None means the
+    read never succeeded.
     """
     reader = getattr(datalayer, "get_day_ahead_upcoming", None)
     if reader is None:
@@ -556,9 +559,10 @@ def _read_upcoming():
 
 
 def _read_status():
-    """The day-ahead status read, or None while ``datalayer.get_day_ahead_status`` is absent.
+    """The day-ahead status read: ``datalayer.get_day_ahead_status()`` (D-24).
 
-    Guarded like ``_read_upcoming`` (D-24). None means the read never succeeded.
+    The ``getattr`` guard is a safety net, like ``_read_upcoming``'s: it keeps a missing function
+    from breaking the page. None means the read never succeeded.
     """
     reader = getattr(datalayer, "get_day_ahead_status", None)
     if reader is None:
