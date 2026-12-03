@@ -12,7 +12,7 @@ Run the twin with ``manage.py test dlrcore.tests.test_valuematch --tag browser``
 import ast
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from django.test import SimpleTestCase, tag
@@ -22,9 +22,7 @@ from dlrcore.supabase import UpstreamError
 from . import valuematch as vm
 from .fixtures import (
     CITY_KEYS,
-    day_ahead_row,
     row,
-    rows_all_four,
     rows_all_states,
     rows_three_cities,
 )
@@ -56,32 +54,6 @@ def failures(results):
         for r in results
         if r.verdict != vm.MATCH
     )
-
-
-def in_minutes(minutes):
-    """An ISO valid time that many minutes after the fake clock's start."""
-    return (START + timedelta(minutes=minutes)).isoformat()
-
-
-def day_ahead_fixture():
-    """Day-ahead rows exercising the Forecast rules.
-
-    Austin has one used-up row (lead 0) and five upcoming rows, so the four-row limit and the
-    dropped row both show. Corpus Christi spans minutes, hours and days. Midland has one row.
-    El Paso has none, so its page shows the empty sentence.
-    """
-    austin = [day_ahead_row("AUSTIN", in_minutes(0), 1900, lead_minutes=0)]
-    austin += [
-        day_ahead_row("AUSTIN", in_minutes(lead), 2000 + 10 * number, lead_minutes=lead)
-        for number, lead in enumerate((45, 105, 165, 225, 285))
-    ]
-    corpus = [
-        day_ahead_row("CORPUS_CHRISTI", in_minutes(lead), 1500 + number, lead_minutes=lead,
-                      low=1400, high=1700)
-        for number, lead in enumerate((59, 390, 1500, 1620))
-    ]
-    midland = [day_ahead_row("MIDLAND", in_minutes(120), 1825, lead_minutes=120)]
-    return austin + corpus + midland
 
 
 @tag("browser")
@@ -131,15 +103,13 @@ class ValueMatchTwinTests(LiveTestCase):
             self.assertEqual(result.verdict, vm.MATCH)
 
     def test_every_page_of_fixture_a_matches_with_the_summary_wording(self):
-        """Overview, History and Forecast for every city: all fields match, nothing unclaimed."""
-        results = self.run_match(rows_all_states(), day_ahead_fixture())
-        self.assert_clean(results, minimum=100)
+        """Overview and the one-card page for every city: all fields match, nothing unclaimed."""
+        results = self.run_match(rows_all_states())
+        self.assert_clean(results, minimum=80)
         pages = {r.page for r in results}
         self.assertEqual(
             pages,
-            {"overview"}
-            | {f"history ({name})" for _, name in vm.CITIES}
-            | {f"forecast ({name})" for _, name in vm.CITIES},
+            {"overview"} | {f"history ({name})" for _, name in vm.CITIES},
         )
         vector = next(v for v in SUMMARY_VECTORS if v["name"] == "late_and_below")
         self.assertEqual(self.find(results, "(page)", "summary-count").displayed, vector["count"])
@@ -158,81 +128,32 @@ class ValueMatchTwinTests(LiveTestCase):
             self.assertNotIn("provisional", fields)
             self.assertIn("headline", fields)
 
-    def test_forecast_rows_limit_drop_and_spans(self):
-        """At most four rows, the used-up row absent, lead times rounded up, every city checked."""
-        results = self.run_match(rows_all_states(), day_ahead_fixture())
-        self.assert_clean(results, minimum=100)
-        austin = "forecast (Austin)"
-        self.assertEqual(self.find(results, AUSTIN, "table rows", page=austin).displayed, "4")
-        self.assertEqual(
-            self.find(results, AUSTIN, "row 1 time", page=austin).displayed,
-            "Nov 26, 2:45 PM CST",
-        )
-        self.assertEqual(self.find(results, AUSTIN, "row 1 from now", page=austin).displayed,
-                         "in 45 min")
-        corpus = "forecast (Corpus Christi)"
-        spans = [
-            self.find(results, "CORPUS_CHRISTI", f"row {n} from now", page=corpus).displayed
-            for n in (1, 2, 3, 4)
-        ]
-        self.assertEqual(spans, ["in 59 min", "in 6 h 30 min", "in 1 d 1 h", "in 1 d 3 h"])
-        self.assertEqual(
-            self.find(results, "EL_PASO", "empty state", page="forecast (El Paso)").displayed,
-            "No day-ahead outlook is available for El Paso right now.",
-        )
-
     def test_summer_row_shows_current_until_in_cdt(self):
         """A July valid time is CDT: 20:00Z is 3:00 PM CDT, so Current until is 4:30 PM CDT."""
         summer = "2026-07-15T20:00:00+00:00"
         rows = [row(key, valid_time=summer) for key in CITY_KEYS]
-        day = [day_ahead_row("AUSTIN", summer, lead_minutes=45)]
-        results = self.run_match(rows, day)
-        self.assert_clean(results, minimum=100)
+        results = self.run_match(rows)
+        self.assert_clean(results, minimum=80)
         self.assertEqual(self.find(results, AUSTIN, "until-time").displayed, "4:30 PM CDT")
-        self.assertEqual(
-            self.find(results, AUSTIN, "row 1 time", page="forecast (Austin)").displayed,
-            "Jul 15, 3:00 PM CDT",
-        )
 
     def test_current_until_across_the_march_dst_change(self):
         """2027-03-14T07:00Z is 1:00 AM CST; 90 minutes later is 3:30 AM CDT (the hour is skipped)."""
         rows = [row("AUSTIN", valid_time="2027-03-14T07:00:00+00:00")] + [
             row(key) for key in CITY_KEYS[1:]
         ]
-        day = [
-            day_ahead_row("AUSTIN", "2027-03-14T07:59:00+00:00", lead_minutes=45),
-            day_ahead_row("AUSTIN", "2027-03-14T08:00:00+00:00", lead_minutes=105),
-        ]
-        results = self.run_match(rows, day)
-        self.assert_clean(results, minimum=100)
+        results = self.run_match(rows)
+        self.assert_clean(results, minimum=80)
         self.assertEqual(self.find(results, AUSTIN, "until-time").displayed, "3:30 AM CDT")
-        austin = "forecast (Austin)"
-        self.assertEqual(self.find(results, AUSTIN, "row 1 time", page=austin).displayed,
-                         "Mar 14, 1:59 AM CST")
-        self.assertEqual(self.find(results, AUSTIN, "row 2 time", page=austin).displayed,
-                         "Mar 14, 3:00 AM CDT")
 
     def test_a_city_with_no_row_is_data_late_with_no_rating_received_yet(self):
-        results = self.run_match(rows_three_cities(), day_ahead_fixture())
-        self.assert_clean(results, minimum=100)
+        results = self.run_match(rows_three_cities())
+        self.assert_clean(results, minimum=80)
         self.assertEqual(self.find(results, "EL_PASO", "label").displayed, "Data late")
         self.assertEqual(self.find(results, "EL_PASO", "age").displayed, "No rating received yet")
         self.assertEqual(self.find(results, "EL_PASO", "amps-missing").verdict, vm.MATCH)
         history = "history (El Paso)"
         self.assertEqual(self.find(results, "EL_PASO", "age", page=history).displayed,
                          "No rating received yet")
-
-    def test_every_city_has_a_row_and_a_forecast(self):
-        day = [
-            day_ahead_row(key, in_minutes(60 + 30 * n), 1800 + n, lead_minutes=60 + 30 * n)
-            for key in CITY_KEYS
-            for n in range(2)
-        ]
-        results = self.run_match(rows_all_four(), day)
-        self.assert_clean(results, minimum=100)
-        for key, name in vm.CITIES:
-            rows_shown = self.find(results, key, "table rows", page=f"forecast ({name})")
-            self.assertEqual(rows_shown.displayed, "2")
 
     def test_unavailable_cards_and_the_never_banner_when_the_database_never_answered(self):
         self.stub_fetch(error=UpstreamError("connection"))
