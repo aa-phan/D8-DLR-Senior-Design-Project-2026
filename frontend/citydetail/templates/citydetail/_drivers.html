@@ -5,7 +5,8 @@
 <section class="detail-section" data-detail-section="drivers" aria-labelledby="drivers-heading">
 <h2 id="drivers-heading">Why the rating is what it is</h2>
 <p class="details-time" data-detail-slot="drivers-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
-{% if sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% if sections.unavailable and loading %}{% include "citydetail/_section_loading.html" %}
+{% elif sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
 {% else %}
 {% if sections.normal_in_use %}<div class="reason-block" data-detail-slot="reason-block">
 <p class="reason-label">Reason</p>

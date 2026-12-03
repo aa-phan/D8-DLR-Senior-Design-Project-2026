@@ -25,6 +25,14 @@
    in place of the Technical disclosure (the history and outlook sections do show their placeholder
    bars). Recorded for `/gsd-ui-review`. The multi-line comment text from item 1 is visible in every
    screenshot.
+   **Resolved 2026-12-03 (Aaron):** while the card is loading, the four Phase 1 sections show a
+   placeholder bar (`_section_loading.html`) and Technical details is a disclosure that opens onto
+   one; the unavailable sentence is kept for a detail read that really failed. Guarded by
+   `citydetail/tests/test_loading_shell.py` and the loading-shell browser test.
+
+7. **Outlook table at 390 px hid its last column behind a sideways scroll.** **Resolved 2026-12-03
+   (Aaron):** below 768 px each row stacks as labelled lines (`data-label` on each cell); guarded by
+   `test_the_outlook_rows_stack_and_nothing_scrolls_sideways_at_390`.
 
 ## From plan 02-02
 

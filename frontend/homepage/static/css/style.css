@@ -727,8 +727,8 @@ button:focus-visible {
     border: 0;
 }
 
-/* Data table (Forecast): an NSTableView look, with a quiet header, one hairline under it and
-   alternating row stripes, inside a lifted card. */
+/* Data table (the outlook and history tables on the city page): an NSTableView look, with a
+   quiet header, one hairline under it and alternating row stripes, inside a lifted card. */
 
 .table-wrap {
     box-sizing: border-box;

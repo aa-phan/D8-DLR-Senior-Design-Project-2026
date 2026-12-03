@@ -5,7 +5,11 @@
 <section class="detail-section" data-detail-section="technical" aria-labelledby="technical-heading">
 <h2 id="technical-heading" class="sr-only">Technical details</h2>
 <p class="details-time" data-detail-slot="technical-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
-{% if sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% if sections.unavailable and loading %}<details class="technical">
+<summary>Technical details</summary>
+<div class="technical-body">{% include "citydetail/_section_loading.html" %}</div>
+</details>
+{% elif sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
 {% else %}<details class="technical">
 <summary>Technical details</summary>
 <div class="technical-body">

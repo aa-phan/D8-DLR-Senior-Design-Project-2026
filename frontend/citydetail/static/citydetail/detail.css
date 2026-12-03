@@ -675,3 +675,119 @@ path[data-role="neutral"] {
   color: var(--color-text-muted);
   font-size: var(--text-body);
 }
+
+/* A Phase 1 section while the card is still loading: one placeholder bar where the body will go. */
+.section-loading {
+  margin-top: var(--space-md);
+}
+
+.section-loading .placeholder-bar {
+  height: var(--space-2xl);
+}
+
+/* Narrow screens: each outlook row becomes a short stack of "label  value" lines, so all four
+   columns stay in view with no sideways scroll. The header row stays in the accessibility tree
+   (visually hidden, not removed) and each cell names its column. */
+@media (max-width: 767px) {
+  .outlook-section .table-wrap {
+    overflow-x: visible;
+  }
+
+  .outlook-table thead th {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+  }
+
+  .outlook-table,
+  .outlook-table tbody,
+  .outlook-table tr {
+    display: block;
+  }
+
+  .outlook-section .outlook-table tbody tr {
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .outlook-section .outlook-table tbody tr td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-md);
+    height: auto;
+    padding: var(--space-xs) 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .outlook-section .outlook-table tbody tr td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-weight: 600;
+    text-align: left;
+  }
+}
+
+/* Wide screens (a full-HD window and up): the page becomes a dashboard grid so the whole city fits
+   in one window. The small Phase 1 sections share a top band; the history chart and the outlook
+   sit side by side below it, each in their own visual style (UI-10). DOM order is unchanged, so
+   the reading and Tab order are the same as the single column. */
+@media (min-width: 1600px) {
+  .page:has(> .detail-column) {
+    max-width: none;
+  }
+
+  /* The toolbar title lines up with the full-width content edge. */
+  body:has(.detail-column) .site-header {
+    padding-inline: var(--space-xl);
+  }
+
+  .detail-column {
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "back    back    back    back"
+      "card    drivers next    about"
+      "note    drivers tech    about"
+      "history history outlook outlook";
+    align-items: start;
+    gap: var(--space-md);
+  }
+
+  .detail-column > * {
+    max-width: none;
+  }
+
+  .detail-column > .back-link { grid-area: back; }
+  .detail-column > .city-panel { grid-area: card; }
+  .detail-column > .note-slot { grid-area: note; }
+  .detail-column > [data-detail-section="drivers"] { grid-area: drivers; }
+  .detail-column > [data-detail-section="forecast"] { grid-area: next; }
+  .detail-column > [data-detail-section="technical"] { grid-area: tech; }
+  .detail-column > [data-detail-section="about"] { grid-area: about; }
+  .detail-column > [data-detail-section="history"] { grid-area: history; }
+  .detail-column > [data-detail-section="outlook"] { grid-area: outlook; }
+
+  .detail-column > .detail-section,
+  .detail-column > .city-panel {
+    padding: var(--space-md);
+  }
+
+  /* The chart scales with its column (it has a viewBox), so it never scrolls sideways here. */
+  .detail-column .history-chart {
+    width: 100%;
+    height: auto;
+  }
+
+  .detail-column .history-legend {
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    min-height: 0;
+  }
+}

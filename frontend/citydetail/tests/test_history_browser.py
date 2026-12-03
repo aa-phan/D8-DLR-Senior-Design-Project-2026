@@ -525,13 +525,48 @@ class LayoutBackstopTests(FullHistoryTestCase):
                     "auto",
                 )
 
-    def test_the_outlook_table_wrapper_scrolls_and_the_page_does_not_at_390(self):
-        """E4."""
+    def test_a_full_hd_window_lays_the_city_out_as_a_dashboard_grid(self):
+        """At 1920 px the sections form a grid: the small sections share one band, and the history
+        chart and the outlook sit side by side below it, with the chart scaled to its column (no
+        sideways scroll anywhere). Below 1600 px the single column is unchanged."""
+        page = self.load(width=1920, height=965)
+        self.assertEqual(page.evaluate(self.PAGE_WIDE), 0)
+
+        def box(name):
+            return page.locator(f"[data-detail-section='{name}']").bounding_box()
+
+        card = page.locator(".detail-column > .city-panel").bounding_box()
+        band = [card] + [box(n) for n in ("drivers", "forecast", "about")]
+        self.assertEqual(len({round(b["y"]) for b in band}), 1)
+        self.assertEqual(sorted(round(b["x"]) for b in band), [round(b["x"]) for b in band])
+        history, outlook = box("history"), box("outlook")
+        self.assertEqual(round(history["y"]), round(outlook["y"]))
+        self.assertGreater(outlook["x"], history["x"] + history["width"] - 1)
+        chart = page.locator("svg.history-chart:not([hidden])")
+        self.assertLessEqual(chart.bounding_box()["width"], history["width"])
+        scroll = page.locator("#history .chart-scroll")
+        self.assertEqual(scroll.evaluate("n => n.scrollWidth - n.clientWidth"), 0)
+        self.assertLess(page.evaluate("document.documentElement.scrollHeight"), 1500)
+
+    def test_below_1600_the_single_column_is_unchanged(self):
+        page = self.load(width=1366, height=900)
+        display = page.locator(".detail-column").evaluate("n => getComputedStyle(n).display")
+        self.assertEqual(display, "flex")
+
+    def test_the_outlook_rows_stack_and_nothing_scrolls_sideways_at_390(self):
+        """E4: at 390 px each outlook row is a stack of labelled lines, so every column is in view
+        with no sideways scroll in the table or the page."""
         page = self.load(width=390)
         wrap = page.locator("#outlook .table-wrap")
-        self.assertEqual(wrap.evaluate("n => getComputedStyle(n).overflowX"), "auto")
         self.assertEqual(page.evaluate(self.PAGE_WIDE), 0)
-        self.assertGreaterEqual(wrap.evaluate("n => n.scrollWidth - n.clientWidth"), 0)
+        self.assertEqual(wrap.evaluate("n => n.scrollWidth - n.clientWidth"), 0)
+        cell = page.locator("#outlook tbody tr").first.locator("td").last
+        self.assertEqual(cell.evaluate("n => getComputedStyle(n).display"), "flex")
+        self.assertEqual(
+            cell.evaluate("n => getComputedStyle(n, \"::before\").content"), "\"Compared with normal\""
+        )
+        box, wrap_box = cell.bounding_box(), wrap.bounding_box()
+        self.assertLessEqual(box["x"] + box["width"], wrap_box["x"] + wrap_box["width"] + 0.5)
 
     def test_the_time_lines_and_notices_wrap_and_never_clip(self):
         """E5: with the failed-refresh answers, every line fits its box at 1366 and 390 px."""
@@ -584,10 +619,8 @@ class ScreenshotTests(FullHistoryTestCase):
         self.shoot(page, "history-seven-days-table-1366")
 
     def test_the_loading_shell_with_technical_details_opened(self):
-        """E6: the Day-ahead group shows placeholder bars when opened. The page in its loading
-        shell shows the Technical details section as Phase 1's unavailable sentence (there is no
-        disclosure to open), so the group is not reachable; the history and outlook placeholder
-        bars are there. Recorded for /gsd-ui-review."""
+        """E6: while the card is loading, every section shows a placeholder bar (never the
+        "Details unavailable" sentence), and Technical details is a disclosure that opens onto one."""
         self.fetch.side_effect = UpstreamError("timeout")
         self.newest.return_value = _fake_newest(row=None, never_had_data=True, timed_out=True)
         self.history.return_value = _fake_history(never_had_data=True, db_ok=False, timed_out=True)
@@ -597,6 +630,9 @@ class ScreenshotTests(FullHistoryTestCase):
         self.assertEqual(page.locator(".history-state .placeholder-bar").count(), 1)
         self.assertEqual(page.locator(".outlook-state .placeholder-bar").count(), 1)
         page.evaluate("document.querySelectorAll('details').forEach(d => { d.open = true; })")
+        self.assertEqual(page.locator(".section-unavailable").count(), 0)
+        self.assertEqual(page.locator(".section-loading .placeholder-bar").count(), 4)
+        self.assertTrue(shown(page.locator("details.technical .technical-body .placeholder-bar")))
         self.shoot(page, "loading-shell-technical-opened-1366")
 
     def test_a_data_late_page(self):

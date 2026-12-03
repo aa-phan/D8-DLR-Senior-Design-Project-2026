@@ -4,7 +4,8 @@
 <section class="detail-section" data-detail-section="about" aria-labelledby="about-heading">
 <h2 id="about-heading">About this rating</h2>
 <p class="details-time" data-detail-slot="about-time"{% if not sections.details_time %} hidden{% endif %}>{% if sections.details_time %}{{ sections.time_label }} {{ sections.details_time }}{% endif %}</p>
-{% if sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
+{% if sections.unavailable and loading %}{% include "citydetail/_section_loading.html" %}
+{% elif sections.unavailable %}<p class="section-unavailable">{{ sections.unavailable_text }}</p>
 {% elif sections.rating_basis is not None %}<p class="about-text" data-detail-slot="rating-basis">{{ sections.rating_basis }}</p>
 {% else %}<p class="about-text" data-detail-slot="rating-basis"><span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span></p>
 {% endif %}
