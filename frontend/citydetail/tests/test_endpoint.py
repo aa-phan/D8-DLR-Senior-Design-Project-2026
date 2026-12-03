@@ -19,7 +19,10 @@ from citydetail.tests.fixtures import (
     ROW_FORECAST_COLD_START,
     ROW_MISSING_ALL_DRIVERS,
     ROW_POPULATED,
+    _fake_day_ahead,
+    _fake_history,
     _fake_newest,
+    _fake_status,
     city_rating_row,
 )
 from citydetail.tests.test_view import _APPS
@@ -46,9 +49,23 @@ KEYS = {
 
 
 def data_get(
-    client, *, card_rows=None, card_error=None, newest=None, slug="austin", method="get"
+    client,
+    *,
+    card_rows=None,
+    card_error=None,
+    newest=None,
+    history=None,
+    upcoming=None,
+    status=None,
+    slug="austin",
+    method="get",
 ):
-    """One request to ``/city/<slug>/data/`` with the card read and ``get_city_newest`` stubbed."""
+    """One request to ``/city/<slug>/data/`` with the card read and every detail read stubbed.
+
+    ``get_city_newest``, ``get_city_history``, ``get_day_ahead_upcoming`` and
+    ``get_day_ahead_status`` are each patched (``create=True``) with an explicit envelope, so no
+    unstubbed read ever runs (RESEARCH Pitfall 13). Pass an envelope to override a default.
+    """
     cache.clear()
     fetch = (
         {"side_effect": UpstreamError(card_error)}
@@ -64,6 +81,17 @@ def data_get(
                 return_value=newest if newest is not None else _fake_newest(row=ROW_POPULATED),
             )
         )
+        for name, result in (
+            ("get_city_history", history if history is not None else _fake_history()),
+            (
+                "get_day_ahead_upcoming",
+                upcoming if upcoming is not None else _fake_day_ahead(),
+            ),
+            ("get_day_ahead_status", status if status is not None else _fake_status()),
+        ):
+            stack.enter_context(
+                mock.patch(f"dlrcore.datalayer.{name}", create=True, return_value=result)
+            )
         return getattr(client, method)(f"/city/{slug}/data/")
 
 
@@ -145,8 +173,8 @@ class DetailEndpointContractTests(SimpleTestCase):
         self.assertTrue(body["forecast"]["percent_line"].startswith("That is "))
         self.assertTrue(body["forecast"]["note"])
         fields = [f for g in body["technical"] for f in g["fields"]]
-        self.assertEqual(len(fields), 19)
-        self.assertEqual(len(body["technical"]), 5)
+        self.assertEqual(len(fields), 22)
+        self.assertEqual(len(body["technical"]), 6)
         by_column = {f["column"]: f for f in fields}
         self.assertEqual(by_column["station_id"]["value"], "KAUS")
         self.assertEqual(by_column["station_id"]["column_label"], "(station_id)")

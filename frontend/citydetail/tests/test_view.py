@@ -265,7 +265,7 @@ class DetailSectionsTests(SimpleTestCase):
 
     # --- DET-06 Technical ---
 
-    def test_technical_is_collapsed_and_lists_all_19_fields(self):
+    def test_technical_is_collapsed_and_lists_all_22_fields(self):
         _, body = self.get(ROW_POPULATED)
         technical = self._technical(body)
         self.assertIn("<details", technical)
@@ -275,11 +275,12 @@ class DetailSectionsTests(SimpleTestCase):
             "station_id", "observation_time", "temp_source", "wind_source", "solar_source",
             "wind_speed_ms", "wind_direction_deg", "alerts", "detector_signal", "rating_mw",
             "static_rating_mw", "line_voltage_kv", "power_factor", "forecast_method",
-            "forecast_horizon_min", "config_version", "run_id", "pipeline_version", "computed_at",
+            "forecast_horizon_min", "band_source", "issued_at", "missing_targets",
+            "config_version", "run_id", "pipeline_version", "computed_at",
         ):
             with self.subTest(column=column):
                 self.assertIn(f"({column})", technical)
-        self.assertEqual(technical.count('data-detail-slot="technical-field"'), 19)
+        self.assertEqual(technical.count('data-detail-slot="technical-field"'), 22)
 
     def test_a_missing_technical_field_shows_the_dash(self):
         _, body = self.get(without(ROW_POPULATED, "line_voltage_kv"))

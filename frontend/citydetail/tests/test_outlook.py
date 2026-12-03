@@ -27,6 +27,7 @@ from citydetail.tests.fixtures import (
     status_row,
     upcoming_row,
 )
+from citydetail.tests.test_endpoint import data_get
 from citydetail.tests.test_view import _APPS, _both_reads, _card_rows
 from dlrcore.supabase import UpstreamError
 
@@ -565,3 +566,237 @@ class SeparateSurfaceTests(SimpleTestCase):
         self.assertNotIn("nth-child", table_rules)
         self.assertNotIn("transition", css)
         self.assertNotIn("animation", css)
+
+
+# --- Task 3: the Day-ahead group of Technical details (22 fields), on the page and the endpoint ---
+
+DAY_AHEAD_COLUMNS = ("band_source", "issued_at", "missing_targets")
+TARGET_A = "2026-12-03T12:00:00+00:00"  # Dec 3, 6:00 AM CST
+TARGET_B = "2026-12-03T18:00:00+00:00"  # Dec 3, 12:00 PM CST
+TARGET_C = "2026-12-04T00:00:00+00:00"  # Dec 3, 6:00 PM CST
+TARGET_A_TEXT = "Dec 3, 6:00 AM CST (Dec 3, 12:00 PM UTC)"
+TARGET_B_TEXT = "Dec 3, 12:00 PM CST (Dec 3, 6:00 PM UTC)"
+TARGET_C_TEXT = "Dec 3, 6:00 PM CST (Dec 4, 12:00 AM UTC)"
+ISSUED_TEXT = "Dec 2, 12:03 AM CST (Dec 2, 6:03 AM UTC)"  # status_row() default newest_issued_at
+
+
+def technical_row(body, column):
+    found = re.findall(
+        rf'<div class="technical-row"[^>]*data-detail-column="{column}">.*?</div>', body, re.S
+    )
+    if len(found) != 1:
+        raise AssertionError(f"expected one technical row for {column}, found {len(found)}")
+    return found[0]
+
+
+def value_html(body, column):
+    return re.search(r"<dd[^>]*>(.*?)</dd>", technical_row(body, column), re.S).group(1)
+
+
+def value_text(body, column):
+    """The displayed value, or None when the row shows the dash with its hidden words."""
+    inner = value_html(body, column)
+    if 'class="missing"' in inner:
+        assert "No data" in inner
+        return None
+    return text_of(inner)
+
+
+class DayAheadPageCase(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def get(self, rows=None, status_rows=None, *, day_ahead=None, status=None):
+        if day_ahead is None:
+            day_ahead = _fake_day_ahead({"AUSTIN": austin_rows()} if rows is None else rows)
+        if status is None:
+            status = _fake_status({"AUSTIN": status_row()} if status_rows is None else status_rows)
+        with _both_reads(detail_row=None, day_ahead=day_ahead, status=status):
+            response = self.client.get("/city/austin/")
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class DayAheadGroupTests(DayAheadPageCase):
+    def test_22_fields_with_the_day_ahead_group_between_forecast_and_provenance(self):
+        body = self.get()
+        technical = body[body.index('data-detail-section="technical"') :]
+        self.assertEqual(technical.count('data-detail-slot="technical-field"'), 22)
+        names = re.findall(r'<p class="technical-group-name">([^<]*)</p>', technical)
+        self.assertEqual(
+            names,
+            ["Weather source", "Safety checks", "Megawatts", "Forecast", "Day-ahead", "Provenance"],
+        )
+        columns = re.findall(r'data-detail-column="([^"]*)"', technical)
+        start = columns.index("forecast_horizon_min") + 1
+        self.assertEqual(columns[start : start + 3], list(DAY_AHEAD_COLUMNS))
+        self.assertEqual(columns[start + 3], "config_version")
+        for column in DAY_AHEAD_COLUMNS:
+            self.assertIn(f"({column})", technical)
+
+    def test_band_source_lists_each_distinct_value_in_row_order(self):
+        rows = [
+            upcoming_row(TARGET_A, band_source="test-split"),
+            upcoming_row(TARGET_B, band_source="test-split"),
+            upcoming_row(TARGET_C, band_source="other-split"),
+        ]
+        body = self.get({"AUSTIN": rows})
+        self.assertEqual(value_text(body, "band_source"), "test-split, other-split")
+
+    def test_one_band_source_and_none(self):
+        self.assertEqual(value_text(self.get(), "band_source"), "test-split")
+        rows = [upcoming_row(TARGET_A, band_source=None)]
+        self.assertIsNone(value_text(self.get({"AUSTIN": rows}), "band_source"))
+        self.assertIsNone(value_text(self.get({}), "band_source"))
+
+    def test_issued_at_is_the_status_rows_newest_issue_time_in_both_zones(self):
+        body = self.get()
+        self.assertEqual(value_text(body, "issued_at"), ISSUED_TEXT)
+
+    def test_a_missing_issue_time_shows_the_dash(self):
+        for label, status_rows in (
+            ("no status row", {}),
+            ("null", {"AUSTIN": status_row(newest_issued_at=None)}),
+            ("unreadable", {"AUSTIN": status_row(newest_issued_at="soon")}),
+        ):
+            with self.subTest(label):
+                self.assertIsNone(value_text(self.get(status_rows=status_rows), "issued_at"))
+
+    def test_missing_targets_zero_one_and_several(self):
+        cases = {
+            "zero": ([], "None"),
+            "one": ([TARGET_A], TARGET_A_TEXT),
+            "several": ([TARGET_A, TARGET_B, TARGET_C], "; ".join(
+                (TARGET_A_TEXT, TARGET_B_TEXT, TARGET_C_TEXT)
+            )),
+        }
+        for label, (targets, expected) in cases.items():
+            with self.subTest(label):
+                body = self.get(status_rows={"AUSTIN": status_row(missing_targets=targets)})
+                self.assertEqual(value_text(body, "missing_targets"), expected)
+
+    def test_none_is_a_real_value_but_an_absent_status_row_is_missing(self):
+        body = self.get(status_rows={"AUSTIN": status_row(missing_targets=[])})
+        self.assertNotIn('class="missing"', value_html(body, "missing_targets"))
+        self.assertIsNone(value_text(self.get(status_rows={}), "missing_targets"))
+        null = self.get(status_rows={"AUSTIN": status_row(missing_targets=None)})
+        self.assertIsNone(value_text(null, "missing_targets"))
+
+    def test_an_unreadable_target_is_shown_as_stored_not_dropped(self):
+        body = self.get(
+            status_rows={"AUSTIN": status_row(missing_targets=[TARGET_A, "not a time"])}
+        )
+        self.assertEqual(value_text(body, "missing_targets"), f"{TARGET_A_TEXT}; not a time")
+
+    def test_reads_that_never_succeeded_show_the_dash_in_all_three(self):
+        body = self.get(
+            day_ahead=_fake_day_ahead({}, never_had_data=True, db_ok=False),
+            status=_fake_status({}, never_had_data=True, db_ok=False),
+        )
+        for column in DAY_AHEAD_COLUMNS:
+            with self.subTest(column=column):
+                self.assertIsNone(value_text(body, column))
+
+    def test_absent_readers_show_the_dash_in_all_three(self):
+        with _both_reads():
+            with mock.patch("citydetail.views._read_upcoming", return_value=None):
+                with mock.patch("citydetail.views._read_status", return_value=None):
+                    body = self.client.get("/city/austin/").content.decode()
+        for column in DAY_AHEAD_COLUMNS:
+            with self.subTest(column=column):
+                self.assertIsNone(value_text(body, column))
+
+    def test_a_failed_refresh_keeps_the_last_good_values_and_adds_no_note(self):
+        body = self.get(
+            day_ahead=_fake_day_ahead({"AUSTIN": austin_rows()}, db_ok=False),
+            status=_fake_status(
+                {"AUSTIN": status_row(missing_targets=[TARGET_A])}, db_ok=False
+            ),
+        )
+        self.assertEqual(value_text(body, "band_source"), "test-split")
+        self.assertEqual(value_text(body, "issued_at"), ISSUED_TEXT)
+        self.assertEqual(value_text(body, "missing_targets"), TARGET_A_TEXT)
+        group = body[body.index("Day-ahead</p>") :]
+        group = group[: group.index("Provenance</p>")]
+        self.assertNotIn("technical-group-note", group)
+
+    def test_only_this_citys_values_appear(self):
+        other = [upcoming_row(TARGET_A, city="MIDLAND", band_source="midland-split")]
+        body = self.get(
+            {"AUSTIN": austin_rows(), "MIDLAND": other},
+            {
+                "AUSTIN": status_row(),
+                "MIDLAND": status_row(
+                    city="MIDLAND",
+                    newest_issued_at="2026-12-02T09:09:00+00:00",
+                    missing_targets=[TARGET_C],
+                ),
+            },
+        )
+        technical = body[body.index('data-detail-section="technical"') :]
+        for text in ("midland-split", "3:09 AM", "9:09 AM"):
+            with self.subTest(text=text):
+                self.assertNotIn(text, technical)
+
+    def test_script_like_database_text_is_escaped(self):
+        body = self.get(
+            {"AUSTIN": [upcoming_row(TARGET_A, band_source="<script>alert(1)</script>")]},
+            {"AUSTIN": status_row(missing_targets=["<img src=x onerror=alert(2)>"])},
+        )
+        technical = body[body.index('data-detail-section="technical"') :]
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", technical)
+        self.assertIn("&lt;img src=x onerror=alert(2)&gt;", technical)
+        self.assertNotIn("<script>alert", technical)
+        self.assertNotIn("<img src=x", technical)
+
+    def test_long_time_lists_wrap_inside_the_column(self):
+        css = CSS.read_text(encoding="utf-8")
+        rule = re.search(r"\.technical-row dd\s*\{([^}]*)\}", css).group(1)
+        self.assertIn("overflow-wrap: anywhere", rule)
+
+
+@override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
+class DayAheadEndpointTests(DayAheadPageCase):
+    def endpoint(self, upcoming, status):
+        return data_get(self.client, upcoming=upcoming, status=status).json()
+
+    def test_the_endpoint_carries_22_fields_and_the_same_strings_as_the_page(self):
+        rows = [
+            upcoming_row(TARGET_A, band_source="test-split"),
+            upcoming_row(TARGET_B, band_source="other-split"),
+        ]
+        status = status_row(missing_targets=[TARGET_A, TARGET_B])
+        body = self.get({"AUSTIN": rows}, {"AUSTIN": status})
+        answer = self.endpoint(
+            _fake_day_ahead({"AUSTIN": rows}), _fake_status({"AUSTIN": status})
+        )
+        fields = [f for group in answer["technical"] for f in group["fields"]]
+        self.assertEqual(len(fields), 22)
+        groups = [group["name"] for group in answer["technical"]]
+        self.assertEqual(groups.index("Day-ahead"), groups.index("Forecast") + 1)
+        self.assertEqual(groups.index("Provenance"), groups.index("Day-ahead") + 1)
+        by_column = {field["column"]: field for field in fields}
+        for column in DAY_AHEAD_COLUMNS:
+            with self.subTest(column=column):
+                self.assertEqual(by_column[column]["column_label"], f"({column})")
+                self.assertEqual(by_column[column]["value"], value_text(body, column))
+        self.assertEqual(by_column["band_source"]["value"], "test-split, other-split")
+        self.assertEqual(by_column["missing_targets"]["value"], f"{TARGET_A_TEXT}; {TARGET_B_TEXT}")
+
+    def test_missing_values_are_null_and_an_empty_list_is_none(self):
+        answer = self.endpoint(
+            _fake_day_ahead({}), _fake_status({"AUSTIN": status_row(missing_targets=[])})
+        )
+        by_column = {f["column"]: f for g in answer["technical"] for f in g["fields"]}
+        self.assertIsNone(by_column["band_source"]["value"])
+        self.assertEqual(by_column["issued_at"]["value"], ISSUED_TEXT)
+        self.assertEqual(by_column["missing_targets"]["value"], "None")
+
+    def test_the_endpoint_reads_with_both_readers_absent_without_raising(self):
+        with mock.patch("citydetail.views._read_upcoming", return_value=None):
+            with mock.patch("citydetail.views._read_status", return_value=None):
+                answer = data_get(self.client).json()
+        by_column = {f["column"]: f for g in answer["technical"] for f in g["fields"]}
+        for column in DAY_AHEAD_COLUMNS:
+            self.assertIsNone(by_column[column]["value"])
