@@ -31,7 +31,7 @@ from dlrcore.formatting import (
     whole_percent,
 )
 from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
-from dlrcore.states import key_for_slug
+from dlrcore.states import CITIES, key_for_slug, slug_for_key
 
 from . import history, outlook
 from .formatting import (
@@ -757,6 +757,21 @@ def _history_context(entry, result, *, loading=False, selected_window=_DEFAULT_W
     return context
 
 
+def _city_links(current_key):
+    """The city selector: one link per city in the fixed order, the shown city marked current.
+
+    Built from the fixed city list and the slug table, so no request text reaches an address.
+    """
+    return [
+        {
+            "name": name,
+            "href": reverse("city", args=[slug_for_key(key)]),
+            "current": key == current_key,
+        }
+        for key, name in CITIES
+    ]
+
+
 @never_cache
 def city_detail(request, slug):
     """``/city/<slug>/``: the detail page for one city, or the no-card page for an unknown slug.
@@ -764,8 +779,13 @@ def city_detail(request, slug):
     An unknown slug returns HTTP 200 with the page shell and no card (empty state), never a 404
     (D-11). The internal city key never appears in an address or on screen.
     """
-    context = {"page_title": "Rating details", "nav": "", "city": None}
     key = key_for_slug(slug)
+    context = {
+        "page_title": "Rating details",
+        "nav": "",
+        "city": None,
+        "city_links": _city_links(key),
+    }
     if key is None:
         return render(request, "citydetail/detail.html", context)
 
