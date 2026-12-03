@@ -674,8 +674,8 @@ class HistoryTests(PageTestCase):
         nav = root.one("nav")
         self.assertEqual(nav.get("aria-label"), "Pages")
         current = [a.text() for a in nav.find_all("a") if a.get("aria-current") == "page"]
-        self.assertEqual(current, ["History"])
-        self.assertEqual([a.text() for a in nav.find_all("a")], ["Overview", "History", "Forecast"])
+        self.assertEqual(current, [])
+        self.assertEqual([a.text() for a in nav.find_all("a")], ["Overview"])
         self.assertEqual(
             root.one(class_="note").text(), "Rating history is not available on this page yet."
         )

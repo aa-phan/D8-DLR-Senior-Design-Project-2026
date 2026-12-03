@@ -12,8 +12,6 @@
 <h1>{% block heading %}Line ratings{% endblock %}</h1>
 {% block nav %}<nav aria-label="Pages" class="site-nav">
 <a href="{% url 'home' %}"{% if nav == "home" %} aria-current="page"{% endif %}>Overview</a>
-<a href="{% url 'history' %}"{% if nav == "history" %} aria-current="page"{% endif %}>History</a>
-<a href="{% url 'forecast' %}"{% if nav == "forecast" %} aria-current="page"{% endif %}>Forecast</a>
 </nav>{% endblock %}
 </header>
 <main id="main" class="page"{% if live %} data-live-root data-api-url="{% url 'ratings_json' %}" data-generated-display="{{ generated_display }}"{% endif %}>

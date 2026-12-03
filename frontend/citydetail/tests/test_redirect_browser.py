@@ -56,8 +56,3 @@ class OldBookmarkBrowserTests(PlaywrightTestCase):
         page = self.open("/history/?category=Atlantis")
         self.assert_detail_of(page, "austin", "AUSTIN")
 
-    def test_the_nav_history_link_from_the_overview_lands_on_the_austin_detail_page(self):
-        page = self.open("/")
-        page.get_by_role("link", name="History", exact=True).click()
-        page.wait_for_url("**/city/austin/")
-        self.assert_detail_of(page, "austin", "AUSTIN")

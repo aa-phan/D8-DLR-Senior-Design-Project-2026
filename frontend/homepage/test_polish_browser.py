@@ -57,7 +57,8 @@ NAV_STYLE = """el => { const s = getComputedStyle(el);
 @tag("browser")
 class ToolbarTests(OverviewLiveTestCase):
     """UI-01, UI-04, UI-11, UI-16, OVR-03: one 52 px toolbar row on every page, with a segmented
-    Overview, History, Forecast control that marks the current page by more than colour."""
+    Overview link that marks the current page by more than colour. History and Forecast left the
+    nav when they became sections of the city detail page (dashboard-detail D-27)."""
 
     def visit(self, path, width=1366, height=768):
         """Open one of the two pages (the overview, or the one-card page) with the database stubbed."""
@@ -98,25 +99,27 @@ class ToolbarTests(OverviewLiveTestCase):
                 self.assertAlmostEqual(title["x"], expected, delta=0.5)
 
     def test_every_nav_link_is_a_28px_segment(self):
-        """E11 populated: three segments, each 28 px tall, on every page."""
+        """E11 populated: one segment (Overview), 28 px tall, on every page."""
         for path in PAGES:
             with self.subTest(path=path):
                 page = self.visit(path)
                 links = page.locator("nav.site-nav a")
-                self.assertEqual(links.count(), 3)
-                for index in range(3):
+                self.assertEqual(links.count(), 1)
+                for index in range(1):
                     box = links.nth(index).bounding_box()
                     self.assertAlmostEqual(box["height"], SEGMENT_HEIGHT, delta=0.5)
 
     def test_the_current_page_is_the_raised_white_underlined_segment(self):
         """E11 populated, owner decision 3: the current link is the raised white segment, bold,
-        with a 2 px system-blue underline and aria-current=page; the other two have no fill, no
-        underline, no shadow and no aria-current. All three labels are 16 px."""
+        with a 2 px system-blue underline and aria-current=page. On a page the nav does not name
+        (the one-card page) Overview has no fill, no underline, no shadow and no aria-current. The
+        label is 16 px."""
         for current, path in enumerate(PAGES):
             with self.subTest(path=path):
                 page = self.visit(path)
                 links = page.locator("nav.site-nav a")
-                for index in range(3):
+                self.assertEqual(links.count(), 1)
+                for index in range(1):
                     style = links.nth(index).evaluate(NAV_STYLE)
                     self.assertEqual(style["size"], "16px")
                     if index == current:
@@ -137,8 +140,9 @@ class ToolbarTests(OverviewLiveTestCase):
     def test_the_underline_sits_inside_the_current_segment(self):
         """Owner decision 3: the underline is drawn, not clipped. Its bottom (the label's baseline
         plus the 4 px offset and the 2 px thickness) is inside the 28 px segment on every page.
-        The baseline is read from a zero-size probe placed on it for the measurement only."""
-        for path in PAGES:
+        The baseline is read from a zero-size probe placed on it for the measurement only. Only the
+        overview has a current nav link now."""
+        for path in ("/",):
             with self.subTest(path=path):
                 page = self.visit(path)
                 current = page.locator("nav.site-nav a[aria-current='page']")
@@ -159,31 +163,35 @@ class ToolbarTests(OverviewLiveTestCase):
                     shot(page, "nav-current-1366x768")
 
     def test_focus_on_the_nav_links_shows_the_system_blue_ring(self):
-        """E16 focus: Tab reaches Overview, History, Forecast, each with a 3 px solid system-blue
-        ring at a 2 px offset; screenshots of the first nav link and of the first card."""
+        """E16 focus: Tab reaches Overview with a 3 px solid system-blue ring at a 2 px offset, then
+        the first card; screenshots of the nav link and of the first card."""
         page = self.visit("/")
         reached = []
-        for press in range(1, 4):
+        for press in range(1, 2):
             page.keyboard.press("Tab")
             reached.append(page.evaluate("document.activeElement.getAttribute('href')"))
             self.assertEqual(page.evaluate(OUTLINE), RING, reached[-1])
             if press == 1:
                 shot(page, "focus-nav-1366x768")
-        self.assertEqual(reached, ["/", "/history/", "/forecast/"])
+        self.assertEqual(reached, ["/"])
         page.keyboard.press("Tab")
         self.assertEqual(page.evaluate("document.activeElement.getAttribute('href')"), "/city/austin/")
         self.assertEqual(page.evaluate(OUTLINE), RING)
         shot(page, "focus-card-1366x768")
 
-    def test_nav_wraps_under_the_title_at_320(self):
-        """E11 overflow: at 320 px the title and the nav sit on separate rows and every nav link
-        lies inside the window."""
+    def test_the_nav_fits_beside_the_title_at_320(self):
+        """E11 overflow: at 320 px the one nav link lies inside the window and does not overlap the
+        title (with one link it fits on the title's row; it wrapped when there were three)."""
         page = self.visit("/", 320, 568)
         title = page.locator("header.site-header h1").bounding_box()
         nav = page.locator("nav.site-nav").bounding_box()
-        self.assertGreaterEqual(nav["y"], title["y"] + title["height"])
+        self.assertTrue(
+            nav["y"] >= title["y"] + title["height"] or nav["x"] >= title["x"] + title["width"],
+            (title, nav),
+        )
         links = page.locator("nav.site-nav a")
-        for index in range(3):
+        self.assertEqual(links.count(), 1)
+        for index in range(1):
             self.assertTrue(links.nth(index).is_visible())
             box = links.nth(index).bounding_box()
             self.assertGreaterEqual(box["x"], 0)
@@ -407,15 +415,15 @@ class ShellControlTests(LiveTestCase):
         for path, page in self.pages():
             with self.subTest(path=path):
                 reached = []
-                for press in range(1, 6):
+                for press in range(1, 4):
                     page.keyboard.press("Tab")
                     reached.append(page.evaluate("document.activeElement.tagName"))
-                    if press > 3:
+                    if press > 1:
                         self.assertEqual(page.evaluate(OUTLINE), RING, f"press {press}")
                         if path == "/history/":
-                            name = "select" if press == 4 else "button"
+                            name = "select" if press == 2 else "button"
                             shot(page, f"focus-{name}-1366x768")
-                self.assertEqual(reached, ["A", "A", "A", "SELECT", "BUTTON"])
+                self.assertEqual(reached, ["A", "SELECT", "BUTTON"])
 
     def scan(self, page, name):
         findings = axe_findings(page)

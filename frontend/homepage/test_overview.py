@@ -624,14 +624,15 @@ class OverviewStylesheetTests(SimpleTestCase):
 
 
 class NavTests(PageTestCase):
-    """D-06 and D-03: Overview, History, Forecast on every page, with the way back."""
+    """D-06 and D-03: the nav is the way back to the Overview on every page. History and Forecast
+    left the nav when they became sections of the city detail page (dashboard-detail D-27)."""
 
-    def test_the_nav_reads_overview_history_forecast_everywhere(self):
+    def test_the_nav_reads_overview_only_everywhere(self):
         for url in ("/", ONE_CARD_URL):
             with self.subTest(url=url):
                 _, root, _ = self.render(url, all_cities())
                 links = root.one("nav").find_all("a")
-                self.assertEqual([a.text() for a in links], ["Overview", "History", "Forecast"])
+                self.assertEqual([a.text() for a in links], ["Overview"])
                 self.assertEqual(links[0].get("href"), "/")
 
     def test_the_overview_link_is_current_on_the_overview(self):

@@ -663,20 +663,20 @@ class OverviewLayoutTests(OverviewLiveTestCase):
         self.assertEqual(found["one"]["card"]["y"], found["three"]["card"]["y"])
 
     def test_e5_nav_links_wrap_at_320(self):
-        """E5 (overflow, covered): at 320 px the three nav links wrap to a second row, none is
-        hidden or overlaps."""
+        """E5 (overflow, covered): at 320 px the one nav link (Overview) is visible and inside the
+        window."""
         page = self.open(rows_all_states(), width=320, height=568)
         links = page.locator("nav.site-nav a")
-        self.assertEqual(links.count(), 3)
+        self.assertEqual(links.count(), 1)
         boxes = []
-        for index in range(3):
+        for index in range(1):
             self.assertTrue(links.nth(index).is_visible())
             box = links.nth(index).bounding_box()
             self.assertGreaterEqual(box["x"], 0)
             self.assertLessEqual(box["x"] + box["width"], 320)
             boxes.append(box)
-        for first in range(3):
-            for second in range(first + 1, 3):
+        for first in range(1):
+            for second in range(first + 1, 1):
                 a, b = boxes[first], boxes[second]
                 apart = (
                     a["x"] + a["width"] <= b["x"]
@@ -953,7 +953,7 @@ class CardNavigationTests(OverviewLiveTestCase):
     """OVR-03, D-01, D-03, D-11: each card opens its city by mouse and keyboard. The tests assert the
     request, so they keep passing when dashboard-detail takes over /city/<slug>/."""
 
-    NAV = ["/", "/history/", "/forecast/"]
+    NAV = ["/"]
     CARDS = ["/city/austin/", "/city/corpus-christi/", "/city/midland/", "/city/el-paso/"]
 
     def tab_to(self, page, presses):
@@ -980,16 +980,16 @@ class CardNavigationTests(OverviewLiveTestCase):
         expect(page.locator("section.city-card")).to_have_count(4)
 
     def test_tab_order_and_enter(self):
-        """OVR-03: Tab from the page start reaches Overview, History, Forecast, then the four cards
+        """OVR-03: Tab from the page start reaches Overview, then the four cards
         in order; each focused card link has a 3 px solid rgb(0, 102, 204) outline at a 2 px offset;
         Enter on the Austin link requests /city/austin/."""
         self.stub_fetch(rows_all_states())
         page = self.load_overview()
         reached = []
-        for press in range(1, 8):
+        for press in range(1, 6):
             page.keyboard.press("Tab")
             reached.append(page.evaluate("document.activeElement.getAttribute('href')"))
-            if press > 3:
+            if press > 1:
                 outline = page.evaluate(
                     """() => { const s = getComputedStyle(document.activeElement);
                               return [s.outlineWidth, s.outlineStyle, s.outlineColor, s.outlineOffset]; }"""
@@ -998,7 +998,7 @@ class CardNavigationTests(OverviewLiveTestCase):
         self.assertEqual(reached, self.NAV + self.CARDS)
 
         page = self.load_overview()
-        self.assertEqual(self.tab_to(page, 4), "/city/austin/")
+        self.assertEqual(self.tab_to(page, 2), "/city/austin/")
         with page.expect_request("**/city/austin/"):
             page.keyboard.press("Enter")
 
@@ -1007,7 +1007,7 @@ class CardNavigationTests(OverviewLiveTestCase):
         and browser Back from there also returns to the overview."""
         self.stub_fetch(rows_all_states())
         page = self.load_overview()
-        self.assertEqual(self.tab_to(page, 4), "/city/austin/")
+        self.assertEqual(self.tab_to(page, 2), "/city/austin/")
         with page.expect_request("**/city/austin/"):
             page.keyboard.press("Enter")
         page.wait_for_url(re.compile(r"/(history|city)/"))
