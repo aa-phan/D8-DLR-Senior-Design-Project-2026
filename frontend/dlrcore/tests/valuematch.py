@@ -3,7 +3,7 @@
 It answers one question: does every value the dashboard shows equal what the raw database row
 says it should be? Three parts do the work:
 
-* the ORACLE turns a raw ``latest_rating`` or ``day_ahead_upcoming`` row into the text an
+* the ORACLE turns a raw ``latest_rating`` row into the text an
   operator should see, using only the requirement text (DASHBOARD-REQUIREMENTS ch. 5.2 to 5.5
   and 6.5, COLUMN-GUIDE ch. 3, the Phase 1 and 2 UI contracts);
 * the COLLECTOR reads what the browser actually shows, slot by slot, with ``innerText`` on the
@@ -41,9 +41,11 @@ from zoneinfo import ZoneInfo
 
 CENTRAL = ZoneInfo("America/Chicago")
 LATE_AFTER_S = 5400  # a rating is late once its effective age reaches 90 minutes (FRESH-02)
-FORECAST_ROW_LIMIT = 4  # the Forecast page shows at most four rows (UI-SPEC E6)
 CACHE_GUARD_S = 100  # the data layer re-reads after 120 s; a run must finish well inside that
 MAGNITUDE_LIMIT = 10**9  # a number this large counts as missing
+# The one-card page, a test-only route of frontend/testing.py. Written out here, not imported
+# from dlrcore.tests.browser.ONE_CARD_URL, because this module imports nothing from dlrcore.
+ONE_CARD_PATH = "/one-card/"
 
 # Fixed card order of the overview (OVR-01) and the display names.
 CITIES = (
@@ -110,7 +112,7 @@ REASON_NOT_RECORDED = "Reason not recorded"
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-# The slots each kind of city block carries (overview card, History panel).
+# The slots each kind of city block carries (overview card, one-card panel).
 CARD_LEAVES = (
     "label", "provisional", "headline-figure", "headline-words", "amps", "amps-missing", "age",
     "age-missing", "until-time", "reasons-label", "reason",
@@ -125,12 +127,6 @@ PANEL_LEAVES = ("label", "headline", "amps", "amps-missing", "age", "age-missing
 PANEL_ORDER = ("label", "badge", "headline", "amps", "amps-missing", "age", "age-missing",
                "reasons", "reasons-label", "reason-list", "reason")
 PAGE_SLOTS = ("summary-count", "summary-named", "banner", "banner-time")
-
-FORECAST_HEADERS = (
-    "Time (Central Time)", "Predicted (A per wire)", "Range low (A per wire)",
-    "Range high (A per wire)", "Time from now",
-)
-FORECAST_NOTE = "Planning estimate, not validated. Does not affect the current rating."
 
 
 # --------------------------------------------------------------------------------------------
@@ -177,7 +173,7 @@ def clock_text(moment):
 
 
 def datetime_text(moment):
-    """Central Time with the date: "Nov 27, 3:00 PM CST" (Forecast time cell)."""
+    """Central Time with the date: "Nov 27, 3:00 PM CST"."""
     local = moment.astimezone(CENTRAL)
     return f"{_MONTHS[local.month - 1]} {local.day}, {clock_text(moment)}"
 
@@ -208,11 +204,6 @@ def span_text(minutes):
 def age_text(minutes):
     """The age phrase for whole minutes: "just now", "12 min ago", "1 h 31 min ago" (FRESH-01)."""
     return "just now" if minutes < 1 else f"{span_text(minutes)} ago"
-
-
-def lead_text(minutes):
-    """The Forecast "Time from now" phrase for whole minutes: "in 45 min"."""
-    return f"in {span_text(minutes)}"
 
 
 def headline_for(percent):
@@ -302,7 +293,7 @@ class ExpectedCard:
 
     key: str
     name: str
-    kind: str  # "card" (overview) or "panel" (History)
+    kind: str  # "card" (overview) or "panel" (one-card page)
     state: str
     role: str
     icon: str
@@ -415,7 +406,7 @@ def expected_card(key, name, row, bracket, *, never_had_data=False):
 
 
 def expected_panel(key, name, row, bracket, *, never_had_data=False):
-    """The History panel a row should produce: the card without "Current until" and Provisional."""
+    """The one-card panel a row should produce: the card without "Current until" and Provisional."""
     placed = _place(row, bracket, never_had_data, name)
     return _assemble(key, name, "panel", placed)
 
@@ -498,7 +489,7 @@ def expected_visible(card):
 
 
 # --------------------------------------------------------------------------------------------
-# Oracle: summary, banner, forecast
+# Oracle: summary, banner
 # --------------------------------------------------------------------------------------------
 
 
@@ -568,75 +559,6 @@ def _wrap(text):
     return [text] if text else []
 
 
-@dataclass(frozen=True)
-class ExpectedForecast:
-    """The Forecast page for one city: either the empty-state sentence or a table."""
-
-    name: str
-    empty: object  # sentence, INDETERMINATE, or None when a table is expected
-    rows: object  # list of 5-cell lists, or INDETERMINATE
-    caption: str
-    loaded: object  # "Outlook loaded at ..." sentence or INDETERMINATE
-
-
-def expected_forecast(key, name, rows, bracket, loaded_window_utc, *, never_had_data=False):
-    """The Forecast table for one city (DATA-04, UI-SPEC E6), restated from the requirement text.
-
-    The city's rows sorted by valid time; a row's lead time is its ``lead_minutes`` less the
-    seconds the server held the answer; a row with no lead time or none left is dropped; the
-    first four remain; "Time from now" is the lead time rounded UP to whole minutes. A database
-    that never answered gives the "can't load" sentence instead of a table.
-    """
-    if never_had_data:
-        return ExpectedForecast(
-            name, f"Can't load the day-ahead outlook for {name} right now.", [],
-            _caption(name), None,
-        )
-    mine = [r for r in rows or () if isinstance(r, dict) and r.get("city") == key]
-    far = datetime.max.replace(tzinfo=timezone.utc)
-    mine.sort(key=lambda r: parse_iso(r.get("valid_time")) or far)
-    kept = []
-    for row in mine:
-        lead = _num(row.get("lead_minutes"))
-        if lead is None:
-            continue
-        best, worst = lead * 60 - bracket.lo_s, lead * 60 - bracket.hi_s  # most and least left
-        if best <= 0:
-            continue  # used up at every point of the window
-        if worst <= 0:
-            return ExpectedForecast(name, None, INDETERMINATE, _caption(name), INDETERMINATE)
-        moment = parse_iso(row.get("valid_time"))
-        minutes_best, minutes_worst = math.ceil(best / 60), math.ceil(worst / 60)
-        kept.append([
-            datetime_text(moment) if moment else DASH,
-            _amps_or_dash(row.get("forecast_amps")),
-            _amps_or_dash(row.get("forecast_ci_lower_amps")),
-            _amps_or_dash(row.get("forecast_ci_upper_amps")),
-            lead_text(minutes_best) if minutes_best == minutes_worst else INDETERMINATE,
-        ])
-        if len(kept) == FORECAST_ROW_LIMIT:
-            break
-    if not kept:
-        return ExpectedForecast(
-            name, f"No day-ahead outlook is available for {name} right now.", [],
-            _caption(name), None,
-        )
-    loaded = _clock_over(loaded_window_utc)
-    return ExpectedForecast(
-        name, None, kept, _caption(name),
-        INDETERMINATE if loaded == INDETERMINATE else f"Outlook loaded at {loaded}.",
-    )
-
-
-def _caption(name):
-    return f"Day-ahead outlook for {name}. Times in Central Time."
-
-
-def _amps_or_dash(value):
-    number = _num(value)
-    return amps_text(number) if number is not None else MISSING_TEXT
-
-
 # --------------------------------------------------------------------------------------------
 # Collector: what the browser actually shows
 # --------------------------------------------------------------------------------------------
@@ -675,18 +597,6 @@ _READ_PAGE = """() => {
   return out;
 }"""
 _READ_ORDER = "() => [...document.querySelectorAll('section.city-card')].map((s) => s.getAttribute('data-city'))"
-_READ_FORECAST = """() => {
-  const text = (el) => (el ? el.innerText : null);
-  const empty = document.querySelector('.empty-state');
-  return {
-    caption: text(document.querySelector('table.data-table caption')),
-    headers: [...document.querySelectorAll('table.data-table thead th')].map(text),
-    rows: [...document.querySelectorAll('table.data-table tbody tr')]
-      .map((tr) => [...tr.querySelectorAll('td')].map(text)),
-    notes: [...document.querySelectorAll('p.note')].map(text),
-    empty: text(empty),
-  };
-}"""
 
 
 def _group(pairs):
@@ -731,11 +641,6 @@ def collect_page_slots(page):
 def card_order(page):
     """The ``data-city`` keys of the overview cards in the order they appear."""
     return page.evaluate(_READ_ORDER)
-
-
-def collect_forecast(page):
-    """The Forecast page: caption, headers, each body row's five cells and the notes."""
-    return page.evaluate(_READ_FORECAST)
 
 
 # --------------------------------------------------------------------------------------------
@@ -854,43 +759,6 @@ def match_page_slots(page_name, displayed, expected):
     return results
 
 
-def match_forecast(page_name, key, displayed, expected):
-    """Compare the Forecast page of one city: caption, headers, every cell, the notes."""
-    results = []
-
-    def add(field, shown, want):
-        results.append(_judge(page_name, key, field, [shown] if shown else [], _wrap(want)))
-
-    notes = displayed.get("notes") or []
-    if expected.empty is not None:
-        add("empty state", displayed.get("empty"), expected.empty)
-        if displayed.get("rows"):
-            results.append(Result(
-                page_name, key, "table rows", str(len(displayed["rows"])), "0", MISMATCH
-            ))
-        return results
-    add("caption", displayed.get("caption"), expected.caption)
-    add("headers", " ".join(displayed.get("headers") or []), " ".join(FORECAST_HEADERS))
-    add("estimate note", notes[0] if notes else None, FORECAST_NOTE)
-    rows = displayed.get("rows") or []
-    if expected.rows == INDETERMINATE:
-        results.append(Result(
-            page_name, key, "table rows", str(len(rows)), DEPENDS_ON_TIME, INDETERMINATE
-        ))
-    else:
-        results.append(_attribute(page_name, key, "table rows", len(rows), len(expected.rows)))
-        for number, want_row in enumerate(expected.rows, start=1):
-            have_row = rows[number - 1] if number <= len(rows) else []
-            for cell, want in enumerate(want_row):
-                field = f"row {number} {('time', 'predicted', 'low', 'high', 'from now')[cell]}"
-                have = have_row[cell] if cell < len(have_row) else None
-                results.append(_judge(
-                    page_name, key, field, [have] if have else [], _wrap(want)
-                ))
-    add("loaded note", notes[1] if len(notes) > 1 else None, expected.loaded)
-    return results
-
-
 # --------------------------------------------------------------------------------------------
 # Driver
 # --------------------------------------------------------------------------------------------
@@ -899,20 +767,6 @@ def match_forecast(page_name, key, displayed, expected):
 def _bracket_for(window, before, after):
     """The Bracket for a page read between ``before`` and ``after`` (monotonic seconds)."""
     return Bracket(max(0.0, before - window[1]), max(0.0, after - window[0]))
-
-
-class _WallClock:
-    """Converts monotonic seconds to UTC with one reference pair sampled at the start."""
-
-    def __init__(self):
-        self._mono = time.monotonic()
-        self._utc = datetime.now(timezone.utc)
-
-    def utc(self, mono):
-        return self._utc + timedelta(seconds=mono - self._mono)
-
-    def window(self, mono_window):
-        return (self.utc(mono_window[0]), self.utc(mono_window[1]))
 
 
 def check_overview_page(page, latest_rows, bracket, *, never_had_data=False, banner=None):
@@ -952,7 +806,7 @@ def check_overview_page(page, latest_rows, bracket, *, never_had_data=False, ban
 
 
 def check_panel_page(page, key, name, latest_rows, bracket, *, never_had_data=False, banner=None):
-    """Compare a History page with the oracle: the one city panel and the banner slot."""
+    """Compare a one-card page with the oracle: the one city panel and the banner slot."""
     expected = expected_panel(
         key, name, None if never_had_data else pick_row(latest_rows, key), bracket,
         never_had_data=never_had_data,
@@ -973,45 +827,32 @@ def check_panel_page(page, key, name, latest_rows, bracket, *, never_had_data=Fa
     return results
 
 
-def check_forecast_page(
-    page, key, name, day_ahead_rows, bracket, loaded_window_utc, *, never_had_data=False
-):
-    """Compare a Forecast page with the oracle: table or empty sentence, notes and the banner."""
-    expected = expected_forecast(
-        key, name, day_ahead_rows, bracket, loaded_window_utc, never_had_data=never_had_data
-    )
-    page_name = f"forecast ({name})"
-    results = match_forecast(page_name, key, collect_forecast(page), expected)
-    banner = expected_banner("never") if never_had_data else expected_banner(None)
-    results.extend(match_page_slots(
-        page_name, collect_page_slots(page), expected_page(None, banner)
-    ))
-    return results
-
-
 def run_value_match(
     base_url, browser, latest_rows, day_ahead_rows, read_window=None, *,
     viewport=(1366, 768), clock_utc, day_ahead_read_window=None,
 ):
-    """Render the overview, then History and Forecast for each city, and compare every value.
+    """Render the overview, then the one-card page for each city, and compare every value.
 
-    ``latest_rows`` and ``day_ahead_rows`` are the raw rows the server reads (the caller makes
-    the server answer with exactly these). ``latest_rows`` None means that table was never
-    reachable: every card is expected as Data unavailable under the "never" banner.
-    ``day_ahead_rows`` None means the same for the Forecast pages (the "can't load" sentence).
+    The one-card page is a test-only route (``ONE_CARD_PATH``, mounted by the test URLconf
+    ``frontend.testing``): the Forecast page is retired and ``/history/`` now redirects to the
+    detail page (D-27), so only a server running that URLconf can answer it.
 
-    ``read_window`` and ``day_ahead_read_window`` are ``(low, high)`` in ``time.monotonic()``
-    seconds: the window in which the server read each table. None means "the server reads it on
-    the first request for it", which the driver brackets itself. The server must not re-read
-    during the run (its cache lives 120 s, and the run guards against taking longer than
-    CACHE_GUARD_S), or the bracket would no longer hold.
+    ``latest_rows`` is the raw rows the server reads (the caller makes the server answer with
+    exactly these). ``latest_rows`` None means that table was never reachable: every card is
+    expected as Data unavailable under the "never" banner. ``day_ahead_rows`` and
+    ``day_ahead_read_window`` are accepted and ignored: no page shows the day-ahead rows any
+    more, and the parameters stay so the existing callers keep working.
+
+    ``read_window`` is ``(low, high)`` in ``time.monotonic()`` seconds: the window in which the
+    server read the table. None means "the server reads it on the first request for it", which
+    the driver brackets itself. The server must not re-read during the run (its cache lives
+    120 s, and the run guards against taking longer than CACHE_GUARD_S), or the bracket would
+    no longer hold.
 
     The page runs under Playwright's fake clock, installed before the first request, so the
     script's own ticker cannot rewrite what the server rendered. Returns a list of Result.
     """
     never = latest_rows is None
-    day_never = day_ahead_rows is None
-    wall = _WallClock()
     context = browser.new_context(
         service_workers="block", viewport={"width": viewport[0], "height": viewport[1]}
     )
@@ -1033,21 +874,13 @@ def run_value_match(
             page, latest_rows, _bracket_for(window, before, after),
             never_had_data=never, banner=latest_banner,
         ))
-        day_window = day_ahead_read_window
         for key, name in CITIES:
-            query = urlencode({"category": name})
-            before, after = visit(f"/history/?{query}")
+            before, after = visit(f"{ONE_CARD_PATH}?{urlencode({'category': name})}")
             results.extend(check_panel_page(
                 page, key, name, latest_rows, _bracket_for(window, before, after),
                 never_had_data=never, banner=latest_banner,
             ))
-            before, after = visit(f"/forecast/?{query}")
-            day_window = day_window or (before, after)
-            results.extend(check_forecast_page(
-                page, key, name, day_ahead_rows, _bracket_for(day_window, before, after),
-                wall.window(day_window), never_had_data=day_never,
-            ))
-        if time.monotonic() - min(window[0], day_window[0]) >= CACHE_GUARD_S:
+        if time.monotonic() - window[0] >= CACHE_GUARD_S:
             raise RuntimeError(
                 "the run took too long: the server cache may have refreshed, so the ages are "
                 "no longer bracketed; rerun with a longer cache time"

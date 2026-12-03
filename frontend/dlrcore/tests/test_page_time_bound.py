@@ -114,17 +114,6 @@ class UI18PageTimeTests(_TimedPageCase):
         self.assertEqual([c["key"] for c in payload["cities"]], list(CITY_KEYS))
         self.assertEqual({c["state"] for c in payload["cities"]}, {"data_unavailable"})
 
-    def test_ui_18_forecast_page_answers_within_5_s_while_the_database_trickles(self):
-        use_slow_database(self, "trickle_body")
-
-        response, elapsed = self.get_timed("/forecast/?category=Austin")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertLess(elapsed, 5.0)
-        (banner,) = banners_in_slot(parse(response.content.decode()))
-        self.assertEqual(banner.get("data-banner"), "never")
-        self.assertEqual(banner.text(), NEVER_SENTENCE)
-
 
 class UI18PageDeadlineTests(_TimedPageCase):
     """UI-18: with only the deadline shortened to 1 s, a page adds no wait of its own.
@@ -141,7 +130,7 @@ class UI18PageDeadlineTests(_TimedPageCase):
     def test_ui_18_history_page_is_bounded_by_the_deadline(self):
         use_slow_database(self, "trickle_body")
 
-        response, elapsed = self.get_timed("/history/?category=Austin")
+        response, elapsed = self.get_timed(one_card_path("Austin"))
 
         self.assertEqual(response.status_code, 200)
         self.assertLess(elapsed, 2.0)

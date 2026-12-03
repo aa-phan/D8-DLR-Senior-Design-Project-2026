@@ -15,6 +15,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from dlrcore.supabase import UpstreamError
+from dlrcore.tests.browser import ONE_CARD_URL
 from dlrcore.tests.fixtures import (
     ROW_AGE_NULL,
     ROW_BELOW_NORMAL,
@@ -26,7 +27,6 @@ from dlrcore.tests.fixtures import (
     ROW_PROVISIONAL,
     ROW_SAME_AS_NORMAL,
     ROW_WEATHER_BASED,
-    day_ahead_row,
     rows_all_states,
     rows_three_cities,
 )
@@ -141,13 +141,6 @@ LATEST_ROWS = {
     "provisional": ROW_PROVISIONAL,
 }
 
-OUTLOOK = [
-    day_ahead_row("AUSTIN", "2026-11-27T21:00:00+00:00", 2100, 390, 1950, 2250),
-    {**day_ahead_row("AUSTIN", "2026-11-27T22:00:00+00:00", 2000, 450), "forecast_ci_lower_amps": None},
-    {**day_ahead_row("AUSTIN", "2026-11-27T23:00:00+00:00", 1900, 510), "valid_time": "bad"},
-]
-
-
 def _get(client, url, *, rows=None, error=None, **settings_overrides):
     """One GET with the database stubbed; returns the response."""
     patch = {"side_effect": UpstreamError(error)} if error else {"return_value": rows}
@@ -157,7 +150,7 @@ def _get(client, url, *, rows=None, error=None, **settings_overrides):
 
 
 def city_page_responses(client, page):
-    """Yield (label, response) for one city page ('/' or '/history/') in every state."""
+    """Yield (label, response) for one city page (the one-card page) in every state."""
     url = f"{page}?category=Austin"
     for label, source in LATEST_ROWS.items():
         cache.clear()
@@ -191,22 +184,6 @@ def overview_responses(client):
     cache.clear()
     _get(client, "/", rows=[ROW_WEATHER_BASED])
     yield "overview database banner", _get(client, "/", error="connection", DLR_CACHE_TTL_S=0)
-
-
-def forecast_responses(client):
-    """Yield (label, response) for the Forecast page in every state."""
-    url = "/forecast/?category=Austin"
-    cache.clear()
-    yield "forecast with rows", _get(client, url, rows=OUTLOOK)
-    cache.clear()
-    yield "forecast none", _get(client, url, rows=[])
-    cache.clear()
-    yield "forecast failure", _get(client, url, error="connection")
-    cache.clear()
-    _get(client, url, rows=OUTLOOK)
-    yield "forecast database banner", _get(client, url, error="connection", DLR_CACHE_TTL_S=0)
-    cache.clear()
-    yield "forecast no city chosen", _get(client, "/forecast/", rows=OUTLOOK)
 
 
 def detail_page_responses(client):
@@ -248,11 +225,11 @@ def plain_language_html(label, html):
 
 
 def every_page_response(client):
-    """Yield (label, response) for the Overview, History, Forecast and city detail pages in
-    every state."""
+    """Yield (label, response) for the Overview, the one-card test page and the city detail
+    page in every state. History and Forecast no longer render pages (D-27): their URLs only
+    redirect to the detail page."""
     yield from overview_responses(client)
-    yield from city_page_responses(client, "/history/")
-    yield from forecast_responses(client)
+    yield from city_page_responses(client, ONE_CARD_URL)
     yield from detail_page_responses(client)
 
 
@@ -312,6 +289,6 @@ class WordingTests(TestCase):
                 self.assertEqual(violations(text, allow), [], f"{label}: {text}")
             seen += 1
         # Overview: 10 rows, missing city, all states, unavailable, loading, banner = 15.
-        # History: 10 rows, missing city, unavailable, loading, banner, no city = 15. Forecast 5.
+        # One-card page: 10 rows, missing city, unavailable, loading, banner, no city = 15.
         # Detail: 10 rows, unavailable, loading, banner, unknown city = 14.
-        self.assertEqual(seen, 15 + 15 + 5 + 14)
+        self.assertEqual(seen, 15 + 15 + 14)
