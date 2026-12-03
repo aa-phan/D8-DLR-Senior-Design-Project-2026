@@ -62,11 +62,30 @@ view. The usability review itself runs in software-dashboard Phase 3 and covers 
   4. History and the day-ahead outlook are visually separate, so neither is read as the other.
   5. The existing `/history/` and `/forecast/` pages are replaced by the detail view or redirect to it.
 
-**Plans**: TBD
+**Plans**: 8 plans
+**Wave 1**
+- [ ] 02-01-PLAN.md — owner decisions (UI-SPEC OI-1, OI-2, E6) + history tracer through the page + pure chart model with every UI-09 rule (DET-03, UI-09)
+- [ ] 02-02-PLAN.md — `/history/` and `/forecast/` 301 to `/city/<slug>/`; one-card page kept test-only behind `frontend/testing.py`; Forecast page retired; non-browser shared tests updated (DET-03, DET-04)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-03-PLAN.md — old bookmarks in a real browser; shared browser tests updated; Aaron hand-off (get_city_history, get_day_ahead_status, band_source) and DATA-04 wording (D-26)
+- [ ] 02-04-PLAN.md — history section drawn in full: no-JS window switch, every UI-09 mark, tooltips, table disclosure, edge states, CSS and contrast (DET-03, UI-09, UI-10)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-05-PLAN.md — Tomorrow's outlook table with label, notice and edge states; Day-ahead group of Technical details (22 fields) (DET-04, DATA-04, UI-10)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-06-PLAN.md — refresh endpoint carries history and outlook fragments and change values; five concurrent reads with a UI-18 timing test; guards extended (DATA-04)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-07-PLAN.md — detail.js fragment swap with refusal check and deferral; chart.js window switch and roving focus; browser tests and backstop screenshots (DET-03, DATA-04, UI-09, UI-10)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02-08-PLAN.md — checkpoint on Aaron's real reads; page and endpoint proven through the real data layer (DET-03, DET-04, DATA-04)
 
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Detail view and current conditions | 3/3 | Complete    | 2026-12-02 |
-| 2. History and day-ahead outlook | 0/TBD | Not started | - |
+| 2. History and day-ahead outlook | 0/8 | Planned | - |
