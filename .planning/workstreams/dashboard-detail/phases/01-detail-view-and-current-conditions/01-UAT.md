@@ -23,7 +23,7 @@ result: pass
 ### 3. Against the live read-only key, open one city's overview card and its detail page side by side.
 expected: Same state, headline and freshness; drivers, forecast, rating_basis and the 19 fields match the city_rating newest row.
 result: skipped
-reason: "User has no access to view the Supabase database, so the live city_rating comparison cannot be made."
+reason: "Deferred follow-up: user has no access to view the Supabase database, so the live city_rating comparison needs someone with access (e.g. Aaron) to run it."
 
 ### 4. Install Playwright Chromium and run python manage.py test citydetail.tests.test_detail_browser.
 expected: 20 tests pass (they skip here without Chromium).
@@ -39,3 +39,9 @@ skipped: 1
 blocked: 0
 
 ## Gaps
+
+## Deferred Follow-Ups
+
+- test: 3
+  idea: "Compare one overview card with its detail page against the newest city_rating row using the live read-only key (needs Supabase access)."
+  deferred_at: 2026-12-02
