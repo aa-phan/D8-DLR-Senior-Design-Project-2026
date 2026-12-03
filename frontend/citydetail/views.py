@@ -30,7 +30,7 @@ from dlrcore.formatting import (
 from dlrcore.payload import banner_for, build_payload, build_unavailable_payload
 from dlrcore.states import key_for_slug
 
-from . import history
+from . import history, outlook
 from .formatting import (
     fahrenheit_display,
     mph_display,
@@ -450,6 +450,64 @@ def _read_history(key):
     return reader(key, history.READ_HOURS)
 
 
+def _read_upcoming():
+    """The day-ahead outlook read, or None while ``datalayer.get_day_ahead_upcoming`` is absent.
+
+    The same guard as ``_read_newest``: the shared data layer's function, never a second cache
+    (DATA-04, D-24). None means the read never succeeded.
+    """
+    reader = getattr(datalayer, "get_day_ahead_upcoming", None)
+    if reader is None:
+        return None
+    return reader()
+
+
+def _read_status():
+    """The day-ahead status read, or None while ``datalayer.get_day_ahead_status`` is absent.
+
+    Guarded like ``_read_upcoming`` (D-24). None means the read never succeeded.
+    """
+    reader = getattr(datalayer, "get_day_ahead_status", None)
+    if reader is None:
+        return None
+    return reader()
+
+
+def _envelope_of(result):
+    """A read's envelope fields as a plain dict for the pure outlook module, or None if absent."""
+    if result is None:
+        return None
+    return {
+        "db_ok": getattr(result, "db_ok", True),
+        "never_had_data": getattr(result, "never_had_data", False),
+        "elapsed_s": getattr(result, "elapsed_s", 0.0),
+        "last_success_utc": getattr(result, "last_success_utc", None),
+    }
+
+
+def _compose_outlook(upcoming, status, newest, *, loading, key, city_name):
+    """The outlook section's context from the two day-ahead reads and the newest row (DET-04).
+
+    Only gathers inputs; every decision is ``outlook.compose_section``'s. One city only: rows come
+    from ``rows_by_city.get(key)`` and the status row for the same key (DATA-06). The percentages
+    compare against the newest ``city_rating`` row's normal rating (D-22).
+    """
+    rows = getattr(upcoming, "rows_by_city", {}).get(key, ()) if upcoming is not None else ()
+    status_row = getattr(status, "rows_by_city", {}).get(key) if status is not None else None
+    newest_row = getattr(newest, "row", None)
+    normal_amps = newest_row.get("static_rating_amps") if isinstance(newest_row, dict) else None
+    return outlook.compose_section(
+        rows=rows,
+        status_row=status_row,
+        upcoming=_envelope_of(upcoming),
+        status=_envelope_of(status),
+        normal_amps=normal_amps,
+        loading=loading,
+        city_key=key,
+        city_name=city_name,
+    )
+
+
 _WINDOW_KEYS = ("24h", "7d")
 _DEFAULT_WINDOW = "24h"
 
@@ -560,6 +618,14 @@ def city_detail(request, slug):
         _read_history(key),
         loading=loading,
         selected_window=_selected_window(request),
+    )
+    context["outlook"] = _compose_outlook(
+        _read_upcoming(),
+        _read_status(),
+        newest,
+        loading=loading,
+        key=key,
+        city_name=entry.get("name") if isinstance(entry, dict) else None,
     )
     # The opaque stamp the page was rendered from: the script compares it with each answer so the
     # first poll of an unchanged hour rewrites nothing.

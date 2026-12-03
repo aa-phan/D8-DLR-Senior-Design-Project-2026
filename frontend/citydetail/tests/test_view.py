@@ -397,7 +397,7 @@ class HistoryTracerTests(SimpleTestCase):
     def test_an_absent_reader_shows_the_unavailable_sentence_and_no_svg(self):
         body = self.get(None)
         start = body.index('data-detail-section="history"')
-        history_html = body[start:body.index('data-detail-section="about"')]
+        history_html = body[start:body.index('class="detail-section outlook-section"')]
         self.assertIn(
             "Details unavailable right now. This page updates automatically when they&#x27;re back.",
             history_html,

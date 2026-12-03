@@ -1,0 +1,17 @@
+{% comment %}DET-04 Tomorrow's outlook section shell. Every string comes finished from
+outlook.compose_section (via views._compose_outlook); this template only loops and prints, with
+autoescape on and no safe filter. Nothing here is drawn: the outlook is a text table on the page
+colour with a dashed border, so it cannot be mistaken for the history chart (UI-10).{% endcomment %}
+<section class="detail-section outlook-section" data-detail-section="outlook" id="outlook" aria-labelledby="outlook-heading">
+<h2 id="outlook-heading">Tomorrow's outlook</h2>
+{% if outlook.state == "unavailable" %}<p class="section-unavailable">{{ outlook.unavailable_text }}</p>
+{% else %}<p class="outlook-label" data-detail-slot="outlook-label">{{ outlook.label }}</p>
+<div data-outlook-body>
+<div class="table-wrap"><table class="data-table outlook-table">
+<thead><tr><th scope="col">Time</th><th scope="col" class="numeric">Predicted</th><th scope="col">Range</th><th scope="col" class="numeric">Compared with normal</th></tr></thead>
+<tbody>
+{% for row in outlook.model.rows %}<tr data-outlook-row data-time="{{ row.time }}"><td>{% if row.time_text %}{{ row.time_text }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td class="numeric">{% if row.predicted %}{{ row.predicted }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td>{% if row.range %}{{ row.range }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td><td class="numeric">{% if row.compared %}{{ row.compared }}{% else %}<span class="missing" title="No data">&mdash; <span class="sr-only">No data</span></span>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+</div>
+{% endif %}</section>

@@ -56,7 +56,7 @@ class HistoryPageCase(SimpleTestCase):
     @staticmethod
     def section(body):
         start = body.index('data-detail-section="history"')
-        return body[start : body.index('data-detail-section="about"')]
+        return body[start : body.index('class="detail-section outlook-section"')]
 
 
 @override_settings(ROOT_URLCONF="citydetail.tests.urls", INSTALLED_APPS=_APPS)
@@ -446,7 +446,7 @@ class HistoryStateTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         start = body.index('data-detail-section="history"')
-        return body[start : body.index('data-detail-section="about"')]
+        return body[start : body.index('class="detail-section outlook-section"')]
 
     def body_region(self, section):
         return region(section, "data-history-body", '<details class="chart-table"')
