@@ -13,6 +13,16 @@
 3. **`dlrcore.tests.test_supabase.WireErrorTests.test_closed_port_is_a_connection_error`** sees
    `timeout` instead of `connection` on this machine. Foundation test (Aaron).
 
+## From plan 02-07
+
+6. **Loading shell: Technical details is Phase 1's unavailable sentence, so the Day-ahead group is
+   not reachable while loading.** The E6 backstop expects placeholder bars in the Day-ahead group
+   when opened; the loading screenshot
+   (`02-screenshots/loading-shell-technical-opened-1366.png`) shows "Details unavailable right now"
+   in place of the Technical disclosure (the history and outlook sections do show their placeholder
+   bars). Recorded for `/gsd-ui-review`. The multi-line comment text from item 1 is visible in every
+   screenshot.
+
 ## From plan 02-02
 
 4. **The live `value_match` management command cannot reach the one-card page.**
