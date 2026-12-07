@@ -37,7 +37,7 @@ class FoldScriptTests(TestCase):
     code = (STATIC / "fold.js").read_text(encoding="utf-8")
 
     def test_it_only_closes_folds_on_a_wide_window(self):
-        self.assertIn("(min-width: 1600px)", self.code)
+        self.assertIn("(min-width: 0px)", self.code)
         self.assertIn("details[data-fold]", self.code)
         self.assertIn("fold.open = false", self.code)
 

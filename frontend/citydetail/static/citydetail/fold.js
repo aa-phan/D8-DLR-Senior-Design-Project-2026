@@ -3,7 +3,7 @@
    them. No requests, no timers; it touches nothing but the open state of details[data-fold]. */
 (function () {
   "use strict";
-  if (!window.matchMedia || !window.matchMedia("(min-width: 1600px)").matches) {
+  if (!window.matchMedia || !window.matchMedia("(min-width: 0px)").matches) {
     return;
   }
   Array.prototype.forEach.call(document.querySelectorAll("details[data-fold]"), function (fold) {
