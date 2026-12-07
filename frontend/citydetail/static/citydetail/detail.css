@@ -807,7 +807,7 @@ path[data-role="neutral"] {
    window. The history chart takes the left half; the card and the folded reading sections sit
    beside it and the outlook below them. detail.js starts the folds closed here; the visitor opens
    one with its heading. DOM order is unchanged, so reading and Tab order match the single column. */
-@media (min-width: 1600px) {
+@media (min-width: 0px) {
   .page:has(> .detail-column) {
     max-width: none;
     padding-bottom: var(--space-md);
