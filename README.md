@@ -18,133 +18,133 @@ Regenerated automatically after every `shadow_collect.yml` run — do not hand-e
 
 | City | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| AUSTIN | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1114.9 | ✓ 1346.3 | ✓ 1218.4 | ✓ 1349.8 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
-| CORPUS_CHRISTI | 2026-12-08 00:01 UTC (2026-12-07 18:01 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 1556.1 | ✓ 1370.3 | unavailable | ml_wind_corrected: anchor unavailable for CORPUS_CHRISTI: fetch_live_anchor_observation: no usable wind observation for 'CORPUS_CHRISTI' at/before decision_time 2026-12-08 00:01:20.174696+00:00 within… |
-| EL_PASO | 2026-12-08 00:02 UTC (2026-12-07 18:02 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1272.8 | ✓ 1263.1 | ✓ 1301.3 | ✓ 1354.8 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
-| MIDLAND | 2026-12-08 00:01 UTC (2026-12-07 18:01 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1195.9 | ✓ 1429.9 | ✓ 1234.9 | ✓ 1170.6 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
+| AUSTIN | 2026-12-08 06:00 UTC (00:00 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 893.8 | ✓ 1239.8 | ✓ 1244.7 | ✓ 1240.9 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
+| CORPUS_CHRISTI | 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1523.1 | ✓ 1462.5 | ✓ 1638.1 | ✓ 1512.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'CORPUS_CHRISTI': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summa… |
+| EL_PASO | 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1189.0 | ✓ 1226.8 | ✓ 1247.9 | ✓ 1475.7 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
+| MIDLAND | 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1529.9 | ✓ 1493.7 | ✓ 1547.1 | ✓ 1389.2 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 
 ## AUSTIN
 
-238 logged prediction(s), most recent first.
+239 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 238 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:00 UTC (00:00 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 893.8 | ✓ 1239.8 | ✓ 1244.7 | ✓ 1240.9 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
 | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1114.9 | ✓ 1346.3 | ✓ 1218.4 | ✓ 1349.8 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
 | 2026-12-07 18:00 UTC (12:00 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1148.8 | ✓ 1324.4 | ✓ 1240.9 | ✓ 1345.4 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
 | 2026-12-07 12:00 UTC (06:00 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 1194.9 | ✓ 1318.4 | ✓ 1349.8 | ✓ 1442.1 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
 | 2026-12-07 06:00 UTC (00:00 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1348.3 | ✓ 1305.1 | ✓ 1345.4 | ✓ 1467.6 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
-| 2026-12-07 00:00 UTC (2026-12-06 18:00 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1395.7 | ✓ 1373.2 | ✓ 1442.1 | ✓ 1348.2 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'AUSTIN': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?ca… |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_233 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_234 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 238 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:00 UTC (00:00 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1787.6 | ✓ 2479.6 | ✓ 2489.5 | ✓ 2481.8 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2229.7 | ✓ 2692.5 | ✓ 2436.8 | ✓ 2699.7 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 18:00 UTC (12:00 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 2297.7 | ✓ 2648.7 | ✓ 2481.8 | ✓ 2690.9 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 12:00 UTC (06:00 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 2389.7 | ✓ 2636.9 | ✓ 2699.7 | ✓ 2884.1 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 06:00 UTC (00:00 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2696.7 | ✓ 2610.1 | ✓ 2690.9 | ✓ 2935.1 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
-| 2026-12-07 00:00 UTC (2026-12-06 18:00 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2791.4 | ✓ 2746.5 | ✓ 2884.1 | ✓ 2696.4 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 
 
 ## CORPUS_CHRISTI
 
-238 logged prediction(s), most recent first.
+239 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 238 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1523.1 | ✓ 1462.5 | ✓ 1638.1 | ✓ 1512.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'CORPUS_CHRISTI': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summa… |
 | 2026-12-08 00:01 UTC (2026-12-07 18:01 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 1556.1 | ✓ 1370.3 | unavailable | ml_wind_corrected: anchor unavailable for CORPUS_CHRISTI: fetch_live_anchor_observation: no usable wind observation for 'CORPUS_CHRISTI' at/before decision_time 2026-12-08 00:01:20.174696+00:00 within… |
 | 2026-12-07 18:01 UTC (12:01 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1389.0 | ✓ 1448.2 | ✓ 1512.3 | ✓ 1388.4 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'CORPUS_CHRISTI': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summa… |
 | 2026-12-07 12:01 UTC (06:01 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 1268.6 | ✓ 1376.1 | ✓ 1370.3 | ✓ 1501.1 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'CORPUS_CHRISTI': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summa… |
 | 2026-12-07 06:01 UTC (00:01 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1418.9 | ✓ 1359.2 | ✓ 1388.4 | ✓ 1659.6 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'CORPUS_CHRISTI': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summa… |
-| 2026-12-07 00:01 UTC (2026-12-06 18:01 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1490.3 | ✓ 1384.5 | ✓ 1501.1 | ✓ 1353.2 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'CORPUS_CHRISTI': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summa… |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_233 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_234 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 238 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 3046.2 | ✓ 2924.9 | ✓ 3276.2 | ✓ 3024.6 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-08 00:01 UTC (2026-12-07 18:01 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | unavailable | unavailable | ✓ 3112.2 | ✓ 2740.7 | unavailable | ml_wind_corrected: anchor unavailable for CORPUS_CHRISTI: fetch_live_anchor_observation: no usable wind observation for 'CORPUS_CHRISTI' at/before decision_time 2026-12-08 00:01:20.174696+00:00 within… |
 | 2026-12-07 18:01 UTC (12:01 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 2777.9 | ✓ 2896.4 | ✓ 3024.6 | ✓ 2776.8 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 12:01 UTC (06:01 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 2537.1 | ✓ 2752.2 | ✓ 2740.7 | ✓ 3002.1 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 06:01 UTC (00:01 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2837.8 | ✓ 2718.3 | ✓ 2776.8 | ✓ 3319.2 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
-| 2026-12-07 00:01 UTC (2026-12-06 18:01 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2980.6 | ✓ 2768.9 | ✓ 3002.1 | ✓ 2706.5 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 
 
 ## EL_PASO
 
-238 logged prediction(s), most recent first.
+239 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 238 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1189.0 | ✓ 1226.8 | ✓ 1247.9 | ✓ 1475.7 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-08 00:02 UTC (2026-12-07 18:02 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1272.8 | ✓ 1263.1 | ✓ 1301.3 | ✓ 1354.8 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-07 18:01 UTC (12:01 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1415.6 | ✓ 1360.6 | ✓ 1475.7 | ✓ 1592.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-07 12:01 UTC (06:01 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 1264.9 | ✓ 1359.1 | ✓ 1354.8 | ✓ 1594.2 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-07 06:01 UTC (00:01 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1485.7 | ✓ 1556.1 | ✓ 1592.3 | ✓ 1341.4 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
-| 2026-12-07 00:03 UTC (2026-12-06 18:03 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1425.2 | ✓ 1238.1 | ✓ 1594.2 | ✓ 1167.0 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'EL_PASO': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_233 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_234 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 238 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1189.0 | ✓ 1226.8 | ✓ 1247.9 | ✓ 1475.7 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-08 00:02 UTC (2026-12-07 18:02 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1272.8 | ✓ 1263.1 | ✓ 1301.3 | ✓ 1354.8 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 18:01 UTC (12:01 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1415.6 | ✓ 1360.6 | ✓ 1475.7 | ✓ 1592.3 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 12:01 UTC (06:01 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 1264.9 | ✓ 1359.1 | ✓ 1354.8 | ✓ 1594.2 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 06:01 UTC (00:01 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1485.7 | ✓ 1556.1 | ✓ 1592.3 | ✓ 1341.4 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
-| 2026-12-07 00:03 UTC (2026-12-06 18:03 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1425.2 | ✓ 1238.1 | ✓ 1594.2 | ✓ 1167.0 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 
 
 ## MIDLAND
 
-238 logged prediction(s), most recent first.
+239 logged prediction(s), most recent first.
 
-All five candidates per cycle (`schema_version: 3`), most recent 5 of 238 shown:
+All five candidates per cycle (`schema_version: 3`), most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1529.9 | ✓ 1493.7 | ✓ 1547.1 | ✓ 1389.2 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-08 00:01 UTC (2026-12-07 18:01 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1195.9 | ✓ 1429.9 | ✓ 1234.9 | ✓ 1170.6 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-07 18:01 UTC (12:01 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 1402.4 | ✓ 1442.4 | ✓ 1389.2 | ✓ 1525.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-07 12:01 UTC (06:01 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 1145.4 | ✓ 1267.7 | ✓ 1170.6 | ✓ 1871.7 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 | 2026-12-07 06:01 UTC (00:01 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 1486.4 | ✓ 1489.5 | ✓ 1525.3 | ✓ 1840.4 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
-| 2026-12-07 00:03 UTC (2026-12-06 18:03 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 1819.3 | ✓ 1881.5 | ✓ 1871.7 | ✓ 1833.3 | unavailable | reference_ml_refit_24h: fetch_live_truth_proxy_series: city 'MIDLAND': window fetch failed: 404 Client Error: Not Found for url: https://www.tceq.texas.gov/cgi-bin/compliance/monops/daily_summary.pl?c… |
 
 _Rows in this city's log come from more than one NWP model (ecmwf_ifs, gfs_seamless); rows without a `forecast_model` field are `ecmwf_ifs` (before 2026-10-13). They are different series and must not be pooled when scoring._
 
-_233 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
+_234 older cycle(s) omitted from this render -- still present, unpruned, in the raw `data/shadow/predictions/<CITY>.jsonl` file._
 
 > Conductor-based bundle thermal estimate (equal-current-sharing assumption across subconductors) -- NOT a verified equipment-limited circuit rating. Subconductor-per-phase counts are the Power Systems sub-team's provisional, regional assumption, not yet confirmed for any specific line segment.
 
-Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 238 shown:
+Bundle-level (subconductors-per-phase) ampacity, same cycles as above, most recent 5 of 239 shown:
 
 | Decision time | Valid time | NWP model | ml_wind_corrected | ml_cooling_corrected | raw_forecast | persistence_24h | reference_ml_refit_24h | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-08 06:01 UTC (00:01 CST) | 2026-12-08 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 3059.8 | ✓ 2987.5 | ✓ 3094.1 | ✓ 2778.4 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-08 00:01 UTC (2026-12-07 18:01 CST) | 2026-12-08 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 2391.9 | ✓ 2859.9 | ✓ 2469.8 | ✓ 2341.2 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 18:01 UTC (12:01 CST) | 2026-12-08 06:00 UTC (00:00 CST) | gfs_seamless | ✓ 2804.8 | ✓ 2884.8 | ✓ 2778.4 | ✓ 3050.7 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 12:01 UTC (06:01 CST) | 2026-12-08 00:00 UTC (2026-12-07 18:00 CST) | gfs_seamless | ✓ 2290.8 | ✓ 2535.5 | ✓ 2341.2 | ✓ 3743.5 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 | 2026-12-07 06:01 UTC (00:01 CST) | 2026-12-07 18:00 UTC (12:00 CST) | gfs_seamless | ✓ 2972.8 | ✓ 2979.1 | ✓ 3050.7 | ✓ 3680.7 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
-| 2026-12-07 00:03 UTC (2026-12-06 18:03 CST) | 2026-12-07 12:00 UTC (06:00 CST) | gfs_seamless | ✓ 3638.6 | ✓ 3763.1 | ✓ 3743.5 | ✓ 3666.6 | unavailable | reference_ml_refit_24h: no ampacity available for this candidate |
 
 
 ## Reconstructed persistence_24h (rows logged before 2026-10-21)
